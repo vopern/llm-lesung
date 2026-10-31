@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend import config, db
+from backend import server
 from backend.server import app
 
 
@@ -129,7 +130,7 @@ def test_list_shape_and_fields(client):
     resp = client.get("/api/bills")
     assert resp.status_code == 200
     body = resp.json()
-    assert set(body.keys()) == {"items", "total", "page", "page_size"}
+    assert set(body.keys()) == {"items", "total", "page", "page_size", "counts", "statuses"}
     assert body["total"] == 3
     assert body["page"] == 1
     assert body["page_size"] == 20
@@ -308,20 +309,10 @@ def test_detail_unknown_404(client):
     assert resp.json() == {"detail": "Bill not found"}
 
 
-def test_meta_shape(client):
-    resp = client.get("/api/meta")
-    assert resp.status_code == 200
-    meta = resp.json()
-    assert set(meta.keys()) == {
-        "counts",
-        "statuses",
-        "prompt_version",
-        "model",
-        "last_analyzed_at",
-        "operator",
-        "highlight_count",
-    }
-    assert meta["counts"] == {
+def test_list_counts_and_statuses_ignore_the_filter(client):
+    body = client.get("/api/bills", params={"risk": "hoch"}).json()
+    assert body["total"] == 1
+    assert body["counts"] == {
         "hoch": 1,
         "mittel": 0,
         "niedrig": 1,
@@ -329,54 +320,52 @@ def test_meta_shape(client):
         "total": 3,
         "verfassung": 0,
     }
-    assert meta["statuses"] == ["Beschlossen", "Überwiesen"]
-    assert meta["prompt_version"] == config.PROMPT_VERSION
-    assert meta["model"] == config.ANALYSIS_MODEL
-    assert meta["last_analyzed_at"] is not None
-    assert meta["highlight_count"] == 0
+    assert body["statuses"] == ["Beschlossen", "Überwiesen"]
 
 
-def test_meta_last_analyzed_null_when_none(tmp_path, monkeypatch):
-    db_path = str(tmp_path / "empty.db")
-    monkeypatch.setattr(config, "DB_PATH", db_path)
-    conn = db.connect(db_path)
-    db.init_db(conn)
-    db.upsert_bill(conn, _bill("99"))  # never analyzed
-    conn.close()
-    with TestClient(app) as c:
-        meta = c.get("/api/meta").json()
-    assert meta["last_analyzed_at"] is None
-    assert meta["counts"]["unanalysiert"] == 1
+def test_meta_endpoint_gone(client):
+    assert client.get("/api/meta").status_code == 404
 
 
-def test_meta_operator_null_without_file(client):
-    assert client.get("/api/meta").json()["operator"] is None
+def test_operator_null_without_file(client):
+    resp = client.get("/api/operator")
+    assert resp.status_code == 200
+    assert resp.json() is None
 
 
-def test_meta_operator_from_file(client, tmp_path):
+def test_operator_from_file(client, tmp_path):
     (tmp_path / "operator.json").write_text(json.dumps({
         "name": " Erika Mustermann ",
         "address": ["c/o Service #12", "", "Musterstraße 1", "12345 Musterstadt"],
         "email": "kontakt@example.org",
     }), encoding="utf-8")
-    assert client.get("/api/meta").json()["operator"] == {
+    assert client.get("/api/operator").json() == {
         "name": "Erika Mustermann",
         "address": ["c/o Service #12", "Musterstraße 1", "12345 Musterstadt"],
         "email": "kontakt@example.org",
     }
 
 
-def test_meta_operator_partial(client, tmp_path):
+def test_operator_partial(client, tmp_path):
     (tmp_path / "operator.json").write_text('{"email": "kontakt@example.org"}', encoding="utf-8")
-    assert client.get("/api/meta").json()["operator"] == {
+    assert client.get("/api/operator").json() == {
         "name": None, "address": [], "email": "kontakt@example.org",
     }
 
 
+def test_operator_details_only_in_their_endpoint(client, tmp_path):
+    (tmp_path / "operator.json").write_text(json.dumps({
+        "name": "Erika Mustermann", "address": ["Musterstraße 1"], "email": "kontakt@example.org",
+    }), encoding="utf-8")
+    for url in ("/api/bills", "/api/bills/10", "/api/highlights"):
+        text = client.get(url).text
+        assert "Mustermann" not in text and "kontakt@example.org" not in text, url
+
+
 @pytest.mark.parametrize("content", ["{not json", "[]", '{"name": 3, "address": "x"}', "{}"])
-def test_meta_operator_null_when_malformed_or_empty(client, tmp_path, content):
+def test_operator_null_when_malformed_or_empty(client, tmp_path, content):
     (tmp_path / "operator.json").write_text(content, encoding="utf-8")
-    assert client.get("/api/meta").json()["operator"] is None
+    assert client.get("/api/operator").json() is None
 
 
 # --- Highlights -------------------------------------------------------------
@@ -424,7 +413,6 @@ def test_highlights_link_their_exact_stored_finding(client, tmp_path):
     }
     assert second["finding_id"] is not None
     assert second["media"] == [] and second["why"] is None
-    assert client.get("/api/meta").json()["highlight_count"] == 2
 
 
 def test_highlights_without_exact_match_keep_their_finding_but_no_link(client, tmp_path):
@@ -552,6 +540,7 @@ def test_feedback_on_a_finding_is_appended_with_its_snapshot(client, feedback_di
         "bill_id": "10", "dokumentnummer": "21/10", "category": "referenz",
         "severity": "hoch", "title": "Falscher Verweis", "quote": "gemäß § 5 Absatz 3",
         "prompt_version": config.PROMPT_VERSION, "model": config.ANALYSIS_MODEL,
+        "trace": "20260101-000000/traces/21-10.jsonl",
     }
 
 
@@ -562,6 +551,7 @@ def test_feedback_on_an_exploit_records_the_redteam_run(client, feedback_dir):
     (record,) = _feedback_records(feedback_dir)
     assert record["title"] == _EXPLOIT["titel"] and record["category"] == _EXPLOIT["muster"]
     assert record["prompt_version"] == config.REDTEAM_PROMPT_VERSION
+    assert record["trace"] == "20260102-000000-redteam/traces/21-10.jsonl"
     assert record["text"] == ""
 
 
@@ -591,3 +581,116 @@ def test_feedback_stops_when_the_months_file_is_full(client, feedback_dir, monke
     monkeypatch.setattr(feedback, "MAX_FILE_BYTES", 1)
     assert client.post("/api/feedback", json=body).status_code == 503
     assert len(_feedback_records(feedback_dir)) == 1
+
+
+# --- SPA shell with per-page <head> -------------------------------------------
+
+
+@pytest.fixture
+def dist(tmp_path, monkeypatch):
+    root = tmp_path / "dist"
+    root.mkdir()
+    (root / "index.html").write_text(
+        "<html><head>\n    <!--head-->\n</head><body><div id=\"root\"></div></body></html>",
+        encoding="utf-8",
+    )
+    (root / "robots.txt").write_text("User-agent: *\n", encoding="utf-8")
+    monkeypatch.setattr(server, "_FRONTEND_DIST", str(root))
+    return root
+
+
+def test_bill_page_head_from_the_database(client, dist):
+    resp = client.get("/bill/10", headers={"X-Forwarded-Proto": "https"})
+    assert resp.status_code == 200
+    page = resp.text
+    assert "<title>Drs. 21/10 – Entwurf 10 · LLM-Lesung</title>" in page
+    assert '<meta name="description" content="KI-Analyse: Erhebliche Mängel." />' in page
+    assert '<link rel="canonical" href="https://testserver/bill/10" />' in page
+    assert '<meta property="og:url" content="https://testserver/bill/10" />' in page
+    assert "<!--head-->" not in page
+
+
+def test_unanalyzed_bill_page_says_so(client, dist):
+    assert 'content="Noch keine KI-Analyse."' in client.get("/bill/30").text
+
+
+def test_bill_page_head_is_escaped(client, dist, tmp_path):
+    conn = db.connect(config.DB_PATH)
+    db.upsert_bill(conn, _bill("40", titel='Entwurf <script>"x"</script>'))
+    conn.close()
+    page = client.get("/bill/40").text
+    assert "<script>" not in page
+    assert "Entwurf &lt;script&gt;&quot;x&quot;&lt;/script&gt;" in page
+
+
+def test_static_pages_get_fixed_titles(client, dist):
+    assert ("<title>LLM-Lesung – KI-Hinweise auf vermeidbare Fehler in Gesetzentwürfen</title>"
+            in client.get("/").text)
+    assert "<title>Fundstücke · LLM-Lesung</title>" in client.get("/fundstuecke").text
+    assert "<title>Impressum · LLM-Lesung</title>" in client.get("/impressum").text
+
+
+def test_only_the_home_page_names_the_website(client, dist):
+    page = client.get("/", headers={"X-Forwarded-Proto": "https"}).text
+    assert ('<script type="application/ld+json">{"@context": "https://schema.org", '
+            '"@type": "WebSite", "name": "LLM-Lesung", "url": "https://testserver/"}</script>'
+            in page)
+    assert "ld+json" not in client.get("/fundstuecke").text
+    assert "ld+json" not in client.get("/nirgends").text
+
+
+@pytest.mark.parametrize("path", ["/bill/does-not-exist", "/bill/10/x"])
+def test_unknown_bills_are_404_with_the_shell(client, dist, path):
+    resp = client.get(path)
+    assert resp.status_code == 404
+    assert "<title>Seite nicht gefunden · LLM-Lesung</title>" in resp.text
+    assert "canonical" not in resp.text
+
+
+@pytest.mark.parametrize("path", ["/nirgends", "/bill/"])
+def test_other_paths_get_the_shell_with_the_site_defaults(client, dist, path):
+    resp = client.get(path)
+    assert resp.status_code == 200
+    assert "<title>LLM-Lesung</title>" in resp.text
+
+
+def test_static_files_and_api_bypass_the_shell(client, dist):
+    assert client.get("/robots.txt").text == "User-agent: *\n"
+    resp = client.get("/api/nothing")
+    assert resp.status_code == 404
+    assert resp.json() == {"detail": "Not Found"}
+
+
+@pytest.mark.parametrize("path", ["/", "/bill/10", "/robots.txt", "/sitemap.xml"])
+def test_pages_answer_head(client, dist, path):
+    resp = client.head(path)
+    assert resp.status_code == 200
+    assert resp.content == b""
+
+
+# --- Sitemap ------------------------------------------------------------------
+
+
+def test_sitemap_lists_the_tabs_and_analyzed_bills(client):
+    resp = client.get("/sitemap.xml", headers={"X-Forwarded-Proto": "https"})
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("application/xml")
+    body = resp.text
+    for path in ("/", "/fundstuecke", "/about", "/bill/10", "/bill/20"):
+        assert f"<loc>https://testserver{path}</loc>" in body
+    assert "/bill/30" not in body  # not analyzed
+    assert "/impressum" not in body and "/evaluation" not in body
+
+
+def test_sitemap_lastmod_is_the_latest_page_change(client):
+    conn = db.connect(config.DB_PATH)
+    conn.execute("UPDATE bills SET analyzed_at = '2026-03-01 10:00:00', "
+                 "redteamed_at = '2026-04-02 10:00:00', aktualisiert = '2026-02-01T10:00:00+01:00' "
+                 "WHERE id = '10'")
+    conn.execute("UPDATE bills SET analyzed_at = '2026-03-01 10:00:00', redteamed_at = NULL, "
+                 "aktualisiert = '2026-05-03T10:00:00+02:00' WHERE id = '20'")
+    conn.commit()
+    conn.close()
+    body = client.get("/sitemap.xml").text
+    assert "<loc>http://testserver/bill/10</loc><lastmod>2026-04-02</lastmod>" in body
+    assert "<loc>http://testserver/bill/20</loc><lastmod>2026-05-03</lastmod>" in body

@@ -392,9 +392,9 @@ def list_bills(
     over the risk-bearing categories only, so they reconcile with ``risk``, and
     ``findings_verfassung`` for the categories excluded from it.
 
-    Filtered optionally by ``risk``, ``status``, a title substring ``q``
-    (SQLite LIKE — case-insensitive for ASCII only, so umlauts match
-    case-sensitively) and/or ``verfassung`` (only bills with a finding in the
+    Filtered optionally by ``risk``, ``status``, a substring ``q`` of the
+    title or the Drucksache number (SQLite LIKE — case-insensitive for ASCII
+    only, so umlauts match case-sensitively) and/or ``verfassung`` (only bills with a finding in the
     categories excluded from ``risk``). Ordered newest first (by ``aktualisiert`` then
     ``datum``). Returns ``(rows, total)``.
     """
@@ -407,8 +407,9 @@ def list_bills(
         where.append("b.status = ?")
         params.append(status)
     if q:
-        where.append("b.titel LIKE ? ESCAPE '\\'")
-        params.append(f"%{_like_escape(q)}%")
+        pattern = f"%{_like_escape(q)}%"
+        where.append("(b.titel LIKE ? ESCAPE '\\' OR b.dokumentnummer LIKE ? ESCAPE '\\')")
+        params.extend([pattern, pattern])
     cats = ", ".join("?" for _ in _NON_RISK_BEARING_CATEGORIES)
     if verfassung:
         where.append(
@@ -460,6 +461,29 @@ def bill_ids(conn: sqlite3.Connection) -> list[str]:
     return [r["id"] for r in rows]
 
 
+def sitemap_bills(conn: sqlite3.Connection) -> list[dict]:
+    """Every analyzed bill's ``id`` and ``lastmod``, newest first.
+
+    ``lastmod`` is the latest date (``YYYY-MM-DD``) among the analysis, the
+    adversarial pass and DIP's ``aktualisiert`` — what changes the bill's page.
+    The columns store different timestamp formats, so only their dates are compared.
+    """
+    rows = conn.execute(
+        "SELECT id, MAX(substr(analyzed_at, 1, 10), substr(COALESCE(redteamed_at, ''), 1, 10),"
+        " substr(COALESCE(aktualisiert, ''), 1, 10)) AS lastmod "
+        "FROM bills WHERE risk IS NOT NULL ORDER BY lastmod DESC, id DESC"
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_bill_head(conn: sqlite3.Connection, bill_id: str) -> dict | None:
+    """What a bill page's ``<head>`` shows: number, title, risk, summary."""
+    row = conn.execute(
+        "SELECT dokumentnummer, titel, risk, summary FROM bills WHERE id = ?", (bill_id,)
+    ).fetchone()
+    return dict(row) if row else None
+
+
 def get_bill(conn: sqlite3.Connection, bill_id: str) -> dict | None:
     """Return a bill with ``findings``, ``exploits`` and ``related_documents``, or ``None``.
 
@@ -509,19 +533,22 @@ def get_feedback_target(conn: sqlite3.Connection, kind: str, target_id: int) -> 
     """What a piece of feedback is about: one finding or exploit plus the run that produced it.
 
     ``kind`` is ``"finding"`` or ``"exploit"``. The result is self-contained,
-    because the row itself is gone after the bill's next analysis.
+    because the row itself is gone after the bill's next analysis; ``trace``
+    names the trace of the call that produced it (relative to
+    ``PIPELINE_RUNS_DIR``), which holds that call's full input.
     """
     if kind == "finding":
         sql = (
             "SELECT b.id AS bill_id, b.dokumentnummer, f.category, f.severity, f.title, f.quote, "
-            "b.prompt_version, b.model, b.analyzed_at "
+            "b.prompt_version, b.model, b.analyzed_at, b.analysis_trace AS trace "
             "FROM findings f JOIN bills b ON b.id = f.bill_id WHERE f.id = ?"
         )
     else:
         sql = (
             "SELECT b.id AS bill_id, b.dokumentnummer, e.muster AS category, e.severity, "
             "e.titel AS title, e.quote, b.redteam_prompt_version AS prompt_version, "
-            "b.redteam_model AS model, b.redteamed_at AS analyzed_at "
+            "b.redteam_model AS model, b.redteamed_at AS analyzed_at, "
+            "b.redteam_trace AS trace "
             "FROM exploits e JOIN bills b ON b.id = e.bill_id WHERE e.id = ?"
         )
     row = conn.execute(sql, (target_id,)).fetchone()

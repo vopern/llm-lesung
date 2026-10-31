@@ -213,8 +213,21 @@ def build_message(
     the Entwurf alone. The pipeline and the eval harness both build their
     message here, so an eval measures the shipped input.
     """
-    message = (
+    return (
         "Analysiere den folgenden Gesetzentwurf des Deutschen Bundestags.\n\n"
+        + document_blocks(titel, dokumentnummer, text, context_docs, bestandsrecht)
+    )
+
+
+def document_blocks(
+    titel: str,
+    dokumentnummer: str,
+    text: str,
+    context_docs: list[tuple[str, str]] | None = None,
+    bestandsrecht: list[tuple[str, str, str, str]] | None = None,
+) -> str:
+    """The documents of a message as the Lektor reads them; ``build_message`` without its task line."""
+    message = (
         f"<dokumentnummer>{dokumentnummer}</dokumentnummer>\n"
         f"<titel>{titel}</titel>\n"
         "<entwurfstext>\n"
@@ -255,7 +268,7 @@ def analyze_bill(
     written there (``tracelog.traced``), headed by ``trace_fields``.
     """
     user_message = build_message(titel, dokumentnummer, text, context_docs, bestandsrecht)
-    with tracelog.traced(trace, trace_fields or {}, user_message) as on_message:
+    with tracelog.traced(trace, trace_fields or {}) as on_message:
         return asyncio.run(run_query(user_message, on_message=on_message)).output
 
 

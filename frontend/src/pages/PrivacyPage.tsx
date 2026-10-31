@@ -1,9 +1,11 @@
 import { hasImpressum, useOperator } from "../operator";
 import { useI18n } from "../i18n";
+import { useTitle } from "../title";
 
 export function PrivacyPage() {
   const { lang } = useI18n();
   const de = lang === "de";
+  useTitle(de ? "Datenschutzerklärung" : "Privacy policy");
 
   const operator = useOperator();
   const contactEmail = operator?.email;

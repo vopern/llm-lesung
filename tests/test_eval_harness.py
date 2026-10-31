@@ -8,12 +8,15 @@ import hashlib
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from backend import config as backend_config
-from backend.analysis import analyzer, redteam
+from backend.analysis import analyzer, redteam, reviewer
 from backend.llm import structured
-from backend.analysis.schema import BillAnalysis, RedTeamAnalysis
+from backend.analysis.schema import (BillAnalysis, RedTeamAnalysis, Review, ReviewedFinding,
+                                     Verworfen)
 from eval import page
-from eval.harness import config, html, report, run, selection, tasks
+from eval.harness import config, html, report, review, run, selection, tasks
 from eval.testset import about, lint
 from tests.test_testset_export_score import TEXT, _doc
 from tests.test_testset_lint import _case
@@ -170,8 +173,9 @@ def test_cases_are_selected_by_the_context_they_require():
             assert cases and {c["requires_context"] for c in cases} == {"none"}
             context = report.load_cases(task, case_set, "bestandsrecht")
             assert {c["requires_context"] for c in context} <= {"bestandsrecht"}
+            # A defect a Beschlussempfehlung introduced is not in the draft alone.
             assert len(report.load_cases(task, case_set, "all")) == len(
-                lint.load(task.case_sets[case_set]))
+                [c for c in lint.load(task.case_sets[case_set]) if not c.get("introduced_by")])
 
 
 def test_oracle_feeds_the_pinned_paragraphs_after_the_draft(tmp_path, monkeypatch):
@@ -244,15 +248,27 @@ def test_precision_run_feeds_the_beschlussempfehlungen_the_pipeline_way(tmp_path
 
 
 def test_precision_runs_select_every_repaired_case_and_are_named_apart():
-    cases = report.load_cases(LEKTOR, "beschlussempfehlungen", repaired=True)
+    cases = report.load_cases(LEKTOR, "beschlussempfehlungen", committee=True)
     assert cases and {c["kind"] for c in cases} == {"behoben"}
     assert all(c["repaired_by"] for c in cases)
     assert {c["requires_context"] for c in cases} > {"none"}
-    assert report.load_cases(LEKTOR, "lektor", repaired=True) == []
     assert config.default_tag(LEKTOR, "m", "high", committee=True) == (
         config.default_tag(LEKTOR, "m", "high") + "-beschlussempfehlung")
-    assert report.report_name("beschlussempfehlungen", "dev", repaired=True) == (
+    assert report.report_name("beschlussempfehlungen", "dev", committee=True) == (
         "beschlussempfehlungen-beschlussempfehlung-dev")
+    assert report.report_name("aenderungsbefehle", "dev", "bestandsrecht", committee=True) == (
+        "aenderungsbefehle-bestandsrecht-beschlussempfehlung-dev")
+
+
+def test_reading_the_beschlussempfehlungen_is_recall_on_the_other_sets():
+    plain = report.load_cases(LEKTOR, "lektor")
+    assert report.load_cases(LEKTOR, "lektor", committee=True) == plain
+    assert all(c["kind"] != "behoben" for c in plain)
+    context = report.load_cases(LEKTOR, "aenderungsbefehle", "bestandsrecht")
+    with_be = report.load_cases(LEKTOR, "aenderungsbefehle", "bestandsrecht", committee=True)
+    introduced = [c for c in with_be if c.get("introduced_by")]
+    assert introduced and not any(c.get("introduced_by") for c in context)
+    assert len(with_be) == len(context) + len(introduced)
 
 
 def test_precision_report_scores_repaired_cases_as_negatives(tmp_path, monkeypatch):
@@ -262,13 +278,13 @@ def test_precision_report_scores_repaired_cases_as_negatives(tmp_path, monkeypat
     _fake_query(monkeypatch, [_finding("§ 10 Absatz 3 wird gestrichen.")], [])
     out = tmp_path / "run"
     pin = {"doc": "21/1634", "file": "f", "sha256": "s"}
+    (tmp_path / "f").write_text("BE", encoding="utf-8")
     _write_sample(out, "21-537.json", run.run_one(LEKTOR, _document(touched), TEXT, "claude-x",
                                                   "tag", committee=[(pin, "BE")]))
 
     rows, results = report.build(LEKTOR, [touched, clear], report.load_samples(out),
                                  _manifest(touched), texts=tmp_path, near=100)
-    summary = report.summarize_run(LEKTOR, rows, results, "beschlussempfehlungen", "tag", 100,
-                                   repaired=True)
+    summary = report.summarize_run(LEKTOR, rows, results, "beschlussempfehlungen", "tag", 100)
 
     assert summary["measures"] == "precision" and summary["requires_context"] == "all"
     assert summary["input_set"] == "entwurf+beschlussempfehlung"
@@ -282,6 +298,50 @@ def test_precision_report_scores_repaired_cases_as_negatives(tmp_path, monkeypat
     page_html = html.render_run({"summary": summary | {"split": "dev"}, "documents": results})
     assert "false alarms on fixed errors" in page_html and "Repaired by" in page_html
     assert "Passage recall by expected category" not in page_html
+
+
+def test_beschlussempfehlungen_and_pinned_paragraphs_are_fed_together(tmp_path, monkeypatch):
+    document = _document(_doc(tmp_path))
+    pin = {"doc": "21/1634", "file": "beschlussempfehlung/21-1634.txt", "sha256": "abc"}
+    excerpt = {"id": "g/__1", "gesetz": "G", "paragraph": "§ 1", "fassung": "2025-01-01",
+               "file": "bestandsrecht/G-1.txt", "sha256": "s"}
+    sent = []
+    _fake_query(monkeypatch, [], sent)
+
+    both = run.run_one(LEKTOR, document, TEXT, "claude-x", "tag",
+                       excerpts=[(excerpt, "§ 1 Titel")], committee=[(pin, "BE")])
+    alone = run.run_one(LEKTOR, document, TEXT, "claude-x", "tag", committee=[])
+
+    assert sent[0] == (analyzer.build_message(
+        "Entwurf eines Gesetzes", "21/537", TEXT, context_docs=[("21/1634", "BE")],
+        bestandsrecht=[("G", "§ 1", "2025-01-01", "§ 1 Titel")]), "claude-x")
+    assert both["input_set"] == "entwurf+beschlussempfehlung+bestandsrecht"
+    assert [i["typ"] for i in both["inputs"]] == ["gesetzentwurf", "beschlussempfehlung",
+                                                  "bestandsrecht"]
+    # Without a pinned Beschlussempfehlung the draft is sent alone, as the pipeline does.
+    assert sent[1] == (analyzer.build_message("Entwurf eines Gesetzes", "21/537", TEXT), "claude-x")
+    assert alone["input_set"] == "entwurf"
+
+
+def test_introduced_case_is_scored_against_its_beschlussempfehlung(tmp_path, monkeypatch):
+    be_text = "Nummer 4 wird wie folgt gefasst: In Absatz 9 Satz 14 wird das Wort Frist gestrichen."
+    (tmp_path / "beschlussempfehlung").mkdir()
+    (tmp_path / "beschlussempfehlung" / "21-1634.txt").write_text(be_text, encoding="utf-8")
+    pin = {"doc": "21/1634", "file": "beschlussempfehlung/21-1634.txt", "sha256": "abc"}
+    case = _doc(tmp_path, introduced_by="21/1634", anchor="In Absatz 9 Satz 14 wird das Wort")
+    manifest = {case["doc"]: _manifest(case)[case["doc"]] | {"beschlussempfehlungen": [pin]}}
+    _fake_query(monkeypatch, [_finding("Absatz 9 Satz 14 wird das Wort Frist gestrichen",
+                                       "referenz")], [])
+    out = tmp_path / "run"
+    _write_sample(out, "21-537.json", run.run_one(LEKTOR, _document(case), TEXT, "claude-x",
+                                                  "tag", committee=[(pin, be_text)]))
+
+    rows, results = report.build(LEKTOR, [case], report.load_samples(out), manifest,
+                                 texts=tmp_path, near=100)
+
+    assert rows[0]["verdict"] == "hit"
+    assert results[0]["run"]["findings"][0]["located"] is True
+    assert results[0]["expectations"][0]["introduced_by"] == "21/1634"
 
 
 def test_report_on_one_split_ignores_samples_of_the_other(tmp_path, monkeypatch):
@@ -334,6 +394,8 @@ def test_about_section_describes_only_the_case_file_that_was_scored():
 def test_case_sets_name_every_file_of_each_task():
     assert LEKTOR.case_sets == {"beschlussempfehlungen":
                                     lint.DIR / "cases-lektor-beschlussempfehlungen.yaml",
+                                "aenderungsbefehle":
+                                    lint.DIR / "cases-lektor-aenderungsbefehle.yaml",
                                 "lektor": lint.DIR / "cases-lektor.yaml"}
     assert LEKTOR.default_cases == "beschlussempfehlungen"
     assert EXPLOIT.case_sets == {"exploit": lint.DIR / "cases-exploit.yaml"}
@@ -632,3 +694,97 @@ def test_selection_reports_how_a_hit_is_fed_and_the_blocks_sizes():
     doc = summary["per_document"][0]
     assert (doc["chars"], doc["chars_geaendert"], doc["ranges"]) == (140, 100, 1)
     assert summary["chars"] == 140
+
+
+def _fake_review(monkeypatch, befunde, verworfen, sent):
+    async def fake(message, model=None, on_message=None, effort=None, max_turns=1):
+        sent.append((message, model, effort))
+        result = SimpleNamespace(num_turns=1, session_id="r", total_cost_usd=1.5, usage={})
+        return structured.StructuredRun(
+            Review(befunde=befunde, verworfen=verworfen), result, [], None, None)
+    monkeypatch.setattr(reviewer, "run_query", fake)
+
+
+def _source(tmp_path, monkeypatch, case, committee=None):
+    """A Lektor sample with a finding off the anchor (F1) and one on it (F2)."""
+    _fake_query(monkeypatch, [_finding("Artikel 9 Inkrafttreten", "datum"),
+                              _finding("§ 10 Absatz 3 wird gestrichen.")], [])
+    monkeypatch.setattr(run, "TEXTS", tmp_path)
+    return run.run_one(LEKTOR, _document(case), TEXT, "claude-x", "src", committee=committee)
+
+
+def test_review_drops_rejected_findings_and_keeps_the_lektor_quote_at_the_new_severity(
+        tmp_path, monkeypatch):
+    case = _doc(tmp_path)
+    record = _source(tmp_path, monkeypatch, case)
+    sent = []
+    _fake_review(monkeypatch, [ReviewedFinding(quellen=["F2"], severity="mittel",
+                                               category="vollstaendigkeit", title="neu",
+                                               description="d", quote="umgeschrieben",
+                                               begruendung="leichter",
+                                               tragweite="Alle Anbieter.", fundstueck=True)],
+                 [Verworfen(id="F1", begruendung="widerlegt")], sent)
+    trace = tmp_path / "traces" / "21-537.jsonl"
+
+    derived = review.review_one(record, "src", "claude-r", "high", trace)
+
+    items = reviewer.candidates(record["analysis"]["findings"])
+    assert sent == [(reviewer.build_message("Entwurf eines Gesetzes", "21/537", TEXT,
+                                            findings=items), "claude-r", "high")]
+    assert derived["analysis"]["findings"] == [
+        record["analysis"]["findings"][1] | {"severity": "mittel"}]
+    assert derived["risk"] == "mittel" and derived["model"] == "claude-x"
+    assert [(o["id"], o["outcome"], o["to"]) for o in derived["review"]["outcomes"]] == [
+        ("F1", "invalid", None), ("F2", "severity_changed", "mittel")]
+    assert derived["review"]["cost_usd"] == 1.5 and trace.exists()
+
+    before, _ = report.build(LEKTOR, [case], {"21/537": record}, _manifest(case),
+                             texts=tmp_path, near=100)
+    after, _ = report.build(LEKTOR, [case], {"21/537": derived}, _manifest(case),
+                            texts=tmp_path, near=100)
+    comparison = review.compare([case], before, after, {"21/537": derived})
+    assert comparison["verdicts"] == {"hit -> hit": 1}
+    assert comparison["matched"] == {"down": 1}
+    assert comparison["fundstueck"] == {"hit": {"flagged": 1}, "touched": {},
+                                        "all": {"rejected": 1, "flagged": 1}}
+    assert derived["review"]["outcomes"][1]["tragweite"] == "Alle Anbieter."
+    assert comparison["findings"] == {"invalid": 1, "down": 1}
+    assert comparison["cost_usd"] == 1.5
+
+
+def test_review_reads_the_beschlussempfehlung_and_a_rejected_hit_becomes_a_miss(
+        tmp_path, monkeypatch):
+    case = _doc(tmp_path)
+    (tmp_path / "be.txt").write_text("Beschlussempfehlung", encoding="utf-8")
+    pin = {"doc": "21/1634", "file": "be.txt",
+           "sha256": hashlib.sha256(b"Beschlussempfehlung").hexdigest()}
+    record = _source(tmp_path, monkeypatch, case, committee=[(pin, "Beschlussempfehlung")])
+    sent = []
+    _fake_review(monkeypatch, [ReviewedFinding(quellen=["F1"], severity="hoch",
+                                               category="datum", title="t", description="d",
+                                               quote=None, begruendung="b", tragweite=None,
+                                               fundstueck=False)],
+                 [Verworfen(id="F2", begruendung="behoben")], sent)
+
+    derived = review.review_one(record, "src", "claude-r", "high")
+
+    assert '<beschlussempfehlung nummer="21/1634">\nBeschlussempfehlung' in sent[0][0]
+    before, _ = report.build(LEKTOR, [case], {"21/537": record}, _manifest(case),
+                             texts=tmp_path, near=100)
+    after, _ = report.build(LEKTOR, [case], {"21/537": derived}, _manifest(case),
+                            texts=tmp_path, near=100)
+    comparison = review.compare([case], before, after, {"21/537": derived})
+    assert comparison["verdicts"] == {"hit -> miss": 1}
+    assert comparison["cases"][0]["matched"][0]["begruendung"] == "behoben"
+
+
+def test_review_refuses_inputs_without_a_pinned_file():
+    record = {"doc": "21/537", "inputs": [{"typ": "bestandsrecht", "id": "x/__1"}]}
+    with pytest.raises(ValueError, match="no pinned file"):
+        review.pinned_inputs(record)
+
+
+def test_review_run_is_named_after_its_source_and_reviewer():
+    assert review.default_tag("v7-claude-x-effort-high", "claude-r", "high") == (
+        f"v7-claude-x-effort-high-review-{backend_config.REVIEW_PROMPT_VERSION}"
+        "-claude-r-effort-high")

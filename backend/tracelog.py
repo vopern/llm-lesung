@@ -18,16 +18,17 @@ created lazily, one line per event. Two differences:
 - **Written as the messages arrive**, not at the end. An aborted call is the
   one we most need to read, and it never reaches the end.
 
-The draft text is **never** stored. The trace keeps the user message's length
-and a hash; the text itself is pinned under ``eval/testset/texts/`` or cached
-under ``data/pdf-cache/``.
+Each call's input is stored verbatim: ``structured`` hands over a ``Request``
+(system prompt as sent, user message, settings) before the call's stream, and
+it becomes a ``request`` line — one for the main call, one more if a rescue
+call follows. A trace reads ``header, request, messages…, [request, messages…],
+footer``.
 
 The CLI streams a ``thinking_tokens`` system message every few hundred thinking
 tokens. They carry no text, so they are counted into the footer instead of
 written one per line.
 """
 
-import hashlib
 import json
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -35,16 +36,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from backend.llm.structured import Request
+
 # Thinking blocks are stored in full: the reasoning is most of the output
 # tokens, and it is what makes a failed run diagnosable.
 STORE_THINKING_IN_FULL = True
 
 # The ``SystemMessage`` subtype of the CLI's thinking progress ticks.
 THINKING_TICK = "thinking_tokens"
-
-
-def _digest(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
 def _block(block: Any) -> dict:
@@ -185,7 +184,16 @@ class TraceLog:
             handle.write(json.dumps(entry, ensure_ascii=False, default=str) + "\n")
 
     def message(self, message: Any) -> None:
-        """Append one streamed SDK message; thinking ticks are only counted."""
+        """Append one streamed SDK message or ``Request``; thinking ticks are only counted."""
+        if isinstance(message, Request):
+            self._append({"record": "request",
+                          "timestamp": datetime.now(timezone.utc).isoformat(),
+                          "call": message.call, "settings": message.settings,
+                          "system_prompt_chars": len(message.system_prompt),
+                          "system_prompt": message.system_prompt,
+                          "user_message_chars": len(message.user_message),
+                          "user_message": message.user_message})
+            return
         if getattr(message, "subtype", None) == THINKING_TICK:
             self._ticks += 1
             data = getattr(message, "data", None)
@@ -201,29 +209,23 @@ def _ignore(message: Any) -> None:
 
 
 @contextmanager
-def traced(path: Path | None, fields: dict,
-           user_message: str) -> Iterator[Callable[[Any], None]]:
-    """Trace one call to ``path``; yields the ``on_message`` callback for it.
+def traced(path: Path | None, fields: dict) -> Iterator[Callable[[Any], None]]:
+    """Trace one call to ``path`` under a header of ``fields``; yields the
+    ``on_message`` callback for it.
 
-    ``fields`` go into the header together with the user message's length and
-    digest. With ``path`` ``None`` nothing is written and the callback ignores
-    every message, so a caller needs no branch of its own.
+    With ``path`` ``None`` nothing is written and the callback ignores every
+    message, so a caller needs no branch of its own.
     """
     if path is None:
         yield _ignore
         return
-    with TraceLog(path, header_for(fields, user_message)) as log:
+    with TraceLog(path, fields) as log:
         yield log.message
 
 
-def header_for(fields: dict, user_message: str) -> dict:
-    """``fields`` plus the user message's length and digest, never its body."""
-    return fields | {"user_message_chars": len(user_message),
-                     "user_message_sha256_16": _digest(user_message)}
-
-
 def read(path: Path) -> tuple[dict, list[dict], dict | None]:
-    """Read a stored trace back as ``(header, messages, footer)``."""
+    """Read a stored trace back as ``(header, messages, footer)``; ``messages``
+    holds the ``request`` lines in stream order."""
     header: dict = {}
     footer: dict | None = None
     messages: list[dict] = []

@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   fetchBills,
-  fetchMeta,
   type BillsResponse,
-  type Meta,
   type Risk,
 } from "../api";
 import { useI18n } from "../i18n";
+import { useTitle } from "../title";
 import { formatDate } from "../format";
 import { FindingChips } from "../components/FindingChips";
 import { Pagination } from "../components/Pagination";
@@ -21,6 +20,7 @@ function parseRisk(value: string | null): Risk | null {
 }
 
 export function ListPage() {
+  useTitle(null);
   const { t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
@@ -48,7 +48,6 @@ export function ListPage() {
     );
   }
 
-  const [meta, setMeta] = useState<Meta | null>(null);
   const [search, setSearch] = useState(q); // raw input value
 
   // Follow the URL when it changes underneath the input (back/forward).
@@ -69,21 +68,6 @@ export function ListPage() {
   const [data, setData] = useState<BillsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-
-  // Meta (counts + status options) loaded once.
-  useEffect(() => {
-    let alive = true;
-    fetchMeta()
-      .then((m) => {
-        if (alive) setMeta(m);
-      })
-      .catch(() => {
-        /* counts simply stay unknown; list still works */
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   // Bills reloaded whenever a filter or the page changes. The previous rows
   // stay on screen, dimmed, until the new ones arrive.
@@ -142,17 +126,18 @@ export function ListPage() {
 
   return (
     <div className="list-page">
-      <div className="stat-cards">
+      {/* Kept out of search snippets; the spaces keep count and labels apart in extracted text. */}
+      <div className="stat-cards" data-nosnippet>
         <button
           type="button"
           className={`stat-card ${risk === null && !verfassung ? "active" : ""}`}
           aria-pressed={risk === null && !verfassung}
           onClick={() => update({ risk: null, verfassung: null, page: null })}
         >
-          <span className="stat-card-count">{meta?.counts.total ?? "–"}</span>
-          <span className="stat-card-label">{t("navBills")}</span>
+          <span className="stat-card-count">{data?.counts.total ?? "–"}</span>{" "}
+          <span className="stat-card-label">{t("navBills")}</span>{" "}
           <span className="stat-card-sub">
-            {meta ? meta.counts.total - meta.counts.unanalysiert : "–"} {t("statAnalyzed")}
+            {data ? data.counts.total - data.counts.unanalysiert : "–"} {t("statAnalyzed")}
           </span>
         </button>
         {RISK_ORDER.map((r) => (
@@ -163,8 +148,8 @@ export function ListPage() {
             aria-pressed={risk === r}
             onClick={() => update({ risk: risk === r ? null : r, page: null })}
           >
-            <span className="stat-card-count">{meta?.counts[r] ?? "–"}</span>
-            <span className="stat-card-label">{cardLabel[r]}</span>
+            <span className="stat-card-count">{data?.counts[r] ?? "–"}</span>{" "}
+            <span className="stat-card-label">{cardLabel[r]}</span>{" "}
             <span className="stat-card-sub">{t("worstFinding")}</span>
           </button>
         ))}
@@ -175,8 +160,8 @@ export function ListPage() {
           aria-pressed={verfassung}
           onClick={() => update({ verfassung: verfassung ? null : "1", page: null })}
         >
-          <span className="stat-card-count">{meta?.counts.verfassung ?? "–"}</span>
-          <span className="stat-card-label">{t("statVerfassung")}</span>
+          <span className="stat-card-count">{data?.counts.verfassung ?? "–"}</span>{" "}
+          <span className="stat-card-label">{t("statVerfassung")}</span>{" "}
           <span className="stat-card-sub">{t("statVerfassungSub")}</span>
         </button>
       </div>
@@ -197,7 +182,7 @@ export function ListPage() {
           onChange={(e) => update({ status: e.target.value || null, page: null })}
         >
           <option value="">{t("allStatuses")}</option>
-          {meta?.statuses.map((s) => (
+          {data?.statuses.map((s) => (
             <option key={s} value={s}>
               {s}
             </option>

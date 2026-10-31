@@ -1,17 +1,22 @@
 """Run a pass — Lektor or red-team — over the documents of a case set.
 
-A recall run reads the draft without Beschlussempfehlungen. A precision run
-(``--beschlussempfehlung``, Lektor) reads the draft with its pinned
-Beschlussempfehlungen and selects every case with ``repaired_by``: a defect the
-committee repaired, which the run must not report. The two are separate
-measurements; neither reads the other's samples.
+By default a run reads the draft alone. ``--beschlussempfehlung`` (Lektor) adds
+the document's pinned Beschlussempfehlungen after it, as the pipeline sends them;
+a document without one is read alone, as the pipeline would. What the flag
+measures depends on the case set (``report.load_cases``): on the committee-repair
+set every case is a defect the Beschlussempfehlung repaired, which the run must
+not report — the precision run, kept apart from that set's recall run, which
+never reads the Beschlussempfehlung that is its answer key. On every other set it
+is recall under the pipeline's input: repaired cases (if any) must stay
+unreported, the others are scored as they are, and the cases a Beschlussempfehlung
+introduced (``introduced_by``) apply only here.
 
 ``--context`` picks the cases that select documents and get scored: ``none``
 (the default) the cases the draft alone settles, ``bestandsrecht`` the cases
-that need the existing law, ``all`` every case. Those run on the draft alone
+that need the existing law, ``all`` every case. Those run without existing law
 (the same samples as a ``none`` run) or, for ``bestandsrecht`` with ``--oracle``,
-with the paragraphs pinned for the document fed after the draft (Lektor only; its own
-run directory).
+with the paragraphs pinned for the document fed after the draft and any
+Beschlussempfehlungen (Lektor only; its own run directory).
 
 ``--retrieved`` (Lektor, not with ``--oracle``) feeds the existing law the
 pipeline retrieves instead: ``bestandsrecht.provide`` selects, resolves and
@@ -19,9 +24,10 @@ fetches it for the pinned draft and fits it into the pipeline's budget. It is
 pipeline output, not test content: the selection and the texts are frozen per
 document under ``data/eval/bestandsrecht/<21-537>/`` and shared by every run, so
 runs on other models or Lektor prompts read the same context, while a new
-selection prompt, model or effort, or a changed resolver, gives a new one. Each
-sample lists what was fed. It combines with every ``--context`` and with
-``--beschlussempfehlung`` (the input as the pipeline sends it).
+selection prompt, model or effort, or a changed resolver, gives a new one. GII
+serves only the current text, so on drafts of past Wahlperioden it is not the law
+the draft amended. Each sample lists what was fed. It combines with every
+``--context`` and with ``--beschlussempfehlung``.
 
 Inputs come from the test set alone: the pinned draft text, the title, the
 pinned paragraphs and Beschlussempfehlungen in ``eval/testset/inputs.yaml``. The message is built and sent by the task's own
@@ -39,6 +45,9 @@ call's message stream in ``traces/``. After the calls the run is scored
     uv run python -m eval.harness run --context bestandsrecht --oracle --split dev
     uv run python -m eval.harness run --context all --split dev
     uv run python -m eval.harness run --beschlussempfehlung --split dev
+    uv run python -m eval.harness run --cases lektor --beschlussempfehlung --split dev
+    uv run python -m eval.harness run --cases aenderungsbefehle --context bestandsrecht \
+        --oracle --beschlussempfehlung --split dev
     uv run python -m eval.harness run --retrieved --context bestandsrecht --split dev
 """
 
@@ -60,8 +69,8 @@ from eval.testset.lint import TEXTS, load_manifest, sha256
 from . import config, report, tasks
 from .tasks import Task
 
-# What a sample read: the Gesetzentwurf alone, with the pinned paragraphs, or with
-# its Beschlussempfehlungen; ``+abgerufen`` adds the retrieved existing law.
+# What a sample read: the Gesetzentwurf, then its Beschlussempfehlungen, then the
+# pinned paragraphs; ``+abgerufen`` adds the retrieved existing law.
 ENTWURF = "entwurf"
 ORACLE = "entwurf+bestandsrecht"
 BESCHLUSSEMPFEHLUNG = "entwurf+beschlussempfehlung"
@@ -72,8 +81,9 @@ Provide = Callable[[str, str, int], bestandsrecht.Context]
 
 
 def input_set(oracle: bool = False, committee: bool = False, retrieved: bool = False) -> str:
-    base = BESCHLUSSEMPFEHLUNG if committee else ORACLE if oracle else ENTWURF
-    return base + (ABGERUFEN if retrieved else "")
+    """``entwurf[+beschlussempfehlung][+bestandsrecht][+abgerufen]``."""
+    base = BESCHLUSSEMPFEHLUNG if committee else ENTWURF
+    return base + ("+bestandsrecht" if oracle else "") + (ABGERUFEN if retrieved else "")
 
 
 def stem(document: dict) -> str:
@@ -149,7 +159,8 @@ def run_one(task: Task, document: dict, text: str, model: str, tag: str,
 
     ``excerpts`` are the document's pinned paragraphs with their text; given (even
     empty), the sample counts as an oracle run. ``committee`` are its pinned
-    Beschlussempfehlungen with their text, sent as the pipeline sends them.
+    Beschlussempfehlungen with their text, sent as the pipeline sends them; the
+    input set names them only when there are any.
     ``provide`` retrieves the existing law within the characters the documents
     leave, as the pipeline does; the sample lists what it fed under ``inputs``
     and the decision under ``bestandsrecht``.
@@ -157,14 +168,13 @@ def run_one(task: Task, document: dict, text: str, model: str, tag: str,
     max_turns = max_turns or task.max_turns
     oracle = excerpts is not None
     excerpts = excerpts or []
-    precision = committee is not None
     committee = committee or []
     record = {
         "task": task.name,
         "doc": document["doc"],
         "titel": document["titel"],
         "split": document["split"],
-        "input_set": input_set(oracle, precision, provide is not None),
+        "input_set": input_set(oracle, bool(committee), provide is not None),
         "inputs": [{"typ": "gesetzentwurf", "doc": document["doc"],
                     "file": document["file"], "sha256": document["sha256"],
                     "chars": len(text)}]
@@ -183,7 +193,7 @@ def run_one(task: Task, document: dict, text: str, model: str, tag: str,
         return record | {"status": "oversize"}
 
     context = {}
-    if precision:
+    if committee:
         context["context_docs"] = [(pin["doc"], be_text) for pin, be_text in committee]
     if oracle:
         context["bestandsrecht"] = [(ex["gesetz"], ex["paragraph"], str(ex["fassung"]),
@@ -202,7 +212,7 @@ def run_one(task: Task, document: dict, text: str, model: str, tag: str,
                                      "model", "effort", "max_turns")}
     if provide is not None:
         header |= {"inputs": record["inputs"], "bestandsrecht": record["bestandsrecht"]}
-    with tracelog.traced(trace, header | {"tag": tag}, message) as on_message:
+    with tracelog.traced(trace, header | {"tag": tag}) as on_message:
         run = asyncio.run(task.module.run_query(message, model, on_message=on_message,
                                                 effort=effort, max_turns=max_turns))
     analysis = run.output.model_dump()
@@ -250,9 +260,9 @@ def main(argv: list[str]) -> int:
                         help="feed the pinned Bestandsrecht after the draft "
                         "(Lektor, --context bestandsrecht)")
     parser.add_argument("--beschlussempfehlung", action="store_true",
-                        help="precision run: feed the pinned Beschlussempfehlungen after "
-                        "the draft and score every case with repaired_by as a defect "
-                        "that must not be reported (Lektor)")
+                        help="feed the pinned Beschlussempfehlungen after the draft, as the "
+                        "pipeline does; every case with repaired_by is then a defect that "
+                        "must not be reported, the cases with introduced_by apply (Lektor)")
     parser.add_argument("--retrieved", action="store_true",
                         help="feed the existing law the pipeline retrieves (selection, GII) "
                         "after the draft and any Beschlussempfehlungen (Lektor, not with "
@@ -260,9 +270,8 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     if args.oracle and (args.task != "lektor" or args.context != "bestandsrecht"):
         parser.error("--oracle needs --task lektor and --context bestandsrecht")
-    if args.beschlussempfehlung and (args.task != "lektor" or args.oracle
-                                     or args.context != "none"):
-        parser.error("--beschlussempfehlung needs --task lektor, without --oracle or --context")
+    if args.beschlussempfehlung and args.task != "lektor":
+        parser.error("--beschlussempfehlung needs --task lektor")
     if args.retrieved and (args.task != "lektor" or args.oracle):
         parser.error("--retrieved needs --task lektor, without --oracle")
     inputs = input_set(args.oracle, args.beschlussempfehlung, args.retrieved)
@@ -276,15 +285,14 @@ def main(argv: list[str]) -> int:
                                          committee=args.beschlussempfehlung,
                                          retrieved=args.retrieved)
     out = config.run_dir(task.name, tag)
-    cases = report.load_cases(task, case_set, args.context, repaired=args.beschlussempfehlung)
+    cases = report.load_cases(task, case_set, args.context, committee=args.beschlussempfehlung)
     only = set(args.only.split(",")) if args.only else None
     documents = select(cases, load_manifest(), args.split, only, oracle=args.oracle,
                        committee=args.beschlussempfehlung)
     if args.beschlussempfehlung:
         without = [d["doc"] for d in documents if not d["beschlussempfehlungen"]]
         if without:
-            print("no Beschlussempfehlung pinned, not run: " + ", ".join(without))
-        documents = [d for d in documents if d["beschlussempfehlungen"]]
+            print("no Beschlussempfehlung pinned, the draft alone: " + ", ".join(without))
     if not documents:
         print("no documents selected")
         return 1
@@ -292,7 +300,7 @@ def main(argv: list[str]) -> int:
     jobs = [d for d in documents if args.force or not sample_path(out, d).exists()]
     print(f"task={task.name} tag={tag} model={model} effort={effort} "
           f"max_turns={max_turns} prompt={task.prompt_version} "
-          f"cases={case_set} context={'all' if args.beschlussempfehlung else args.context} "
+          f"cases={case_set} context={args.context} "
           f"split={args.split} "
           f"input={inputs} -> {out}")
     if not jobs:
@@ -356,5 +364,5 @@ def main(argv: list[str]) -> int:
     if jobs:
         print(f"\nwrote {len(jobs) - failed}/{len(jobs)} samples")
     report.write_report(out, task, case_set, tag, split=args.split, context=args.context,
-                        repaired=args.beschlussempfehlung)
+                        committee=args.beschlussempfehlung)
     return 1 if failed else 0

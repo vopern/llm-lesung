@@ -6,6 +6,7 @@ export type Lang = "de" | "en";
 
 export type StringKey =
   | "subtitle"
+  | "homeTitle"
   | "navBills"
   | "navAbout"
   | "navHighlights"
@@ -41,6 +42,8 @@ export type StringKey =
   | "errorGeneric"
   | "notFoundTitle"
   | "notFoundBody"
+  | "pageNotFoundTitle"
+  | "pageNotFoundBody"
   | "backToList"
   | "pdfLink"
   | "initiator"
@@ -92,6 +95,7 @@ export type StringKey =
 
 const de: Record<StringKey, string> = {
   subtitle: "Gibt KI nützliche Hinweise auf Fehler in Gesetzentwürfen?",
+  homeTitle: "KI-Hinweise auf vermeidbare Fehler in Gesetzentwürfen",
   navBills: "Gesetzentwürfe",
   navAbout: "Info",
   navHighlights: "Fundstücke",
@@ -112,7 +116,7 @@ const de: Record<StringKey, string> = {
   statVerfassung: "Verfassungsrisiko",
   statVerfassungSub: "zählt nicht zum Schweregrad",
   allStatuses: "Alle Status",
-  searchPlaceholder: "Titel durchsuchen …",
+  searchPlaceholder: "Titel oder Drucksache durchsuchen …",
   colNumber: "Nummer",
   colTitle: "Titel",
   colStatus: "Status",
@@ -128,6 +132,8 @@ const de: Record<StringKey, string> = {
   errorGeneric: "Fehler beim Laden der Daten.",
   notFoundTitle: "Gesetzentwurf nicht gefunden",
   notFoundBody: "Dieser Gesetzentwurf existiert nicht oder wurde entfernt.",
+  pageNotFoundTitle: "Seite nicht gefunden",
+  pageNotFoundBody: "Unter dieser Adresse gibt es keine Seite.",
   backToList: "Zurück zur Übersicht",
   pdfLink: "Drucksache als PDF",
   initiator: "Urheber",
@@ -177,15 +183,16 @@ const de: Record<StringKey, string> = {
     "Die Befunde stammen von einem Sprachmodell. Sie sind ungeprüft und können falsch oder unvollständig sein. Dies ist ein Experiment im maschinellen Lesen: keine Autorität, keine Rechtsberatung und keine politische Empfehlung.",
   footer:
     "Datenquelle: Deutscher Bundestag – DIP · Kein offizielles Angebot des Bundestags",
-  evalLink: "Evaluation",
+  evalLink: "Evaluierung",
   privacyLink: "Datenschutz",
-  evalTitle: "Evaluation des Analyseprompts",
+  evalTitle: "Evaluierung des Analyseprompts",
   evalReports: "Berichte",
   evalNoReports: "Noch keine Berichte veröffentlicht.",
 };
 
 const en: Record<StringKey, string> = {
   subtitle: "Does AI give useful hints on errors in draft bills?",
+  homeTitle: "AI hints at avoidable errors in draft bills",
   navBills: "Draft bills",
   navAbout: "About",
   navHighlights: "Highlights",
@@ -206,7 +213,7 @@ const en: Record<StringKey, string> = {
   statVerfassung: "Constitutional risk",
   statVerfassungSub: "not part of the severity",
   allStatuses: "All statuses",
-  searchPlaceholder: "Search titles …",
+  searchPlaceholder: "Search title or Drucksache …",
   colNumber: "Number",
   colTitle: "Title",
   colStatus: "Status",
@@ -222,6 +229,8 @@ const en: Record<StringKey, string> = {
   errorGeneric: "Failed to load data.",
   notFoundTitle: "Draft bill not found",
   notFoundBody: "This draft bill does not exist or was removed.",
+  pageNotFoundTitle: "Page not found",
+  pageNotFoundBody: "There is no page at this address.",
   backToList: "Back to overview",
   pdfLink: "Drucksache as PDF",
   initiator: "Initiator",

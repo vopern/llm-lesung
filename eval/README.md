@@ -31,17 +31,17 @@ answer decides whether they can stay as they are.
 
 ## Harness (`eval/harness`)
 
-Runs a shipped pass on the pinned test-set drafts with no database in the loop: for recall on
-the draft without Beschlussempfehlungen, for precision (`--beschlussempfehlung`) on the draft
-with them. `--task` picks the pass:
+Runs a shipped pass on the pinned test-set drafts with no database in the loop, on the draft
+alone or (`--beschlussempfehlung`) with its Beschlussempfehlungen as the pipeline reads them.
+`--task` picks the pass:
 
 | Task | Pass | Case files (`--cases`) | Finding |
 |---|---|---|---|
-| `lektor` (default) | `analyzer` — drafting defects | `beschlussempfehlungen` (default), `lektor` | a finding |
+| `lektor` (default) | `analyzer` — drafting defects | `beschlussempfehlungen` (default), `aenderungsbefehle`, `lektor` | a finding |
 | `exploit` | `redteam` — what a bad-faith actor gets out of the draft | `exploit` | an exploit, with actor, steps, gain, effort and the missing safeguard |
 
-Inputs come from the test set alone: the pinned text, the title and, for the oracle and the
-precision run, the pinned norms and Beschlussempfehlungen in `testset/inputs.yaml`.
+Inputs come from the test set alone: the pinned text, the title and, where a mode feeds them,
+the pinned paragraphs and Beschlussempfehlungen in `testset/inputs.yaml`.
 The message is built by the pass's own `build_message` and sent by its `run_query`, so a run
 measures the shipped prompt and input format. Both tasks follow the same input rule as the
 pipeline: the draft is sent whole, and one over `MAX_INPUT_CHARS` is recorded as `oversize`
@@ -70,7 +70,7 @@ cases match is not run.
 | baseline | `--context bestandsrecht` | `requires_context: bestandsrecht` | the draft | `<task>-<tag>`, shared with the default |
 | all cases | `--context all` | every case, any `requires_context` | the draft | `<task>-<tag>`, shared with the default |
 | oracle | `--context bestandsrecht --oracle` (Lektor) | `requires_context: bestandsrecht` | the draft, then the document's pinned paragraphs | `<task>-<tag>-oracle-bestandsrecht` |
-| precision | `--beschlussempfehlung` (Lektor) | every case with `repaired_by`, any context | the draft, then its pinned Beschlussempfehlungen, as the pipeline sends them | `<task>-<tag>-beschlussempfehlung` |
+| Beschlussempfehlung | `--beschlussempfehlung` (Lektor, with any of the above) | as without it, plus every case with `repaired_by` (any context, as `behoben`) and the cases with `introduced_by` | the draft, then its pinned Beschlussempfehlungen as the pipeline sends them (the draft alone where none is pinned), then any pinned paragraphs | `<task>-<tag>[-oracle-bestandsrecht]-beschlussempfehlung` |
 | retrieved | `--retrieved` (Lektor, any `--context`, also with `--beschlussempfehlung`) | as without it | as without it, then the existing law the pipeline retrieves | `<task>-<tag>[-beschlussempfehlung]-abgerufen` |
 
 The baseline is the number the oracle is compared with: same cases, draft alone. The oracle is an
@@ -78,14 +78,21 @@ upper bound, because it hands the model exactly the paragraphs that matter. Case
 outside facts have no pinned context and run only under `--context all`. Reports of a context run carry the context
 in their name (`report-<cases>-bestandsrecht[-<split>].html`).
 
-The precision run turns the committee-repair cases around: the run reads the Beschlussempfehlung
-that repaired each defect, so the analysis must not report it. Each case is scored as repaired
-(kind `behoben`): `clear` when no finding lands on or near its anchor, `touched` when one does,
-with `category_match` telling whether that finding has the defect's category. The summary's
-`behoben` block gives `precision` = clear / (clear + touched) and `precision_category`, which
-counts only same-category findings as re-reports, overall and by context. Recall and precision
-are separate measurements: a repaired case counts whether or not a recall run finds it.
-Reports carry `-beschlussempfehlung` in their name.
+What `--beschlussempfehlung` measures depends on the case set. On the committee-repair set it
+is the **precision run**: the run reads the Beschlussempfehlung that repaired each defect, so
+the analysis must not report it. Each case is scored as repaired (kind `behoben`): `clear` when
+no finding lands on or near its anchor, `touched` when one does, with `category_match` telling
+whether that finding has the defect's category. The summary's `behoben` block gives `precision`
+= clear / (clear + touched) and `precision_category`, which counts only same-category findings
+as re-reports, overall and by context. It is never paired with that set's recall run, which
+reads the draft alone because the Beschlussempfehlung is its answer key: a repaired case counts
+whether or not a recall run finds it. On `lektor` and `aenderungsbefehle` the flag gives
+**recall under the pipeline's input**: no case there is repaired, so the cases are scored as
+they are, and a case with `introduced_by` — a defect the Beschlussempfehlung's wording
+introduced — applies only here, scored against that text. A Bericht may record the objection
+behind a case, so this recall is not comparable with the draft-only run, which stays as the
+ablation. Findings are `located` in any text the run read. Reports carry `-beschlussempfehlung`
+in their name.
 
 The retrieved context is pipeline output, not test content: `bestandsrecht.provide` selects the
 §§ for the pinned draft (one cheap call), resolves and fetches them from gesetze-im-internet.de and
@@ -106,6 +113,8 @@ not run twice. A document with a sample is skipped unless `--force`.
 make eval-run EVAL_CONTEXT=bestandsrecht EVAL_SPLIT=dev                # baseline
 make eval-run EVAL_CONTEXT=bestandsrecht EVAL_ORACLE=1 EVAL_SPLIT=dev  # oracle
 make eval-run EVAL_BE=1 EVAL_SPLIT=dev                                 # precision
+make eval-run EVAL_CASES=lektor EVAL_BE=1 EVAL_SPLIT=dev                # recall, pipeline input
+make eval-run EVAL_CASES=aenderungsbefehle EVAL_CONTEXT=bestandsrecht EVAL_ORACLE=1 EVAL_BE=1 EVAL_SPLIT=dev
 make eval-run EVAL_CONTEXT=bestandsrecht EVAL_RETRIEVED=1 EVAL_SPLIT=dev  # retrieved
 ```
 
@@ -154,8 +163,8 @@ is anchored on the passage its forbidden claim would quote.
 
 Every call's message stream is written to `traces/<doc>.jsonl` as it arrives, by
 [`backend/tracelog.py`](../backend/tracelog.py) — the same tracer the pipeline uses —
-successful or not: a failed or odd call is diagnosed from its trace. The draft text is never
-stored (length + hash only); the thinking summary is stored in full.
+successful or not: a failed or odd call is diagnosed from its trace. Each call's input — system
+prompt as sent and the full user message — and the thinking summary are stored in full.
 
 The exploit task's positive cases are retold as stories — what happened, who profited, how much —
 in [`testset/exploit-stories.md`](testset/exploit-stories.md). Read them before judging a
@@ -178,12 +187,18 @@ Every record is self-contained: `story` tells how the case came about — the ru
 repair law or criticism behind it and why it counts as positive or negative — and
 `source` notes how it was mined. Lint rejects either field pointing outside the set.
 
-Lektor cases live in two files. `cases-lektor.yaml` holds press-documented
+Lektor cases live in three files. `cases-lektor.yaml` holds press-documented
 controversies, rulings and repair laws. `cases-lektor-beschlussempfehlungen.yaml`
 holds drafting defects that the lead committee's Beschlussempfehlung repaired in
 the draft (positives only, every one anchored); `repaired_by` names that
 Beschlussempfehlung. It is the file's ground truth, so recall runs read the draft
 alone, and the precision run reads it to check that repaired defects stay unreported.
+`cases-lektor-aenderungsbefehle.yaml` holds amendment instructions that were enacted
+but could not be executed — gesetze-im-internet.de notes them as "nicht ausführbar"
+or consolidated them "sinngemäß" — and that were already wrong on the date of the
+Drucksache carrying them (positives only). An instruction the Beschlussempfehlung
+introduced names it under `introduced_by` and is anchored in its pinned text; the
+amended paragraph as it read on that Drucksache's date is the case's pinned `bestandsrecht`.
 
 ```
 make eval-fetch    # download the pinned texts into testset/texts/ (once, network)
@@ -215,11 +230,13 @@ After the fetch, all free and offline.
   these texts are pinned by hand. `herkunft` records the source and any later
   amendment reverted, and `fetch` cannot recreate them. Lint checks every hash and
   that every `bestandsrecht` case has at least one excerpt.
-- **`texts/beschlussempfehlung/`** — the Beschlussempfehlungen of the
-  committee-repair drafts, listed in `inputs.yaml` under the draft's
-  `beschlussempfehlungen` key (`doc`, `file`, `sha256`) in issue order — what the
-  pipeline reads with the draft. Fetchable like the drafts. Lint checks every hash
-  and that each case's `repaired_by` is among its draft's Beschlussempfehlungen.
+- **`texts/beschlussempfehlung/`** — the Beschlussempfehlungen of every Lektor draft
+  that has one (any DIP Drucksachentyp containing "Beschlussempfehlung", never the
+  separate Bericht), listed in `inputs.yaml` under the draft's `beschlussempfehlungen`
+  key (`doc`, `file`, `sha256`) in issue order — what the pipeline reads with the
+  draft. Fetchable like the drafts. Lint checks every hash, that each case's
+  `repaired_by` and `introduced_by` is among its draft's Beschlussempfehlungen, and
+  that an `introduced_by` case's anchor lies in that text.
 - **`anchor`** — a verbatim string from the pinned text, matched with
   `quotecheck.squash`; `null` where the defect is an absence with nothing to point at.
 - **`split`** — held per document (lint rejects a Drucksache whose cases straddle
@@ -246,7 +263,8 @@ After the fetch, all free and offline.
   `unanchored` or `not_run`; negatives are `touched` or `clear` (exploit: `fired` or
   `quiet` when unanchored). `score db` scores the stored Lektor analyses; a case whose
   `repaired_by` Beschlussempfehlung the stored analysis read is scored as repaired
-  (`behoben`, `clear`/`touched`, `precision`) instead of as a positive. Harness runs
+  (`behoben`, `clear`/`touched`, `precision`) instead of as a positive, and a case
+  whose `introduced_by` it did not read is left out. Harness runs
   are scored by `eval.harness report`. Reported per
   split and by `requires_context`. It measures where a run looked, not
   whether it named the defect, and bounds hand recall in neither direction:

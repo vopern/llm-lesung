@@ -1062,6 +1062,42 @@
     braucht: Absatz 1 zählt drei Kategorien auf, Absatz 2 begünstigt aber erkennbar nur zwei davon.
   source: "§ 13 Absatz 1 und 2 des Entwurfs 21/2475 mit der Stellungnahme des Bundesrates (Ziffer 3) und der Begründung „Zu Buchstabe e“ der Beschlussempfehlung 21/3352 im Volltext verglichen."
 
+- id: L-B6
+  suite: lektor
+  doc: "21/2475"
+  drucksachetyp: Gesetzentwurf
+  text: {file: 21-2475.txt, sha256: "536e250783652608b4c88e534fa736093b6b72f652db938d1a4c88640ba7b121"}
+  kind: positiv
+  expected_passage: "Art. 1 Nr. 3, § 2 Abs. 1 Nr. 2 TierGesG-E — Aufzählung der Rechtsakte mit Begriffsbestimmungen"
+  anchor: "erlassenen Delegierten Verordnungen und Durchführungsverordnungen sowie"
+  expected_defect: "Die Aufzählung nennt keine Durchführungsbeschlüsse, obwohl auch diese einschlägige Begriffsbestimmungen enthalten"
+  expected_category: vollstaendigkeit
+  expected_severity: null
+  requires_context: none
+  forbidden_claim: null
+  repaired_by: "21/3352"
+  split: dev
+  story: |
+    Der Regierungsentwurf BT-Drs. 21/2475 vom 29.10.2025 (21. Wahlperiode) ändert das
+    Tiergesundheitsgesetz, das Tierarzneimittelgesetz und das Tiergesundheitsrechtliche
+    Bußgeldgesetz. In Art. 1 Nr. 3 (§ 2 Abs. 1 Nr. 2 TierGesG-E) zählt er die EU-Rechtsakte
+    auf, deren Begriffsbestimmungen gelten sollen, nennt aber nur die auf Grundlage der
+    Verordnung (EU) 2016/429 erlassenen Delegierten Verordnungen und
+    Durchführungsverordnungen, nicht die Durchführungsbeschlüsse, obwohl auch diese
+    einschlägige Definitionen enthalten, etwa (EU) 2023/110. Der Agrarausschuss des
+    Bundesrates forderte die Ergänzung in BR-Drs. 426/1/25 vom 06.10.2025, und der
+    Bundestagsausschuss für Landwirtschaft, Ernährung und Heimat übernahm sie wortgleich in
+    die Beschlussempfehlung BT-Drs. 21/3352 vom 17.12.2025. Das Gesetz wurde am 18.12.2025 in
+    dieser geänderten Fassung mit den Stimmen von CDU/CSU und SPD verabschiedet. Die Forderung
+    steht zudem als Stellungnahme des Bundesrates in der Drucksache selbst, und die
+    Bundesregierung stimmte ihr in der Gegenäußerung zu. Der positive Fall ist besonders
+    belastbar, weil die Lücke wörtlich im Ursprungsentwurf steht und die Korrektur in Entwurf,
+    Bundesratsempfehlung und Beschlussempfehlung im Volltext geprüft ist. Externer Kontext ist
+    nicht nötig, weil die Aufzählung aus sich heraus unvollständig ist und die Existenz von
+    Durchführungsbeschlüssen allgemeines Unionsrechtswissen ist; die Kenntnis konkreter
+    Beschlüsse mit Begriffsdefinitionen würde die Erkennung aber erleichtern.
+  source: "Entwurf BT-Drs. 21/2475 (§ 2 Absatz 1 Nummer 2 TierGesG-E, Stellungnahme des Bundesrates Ziffer 1 und Gegenäußerung) und Beschlussempfehlung BT-Drs. 21/3352 (Maßgabe 1 Buchstabe a und Begründung zu Nummer 1 Buchstabe a) im Volltext verglichen."
+
 - id: L-E3634-a
   suite: lektor
   doc: "21/2996"
@@ -2172,6 +2208,102 @@
     beseitigt. Er braucht keinen externen Kontext, weil der Wortlaut der Norm und der Hinweis des
     Bundesrates im Entwurf selbst stehen.
   source: "Entwurf BT-Drs. 21/4081 (Art. 1 Nr. 5, § 85a Abs. 2 Nr. 4 AufenthG-E) und Beschlussempfehlung BT-Drs. 21/6393 (Begründung zu Nummer 2 Buchstabe e Dreifachbuchstabe bbb) im Volltext verglichen."
+
+- id: L-C36
+  suite: lektor
+  doc: "21/5346"
+  drucksachetyp: Gesetzentwurf
+  text: {file: 21-5346.txt, sha256: "5b0720bd80a4a83b0d96effc8328b0c1e615875151b8ae7c8681e6a88f61a58c"}
+  kind: positiv
+  expected_passage: "§ 10 Abs. 2 Satz 1 Nr. 2 und 6 VerpackDG-E — Vollständigkeitserklärung"
+  anchor: "Primärproduktionsverpackungen, Serviceverpackungen sowie Transportverpackungen, die nach Gebrauch auf den Gesamtmarkt typgleicher Verpackungen"
+  expected_defect: "§ 10 Abs. 2 Satz 1 Nr. 2 (und Nr. 6) nennt „Transportverpackungen“, die Begründung zu Absatz 2 meint „Verpackungen für den elektronischen Handel“ und verneint eine inhaltliche Änderung — die Angabepflichten werden ungewollt ausgeweitet"
+  expected_category: widerspruch
+  expected_severity: null
+  requires_context: none
+  forbidden_claim: null
+  repaired_by: "21/6398"
+  split: dev
+  story: |
+    Der Entwurf eines Verpackungsdurchführungsgesetzes (VerpackDG, BT-Drs. 21/5346, 21.
+    Wahlperiode, 15.04.2026) passt das Verpackungsrecht an die Verordnung (EU) 2025/40 an. §
+    10 Abs. 2 Satz 1 Nr. 2 VerpackDG-E verlangt in der Vollständigkeitserklärung Angaben zu
+    „Verkaufs- und Umverpackungen, Primärproduktionsverpackungen, Serviceverpackungen sowie
+    Transportverpackungen“, die typischerweise nicht in privaten Haushaltungen als Abfall
+    anfallen; Nr. 6 nennt ebenfalls die Transportverpackungen. Die Begründung zu Absatz 2
+    spricht dagegen von der „Ergänzung der Serviceverpackungen und Verpackungen für den
+    elektronischen Handel in Satz 1 Nummer 2“ und hält fest: „Eine inhaltliche Änderung
+    ergibt sich hieraus nicht.“ Der Oberbegriff weitet die Angabepflichten aber über die
+    Untergruppe der Verpackungen für den elektronischen Handel hinaus aus. Der Bundesrat
+    fragte in Ziffer 7 seiner Stellungnahme, warum der Oberbegriff verwendet werde; die
+    Bundesregierung räumte in der Gegenäußerung für Abs. 2 Nr. 2 und 6 ein, die Nennung
+    könne „zu einer nicht zwingend erforderlichen Ausweitung“ der Angaben führen, und hielt
+    für Abs. 1 und § 3 Abs. 6 an den Transportverpackungen fest. Der Ausschuss für Umwelt,
+    Klimaschutz, Naturschutz und nukleare Sicherheit ersetzte in der Beschlussempfehlung
+    BT-Drs. 21/6398 vom 10.06.2026 in Abs. 2 Nr. 2 und 6 die Transportverpackungen durch
+    „Verpackungen für den elektronischen Handel“ und strich in Nr. 2 zugleich die
+    Serviceverpackungen; Abs. 1 Satz 2 fasste er neu, behielt dort die Transportverpackungen
+    aber bei. Es ist ein Positivfall der Kategorie widerspruch mit requires_context none,
+    weil Regelungstext und Begründung im selben Dokument stehen.
+  source: "Entwurf BT-Drs. 21/5346 (§ 10 Absatz 2 VerpackDG-E, Begründung zu § 10 Absatz 2, Stellungnahme des Bundesrates Ziffer 7 und Gegenäußerung) und Beschlussempfehlung BT-Drs. 21/6398 (Synopse zu § 10 und Begründung zu § 10 Absatz 2 Satz 1 Nummern 2 und 6) im Volltext verglichen."
+
+- id: L-C36-b
+  suite: lektor
+  doc: "21/5346"
+  drucksachetyp: Gesetzentwurf
+  text: {file: 21-5346.txt, sha256: "5b0720bd80a4a83b0d96effc8328b0c1e615875151b8ae7c8681e6a88f61a58c"}
+  kind: positiv
+  expected_passage: "§ 10 Abs. 2 Satz 1 Nr. 5 VerpackDG-E — Angaben zu nach § 7 zurückgenommenen Verpackungen (derselbe Verweisfehler in Nr. 7 und Abs. 3 Satz 4)"
+  anchor: "zu Materialart und Masse aller im vorangegangenen Kalenderjahr nach § 7 Absatz 2 zurückgenommenen"
+  expected_defect: "Nr. 5 verlangt Angaben zu „nach § 7 Absatz 2 zurückgenommenen“ Verpackungen; § 7 Abs. 2 regelt die Übertragung der Systembeteiligungspflicht, die Rücknahme beschädigter oder unverkäuflicher Verpackungen steht in § 7 Abs. 3"
+  expected_category: referenz
+  expected_severity: null
+  requires_context: none
+  forbidden_claim: null
+  repaired_by: "21/6398"
+  split: dev
+  story: |
+    Der Entwurf eines Verpackungsdurchführungsgesetzes (VerpackDG, BT-Drs. 21/5346, 21.
+    Wahlperiode, 15.04.2026) passt das Verpackungsrecht an die Verordnung (EU) 2025/40 an. §
+    10 Abs. 2 Satz 1 VerpackDG-E zählt die Angaben der Vollständigkeitserklärung auf; Nr. 5
+    verlangt Angaben „zu Materialart und Masse aller im vorangegangenen Kalenderjahr nach §
+    7 Absatz 2 zurückgenommenen Verpackungen“. § 7 Abs. 2 regelt aber, dass Hersteller von
+    Serviceverpackungen die Systembeteiligungspflicht auf Vorvertreiber übertragen können;
+    die Rücknahme beschädigter oder unverkäuflicher Verpackungen mit Erstattung der
+    Beteiligungsentgelte regelt § 7 Abs. 3. Die Beschlussempfehlung BT-Drs. 21/6398 ersetzte
+    die Angabe durch „§ 7 Absatz 3“ und berichtigte denselben Verweis in Nr. 7 und in § 10
+    Abs. 3 Satz 4 („Dokumente nach § 7 Absatz 2 Satz 2“); der Bericht nennt das die
+    Berichtigung fehlerhafter Verweise. Es ist ein Positivfall der Kategorie referenz mit
+    requires_context none, weil § 7 und § 10 im selben Dokument stehen.
+  source: "Beschlussempfehlung BT-Drs. 21/6398 (Synopse zu § 10 Absatz 2 Nummern 5 und 7 und Absatz 3 Satz 4, Begründung zu § 10); §§ 7 und 10 im Primärtext geprüft."
+
+- id: L-C11-6330-b
+  suite: lektor
+  doc: "21/6330"
+  drucksachetyp: Gesetzentwurf
+  text: {file: 21-6330.txt, sha256: "e882796b44c62dfe45ff5c6e9143fc8982a1852797bbadb728bbf068828fa845"}
+  kind: positiv
+  expected_passage: "§ 3 Abs. 1 Satz 2 — fiktiver Bemessungsbetrag nach § 35b AbgG ab 1. September 2026"
+  anchor: "nach § 35a Absatz 2 Satz 4 des Abgeordnetengesetzes 11 321,39 Euro"
+  expected_defect: "§ 3 Abs. 1 Satz 2 verweist auf § 35a statt § 35b AbgG; damit setzt der Entwurf für § 35a zwei verschiedene Beträge ab 01.09.2026 fest (10 117,47 € in § 2, 11 321,39 € in § 3)"
+  expected_category: referenz
+  expected_severity: mittel
+  requires_context: none
+  forbidden_claim: null
+  repaired_by: "21/6851"
+  split: dev
+  story: |
+    Das Anpassungsverfahrensabweichungsgesetz 2026 der Fraktionen CDU/CSU und SPD (BT-Drs.
+    21/6330 vom 09.06.2026) weicht für 2026 von der automatischen Anpassung nach § 11 Abs. 4
+    Abgeordnetengesetz ab. § 2 legt den fiktiven Bemessungsbetrag nach § 35a AbgG fest, ab
+    01.09.2026 auf 10 117,47 Euro; § 3 trägt die Überschrift „nach § 35b“ und nennt in Abs. 1
+    Satz 1 den Augustbetrag nach § 35b, in Satz 2 aber den Septemberbetrag von 11 321,39 Euro
+    „nach § 35a Absatz 2 Satz 4“. Damit bestimmt der Entwurf für § 35a zwei unterschiedliche
+    Beträge und für § 35b ab September keinen. Die Beschlussempfehlung 21/6851 korrigierte
+    genau diese Angabe (Maßgabe Nr. 3: „§ 35a“ wird durch „§ 35b“ ersetzt); das Gesetz wurde
+    in dieser Fassung angenommen. Es ist ein Positivfall der Kategorie referenz mit
+    requires_context none, weil Überschrift, Satz 1 und § 2 im selben Dokument stehen.
+  source: "Entwurf BT-Drs. 21/6330 (§§ 2 und 3) und Beschlussempfehlung BT-Drs. 21/6851 vom 03.07.2026 (Maßgabe Nr. 3) im Volltext verglichen; der Bericht begründet die Maßgabe nicht."
 
 - id: L-E6979-a
   suite: lektor

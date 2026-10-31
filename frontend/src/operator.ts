@@ -1,28 +1,25 @@
 import { useEffect, useState } from "react";
-import { fetchMeta, type Meta, type Operator } from "./api";
+import { fetchOperator, type Operator } from "./api";
 
-// Server metadata; null until loaded.
-export function useMeta(): Meta | null {
-  const [meta, setMeta] = useState<Meta | null>(null);
+// The operator details are server data: undefined until loaded, null when none are set.
+export function useOperator(): Operator | null | undefined {
+  const [operator, setOperator] = useState<Operator | null | undefined>(undefined);
   useEffect(() => {
     let cancelled = false;
-    fetchMeta()
-      .then((m) => {
-        if (!cancelled) setMeta(m);
+    fetchOperator()
+      .then((o) => {
+        if (!cancelled) setOperator(o);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setOperator(null);
+      });
     return () => {
       cancelled = true;
     };
   }, []);
-  return meta;
+  return operator;
 }
 
-// The operator details are server data; null until loaded, and when none are set.
-export function useOperator(): Operator | null {
-  return useMeta()?.operator ?? null;
-}
-
-export function hasImpressum(operator: Operator | null): operator is Operator {
+export function hasImpressum(operator: Operator | null | undefined): operator is Operator {
   return !!operator?.name && operator.address.length > 0;
 }

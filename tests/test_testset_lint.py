@@ -228,6 +228,24 @@ def test_beschlussempfehlung_hash_name_and_repaired_by_are_checked(tmp_path):
         renamed, [case], set(), tmp_path)
 
 
+def test_introduced_by_names_a_pinned_beschlussempfehlung_holding_the_anchor(tmp_path):
+    _, manifest = _committee(tmp_path)
+    introduced = _case(tmp_path, introduced_by="21/1634", anchor="Beschlussempfehlung und Bericht")
+    # The anchor lies in the Beschlussempfehlung, not in the draft.
+    assert lint.check_case(introduced, tmp_path, {}) == []
+    assert lint.check_beschlussempfehlungen(manifest, [introduced], set(), tmp_path) == []
+    assert lint.anchor_file(introduced, manifest) == "beschlussempfehlung/21-1634.txt"
+    assert lint.anchor_file(_case(tmp_path), manifest) == "21-537.txt"
+    elsewhere = introduced | {"anchor": "§ 10 Absatz 3 wird gestrichen"}
+    unknown = introduced | {"id": "L-X", "introduced_by": "21/9999"}
+    assert lint.check_beschlussempfehlungen(manifest, [elsewhere, unknown], set(), tmp_path) == [
+        "L-C13: anchor not found in beschlussempfehlung/21-1634.txt",
+        "L-X: introduced_by 21/9999 not among the beschlussempfehlungen of its document "
+        "in inputs.yaml"]
+    both = _case(tmp_path, introduced_by="21/1634", repaired_by="21/1634")
+    assert "L-C13: repaired_by and introduced_by together" in lint.check_case(both, tmp_path, {})
+
+
 def test_repaired_by_is_a_drucksache_on_a_positive(tmp_path):
     assert lint.check_case(_case(tmp_path, repaired_by="BE"), tmp_path, {}) == [
         "L-C13: repaired_by 'BE' is not a Drucksache number"]

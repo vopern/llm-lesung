@@ -20,9 +20,11 @@ services:
   # Cloudflare Tunnel: publishes the site under a domain through an outbound
   # connection, so no inbound port is opened. Runs only when `make deploy` found
   # a TUNNEL_TOKEN (it then sets COMPOSE_PROFILES=tunnel in /app/.env). Who may
-  # reach the hostname is decided at Cloudflare (Access), not here.
+  # reach the hostname is decided at Cloudflare (Access), not here. Pulled on
+  # every `docker compose up`, so each deploy runs the current release.
   cloudflared:
     image: cloudflare/cloudflared:latest
+    pull_policy: always
     profiles: [tunnel]
     restart: unless-stopped
     command: tunnel --no-autoupdate run

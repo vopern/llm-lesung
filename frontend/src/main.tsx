@@ -17,6 +17,7 @@ import { EvalPage } from "./pages/EvalPage";
 import { HighlightsPage } from "./pages/HighlightsPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { ImpressumPage } from "./pages/ImpressumPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
 import "./styles.css";
 
 function App() {
@@ -44,7 +45,7 @@ function App() {
             <Route path="/evaluation" element={<EvalPage />} />
             <Route path="/datenschutz" element={<PrivacyPage />} />
             <Route path="/impressum" element={<ImpressumPage />} />
-            <Route path="*" element={<ListPage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Layout>
       </BrowserRouter>

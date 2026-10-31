@@ -94,6 +94,23 @@ a:hover {
   text-decoration: none;
 }
 
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.beta-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fdb022;
+  color: #202124;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .brand-subtitle {
   margin: 2px 0 0;
   font-size: 0.85rem;

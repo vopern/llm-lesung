@@ -1,7 +1,6 @@
 import { NavLink } from "react-router-dom";
 import type { ReactNode } from "react";
 import { useI18n } from "../i18n";
-import { hasImpressum, useMeta } from "../operator";
 
 function LangToggle() {
   const { lang, setLang } = useI18n();
@@ -14,7 +13,7 @@ function LangToggle() {
         onClick={() => setLang("de")}
       >
         DE
-      </button>
+      </button>{" "}
       <button
         type="button"
         className={lang === "en" ? "active" : ""}
@@ -29,30 +28,30 @@ function LangToggle() {
 
 export function Layout({ children }: { children: ReactNode }) {
   const { t } = useI18n();
-  const meta = useMeta();
-  const operator = meta?.operator ?? null;
   return (
     <div className="app">
       <header className="site-header">
         <div className="container header-inner">
           <div className="brand">
-            <NavLink to="/" className="brand-title">
-              LLM-Lesung
-            </NavLink>
+            <div className="brand-row">
+              <NavLink to="/" className="brand-title">
+                LLM-Lesung
+              </NavLink>
+              <span className="beta-badge">Beta</span>
+            </div>
             <p className="brand-subtitle">{t("subtitle")}</p>
           </div>
-          <nav className="site-nav">
+          {/* Kept out of search snippets; the spaces keep the labels apart in extracted text. */}
+          <nav className="site-nav" data-nosnippet>
             <NavLink to="/" end className="nav-link">
               {t("navBills")}
-            </NavLink>
-            {!!meta?.highlight_count && (
-              <NavLink to="/fundstuecke" className="nav-link">
-                {t("navHighlights")}
-              </NavLink>
-            )}
+            </NavLink>{" "}
+            <NavLink to="/fundstuecke" className="nav-link">
+              {t("navHighlights")}
+            </NavLink>{" "}
             <NavLink to="/about" className="nav-link">
               {t("navAbout")}
-            </NavLink>
+            </NavLink>{" "}
             <LangToggle />
           </nav>
         </div>
@@ -67,16 +66,11 @@ export function Layout({ children }: { children: ReactNode }) {
           ·{" "}
           <NavLink to="/datenschutz" className="footer-link">
             {t("privacyLink")}
+          </NavLink>{" "}
+          ·{" "}
+          <NavLink to="/impressum" className="footer-link">
+            Impressum
           </NavLink>
-          {hasImpressum(operator) && (
-            <>
-              {" "}
-              ·{" "}
-              <NavLink to="/impressum" className="footer-link">
-                Impressum
-              </NavLink>
-            </>
-          )}
         </div>
       </footer>
     </div>

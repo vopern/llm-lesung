@@ -1,9 +1,9 @@
 # LLM-Lesung — common operations. See README.md for details.
 
-.PHONY: setup pipeline pipeline-all redteam redteam-all serve dev build test \
+.PHONY: setup pipeline pipeline-all redteam redteam-all review serve dev build test \
         gg-build gg-run gg-score gg-report gg-eval \
-        eval-fetch eval-lint eval-export eval-score eval-run eval-report \
-        infra-up infra-ip infra-down deploy push-db push-eval push-operator push-highlights pull-feedback ssh-ec2 dockerlogs
+        eval-fetch eval-lint eval-export eval-score eval-run eval-report eval-review \
+        infra-up infra-ip infra-down deploy push-db push-eval push-operator push-highlights pull-feedback pull-logs ssh-ec2 dockerlogs
 
 # --- Local: app + pipeline runs ----------------------------------------------
 LIMIT ?= 5
@@ -16,7 +16,7 @@ setup:            ## install backend + frontend deps
 	uv sync
 	cd frontend && npm install
 
-pipeline:         ## analyze LIMIT bills (default 5), e.g. make pipeline LIMIT=20
+pipeline:         ## analyze at most LIMIT due bills (default 5), e.g. make pipeline LIMIT=20
 	uv run python -m backend.pipeline --limit $(LIMIT) $(PIPELINE_ARGS)
 
 pipeline-all:     ## analyze the full legislative period (~340 bills, ~$$45)
@@ -27,6 +27,11 @@ redteam:          ## red-team LIMIT stored bills (default 5), one Claude call ea
 
 redteam-all:      ## red-team every stored bill whose pass is missing or outdated
 	uv run python -m backend.redteam_pipeline
+
+# REVIEW_ARGS="--min-severity hoch" or "--bill 21/1234" chooses the bills.
+REVIEW_ARGS ?=
+review:           ## review the findings of LIMIT analyzed bills (default 5) into the run folder, one Claude call each
+	uv run python -m backend.review_pipeline --limit $(LIMIT) $(REVIEW_ARGS)
 
 locate-quotes:    ## find page and context of the stored findings' quotes (free, no Claude call)
 	uv run python -m backend.locate_quotes
@@ -65,6 +70,7 @@ EVAL_CONTEXT ?=
 EVAL_ORACLE  ?=
 EVAL_BE      ?=
 EVAL_RETRIEVED ?=
+EVAL_SOURCE ?=
 EVAL_ARGS   = --task $(EVAL_TASK) $(if $(EVAL_CASES),--cases $(EVAL_CASES),) \
               $(if $(EVAL_TAG),--tag $(EVAL_TAG),) \
               $(if $(EVAL_CONTEXT),--context $(EVAL_CONTEXT),) \
@@ -79,6 +85,10 @@ eval-run:         ## run EVAL_TASK (lektor|exploit) on the test-set drafts and s
 		$(if $(EVAL_ONLY),--only $(EVAL_ONLY),)
 eval-report:      ## re-score a harness run -> data/eval/runs/<task>-<tag>/ (free, offline)
 	uv run python -m eval.harness report $(EVAL_ARGS) --split $(EVAL_SPLIT)
+eval-review:      ## review the Lektor run EVAL_SOURCE (its tag) with the reviewer and score what it leaves (costs money, one call per draft)
+	uv run python -m eval.harness review --source $(EVAL_SOURCE) --split $(EVAL_SPLIT) \
+		$(if $(EVAL_CASES),--cases $(EVAL_CASES),) $(if $(EVAL_CONTEXT),--context $(EVAL_CONTEXT),) \
+		$(if $(EVAL_ONLY),--only $(EVAL_ONLY),)
 eval-select:      ## score the Bestandsrecht selection against the cases' needed paragraphs (one cheap call per new draft)
 	uv run python -m eval.harness select --task $(EVAL_TASK) $(if $(EVAL_CASES),--cases $(EVAL_CASES),) \
 		--split $(EVAL_SPLIT) $(if $(EVAL_ONLY),--only $(EVAL_ONLY),)
@@ -138,6 +148,7 @@ infra-down:       ## tear down all AWS resources (terraform destroy)
 
 deploy:           ## build the image locally, ship it to the instance, restart (starts the tunnel if TUNNEL_TOKEN is set)
 	@$(RESOLVE_HOST); \
+	{ $(MAKE) --no-print-directory pull-logs || echo "Warning: container log not pulled, deploying anyway."; } && \
 	docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
 		-t llm-lesung:latest --load . && \
 	docker save llm-lesung:latest | gzip --rsyncable > $(IMAGE_TAR) && \
@@ -185,6 +196,15 @@ push-highlights:  ## upload data/highlights.json (the Fundstücke page) to the i
 pull-feedback:    ## download the reader feedback files into data/feedback/
 	@$(RESOLVE_HOST); mkdir -p data/feedback && \
 	rsync -avz -e "ssh -i $(SSH_KEY)" ec2-user@$$HOST:/app/data/feedback/ data/feedback/
+
+pull-logs:        ## copy the web container's log into data/logs/ (one file per container, overwritten on each pull)
+	@$(RESOLVE_HOST); mkdir -p data/logs && \
+	CID=$$($(SSH) 'docker ps -aq --filter label=com.docker.compose.service=web | head -1') && \
+	if [ -z "$$CID" ]; then echo "No web container on the instance."; exit 0; fi && \
+	CREATED=$$($(SSH) "docker inspect -f '{{.Created}}' $$CID" | sed -E 's/[-:]//g; s/(\.[0-9]+)?Z$$//') && \
+	OUT=data/logs/web-$${CREATED}Z.log && \
+	$(SSH) "docker logs -t $$CID 2>&1" > $$OUT.tmp && mv $$OUT.tmp $$OUT && \
+	echo "Log saved: $$OUT ($$(wc -l < $$OUT) lines)"
 
 ssh-ec2:          ## open a shell on the instance
 	@$(RESOLVE_HOST); $(SSH)

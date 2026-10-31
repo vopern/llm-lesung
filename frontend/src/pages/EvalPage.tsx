@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { evalReportUrl, fetchEvalReports, type EvalReport } from "../api";
 import { useI18n } from "../i18n";
+import { useTitle } from "../title";
 import { formatDateTime } from "../format";
 
 export function EvalPage() {
   const { t, lang } = useI18n();
+  useTitle(t("evalLink"));
   const [reports, setReports] = useState<EvalReport[] | null>(null);
   const [error, setError] = useState(false);
 

@@ -3,15 +3,15 @@
 No network and no Claude call — the SDK message objects are stood in for by
 plain classes with the same duck type, which is all ``tracelog`` reads.
 
-The properties under test: the stream is on disk *before* the call ends, the
-draft text is never in it, and a raising call still produces a readable file.
+The properties under test: the stream is on disk *before* the call ends, each
+call's input is in it verbatim, and a raising call still produces a readable
+file.
 """
-
-import json
 
 import pytest
 
 from backend import tracelog
+from backend.llm.structured import Request
 
 
 class _Block:
@@ -55,17 +55,42 @@ BODY = "USER MESSAGE WITH THE WHOLE DRAFT TEXT"
 
 
 def _header():
-    return tracelog.header_for(
-        {"task": "exploit", "doc": "21/5588", "tag": "v4-tag", "model": "claude-opus-4-8",
-         "prompt_version": "v4-prompt", "max_turns": 1}, BODY)
+    return {"task": "exploit", "doc": "21/5588", "tag": "v4-tag", "model": "claude-opus-4-8",
+            "prompt_version": "v4-prompt", "max_turns": 1}
 
 
-def test_header_records_the_draft_by_digest_not_by_body():
-    header = _header()
-    assert header["doc"] == "21/5588"
-    assert header["user_message_chars"] == len(BODY)
-    assert len(header["user_message_sha256_16"]) == 16
-    assert BODY not in json.dumps(header)
+def _request(call="main", system="SYSTEM PROMPT MIT SCHEMA", user=BODY):
+    return Request(call, system, user, {"model": "claude-opus-4-8", "max_turns": 1})
+
+
+def test_requests_are_stored_verbatim_in_stream_order(tmp_path):
+    """Main and rescue call each leave their exact input before their messages."""
+    path = tmp_path / "21-5588.jsonl"
+    with tracelog.TraceLog(path, _header()) as trace:
+        trace.message(_request())
+        trace.message(AssistantMessage([TextBlock(text="kaputt")]))
+        trace.message(_request("rescue", "RESCUE", "kaputt"))
+        trace.message(AssistantMessage([TextBlock(text="{}")]))
+    _, messages, footer = tracelog.read(path)
+    assert [m.get("record") or m["type"] for m in messages] == [
+        "request", "AssistantMessage", "request", "AssistantMessage"]
+    main, rescue = messages[0], messages[2]
+    assert main["call"] == "main" and main["user_message"] == BODY
+    assert main["system_prompt"] == "SYSTEM PROMPT MIT SCHEMA"
+    assert main["user_message_chars"] == len(BODY)
+    assert main["settings"] == {"model": "claude-opus-4-8", "max_turns": 1}
+    assert rescue["call"] == "rescue" and rescue["user_message"] == "kaputt"
+    assert footer["messages"] == 2  # streamed messages only
+
+
+def test_a_call_that_raises_still_leaves_its_request(tmp_path):
+    path = tmp_path / "21-5588.jsonl"
+    with pytest.raises(RuntimeError):
+        with tracelog.TraceLog(path, _header()) as trace:
+            trace.message(_request())
+            raise RuntimeError("CLI exited")
+    _, messages, footer = tracelog.read(path)
+    assert messages[0]["user_message"] == BODY and footer["ok"] is False
 
 
 def test_messages_are_on_disk_before_the_call_ends(tmp_path):
@@ -194,15 +219,16 @@ def test_thinking_ticks_are_counted_into_the_footer_not_written(tmp_path):
 
 def test_traced_writes_header_stream_and_footer(tmp_path):
     path = tmp_path / "traces" / "21-1.jsonl"
-    with tracelog.traced(path, {"doc": "21/1"}, BODY) as on_message:
+    with tracelog.traced(path, {"doc": "21/1"}) as on_message:
+        on_message(_request())
         on_message(AssistantMessage([TextBlock(text="{}")]))
     header, messages, footer = tracelog.read(path)
-    assert header["doc"] == "21/1" and header["user_message_chars"] == len(BODY)
-    assert len(messages) == 1 and footer["ok"] is True
-    assert BODY not in path.read_text(encoding="utf-8")
+    assert header["doc"] == "21/1"
+    assert messages[0]["user_message"] == BODY
+    assert len(messages) == 2 and footer["ok"] is True
 
 
 def test_traced_without_a_path_writes_nothing(tmp_path):
-    with tracelog.traced(None, {"doc": "21/1"}, BODY) as on_message:
+    with tracelog.traced(None, {"doc": "21/1"}) as on_message:
         on_message(AssistantMessage([TextBlock(text="{}")]))
     assert list(tmp_path.iterdir()) == []

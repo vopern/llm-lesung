@@ -24,6 +24,9 @@ DIP API + Drucksachen-PDFs  →  pipeline (Claude)  →  SQLite  →  FastAPI  �
 - **Adversarial pass** (`backend/redteam_pipeline.py`) — a second batch CLI over the stored
   bills: asks what a bad-faith actor gets out of each draft as written and stores the
   exploits beside the findings. It never changes a bill's findings or risk.
+- **Reviewer** (`backend/review_pipeline.py`) — a third batch CLI: a sceptic second reading
+  of the stored findings (is the defect real, does it change a legal outcome), written to a
+  run folder only; the database is never written.
 - **SQLite** (`data/llm-lesung.db`) — the single shared state; no ORM, no external DB.
 - **FastAPI** (`backend/server.py`) — read-only JSON API (`/api/bills`, `/api/bills/{id}`,
   `/api/meta`) that, in production, also serves the built SPA from `frontend/dist`.
@@ -42,7 +45,8 @@ Requires Python 3.13 + [uv](https://docs.astral.sh/uv/) and Node 22 + npm.
 
 The most common operations are wrapped in a `Makefile`: `make setup`, `make test`,
 `make pipeline LIMIT=20`, `make pipeline-all`, `make locate-quotes` (page links for the
-findings already stored, no Claude call), `make redteam LIMIT=20`, `make serve` (build + run on :8000),
+findings already stored, no Claude call), `make redteam LIMIT=20`,
+`make review LIMIT=10 REVIEW_ARGS="--min-severity hoch"`, `make serve` (build + run on :8000),
 `make dev` (hot reload). The sections below show the underlying commands.
 
 ```bash
@@ -70,6 +74,7 @@ SDK): a local `claude login` (claude.ai subscription) works with no configuratio
 | `ANALYSIS_MODEL` | No | `claude-sonnet-5-5` | Claude model for analysis (override for cheaper/experimental runs). |
 | `ANALYSIS_EFFORT` | No | `high` | Reasoning effort of the analysis call (`low`, `medium`, `high`, `xhigh`, `max`). |
 | `REDTEAM_MODEL` / `REDTEAM_EFFORT` | No | `ANALYSIS_MODEL` / `ANALYSIS_EFFORT` | Model and reasoning effort of the adversarial pass (Angreifer). |
+| `REVIEW_MODEL` / `REVIEW_EFFORT` | No | `claude-opus-5-5` / `high` | Model and reasoning effort of the reviewer. |
 | `BESTANDSRECHT_CONTEXT` | No | `off` | `on` feeds the existing law the draft amends or cites after the draft (see below). |
 | `LLM_LESUNG_DB` | No | `./data/llm-lesung.db` | Path to the SQLite database file. |
 | `OPERATOR_FILE` | No | `./data/operator.json` | Operator details as JSON `{"name", "address": [lines], "email"}`, all optional (template: `operator-example.json`): name + address show the Impressum (footer link, Datenschutzerklärung), email the contact links. Missing file: none of these. `make push-operator` copies it to the instance. |
@@ -87,7 +92,7 @@ uv run python -m backend.pipeline --limit 5
 
 Flags:
 
-- `--limit N` — only fetch the first N bills from DIP (default: all, ~340).
+- `--limit N` — analyze at most N bills, newest first; bills skipped as unchanged or oversize don't count (default: all).
 - `--force` — re-analyze every bill even if it appears unchanged.
 - `--skip-analysis` — stop after metadata + status refresh (no PDF download, no Claude call).
 - `--bestandsrecht` / `--no-bestandsrecht` — feed the existing law or not, overriding
@@ -126,6 +131,24 @@ A bill is red-teamed again only when its Gesetzentwurf changed or the adversaria
 version did. The exploits are stored separately from the findings and never enter a bill's
 risk.
 
+### Reviewer
+
+A third job reviews the findings of analyzed bills, newest first. It reads exactly the
+documents the stored analysis read (and the existing law, if the analysis was fed any), plus
+the findings, and decides for each finding: invalid, valid, or valid with a changed
+severity. It may rewrite findings and combine findings that report the same defect.
+
+```bash
+uv run python -m backend.review_pipeline --limit 5 --min-severity hoch
+```
+
+- `--limit N` — review at most N bills (one Claude call each).
+- `--bill 21/1234` — review this Drucksache only; repeatable.
+- `--min-severity hoch|mittel` — only bills with a finding at least this severe.
+
+The result goes to `data/pipeline/runs/<UTC stamp>-review/`: `reviews/21-1234.json` per bill
+and `summary.md` over all of them. The database, the findings and the risk stay untouched.
+
 ## Evaluation
 
 The project aims to build a set of evaluation cases that score the analysis for precision
@@ -150,7 +173,7 @@ uv run uvicorn backend.server:app --reload --port 8000
 cd frontend && npm run dev
 ```
 
-Sanity check: `curl http://localhost:8000/api/meta`.
+Sanity check: `curl 'http://localhost:8000/api/bills?page_size=1'`.
 
 ## Tests
 
@@ -239,6 +262,7 @@ make deploy        # after a code change
 make push-db       # after a new local pipeline run
 make push-eval     # upload the HTML reports in data/eval-public/
 make pull-feedback # download the reader feedback into data/feedback/
+make pull-logs     # copy the web container's log into data/logs/ (also run by make deploy)
 make infra-ip      # after your ISP gives you a new IP, then: make infra-up
 make ssh-ec2       # shell on the box;  make dockerlogs  follows container logs
 make infra-down    # tear everything down

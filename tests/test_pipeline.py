@@ -35,6 +35,12 @@ def no_beschlussempfehlungen(monkeypatch):
     monkeypatch.setattr(pipeline.dip_client, "fetch_beschlussempfehlungen", lambda: [])
 
 
+@pytest.fixture(autouse=True)
+def no_vorgang_sweep(monkeypatch):
+    """Keep the Vorgang status sweep offline; bills fetch their own status."""
+    monkeypatch.setattr(pipeline.dip_client, "fetch_beratungsstaende", lambda: {})
+
+
 def _error_records(directory):
     """All JSONL records across a test's run error logs, oldest first."""
     import json
@@ -122,7 +128,7 @@ def pages(monkeypatch):
 
 def _patch_dip(monkeypatch, documents):
     monkeypatch.setattr(
-        pipeline.dip_client, "fetch_gesetzentwuerfe", lambda limit=None: documents
+        pipeline.dip_client, "fetch_gesetzentwuerfe", lambda: documents
     )
     monkeypatch.setattr(
         pipeline.dip_client, "fetch_beratungsstand", lambda vorgang_id: "Überwiesen"
@@ -484,18 +490,74 @@ def test_run_concurrency_floor_is_one(conn, monkeypatch):
 
 
 # --------------------------------------------------------------------------- #
-# --limit is forwarded to the DIP client
+# --limit caps the bills that reach the Claude call, newest first
 # --------------------------------------------------------------------------- #
-def test_run_forwards_limit_to_dip(conn, monkeypatch):
-    seen = {}
+def test_run_limit_caps_due_bills_not_fetched_ones(conn, monkeypatch):
+    # DIP lists newest first; "1" is analyzed and unchanged, so it is not due.
+    _patch_dip(monkeypatch, [_doc("1"), _doc("2"), _doc("3"), _doc("4")])
+    _patch_pdf(monkeypatch)
+    analyzed = []
 
-    def _fetch(limit=None):
-        seen["limit"] = limit
-        return []
+    def _analyze(titel, dnr, text, context_docs=None, **_):
+        analyzed.append(dnr)
+        return _analysis(_finding("niedrig"))
 
-    monkeypatch.setattr(pipeline.dip_client, "fetch_gesetzentwuerfe", _fetch)
-    pipeline.run(conn, limit=5)
-    assert seen["limit"] == 5
+    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _analyze)
+    pipeline.run(conn, limit=None, concurrency=1)  # "1"-"4" analyzed
+    conn.execute("UPDATE bills SET risk = NULL WHERE id IN ('2', '3', '4')")
+    analyzed.clear()
+
+    assert pipeline.run(conn, limit=2, concurrency=1) == 0
+    assert sorted(analyzed) == ["21/2", "21/3"]
+    assert db.get_bill(conn, "4")["risk"] is None  # over the limit, still due
+    assert db.get_bill(conn, "1")["risk"] == "niedrig"
+
+
+def test_run_limit_does_not_count_oversize_bills(conn, monkeypatch):
+    _patch_dip(monkeypatch, [_doc("1"), _doc("2")])
+    monkeypatch.setattr(
+        pipeline.pdf_text, "get_text",
+        lambda url, cache_key=None: (
+            "x" * (pipeline.analyzer.MAX_INPUT_CHARS + 1) if url.endswith("/1.pdf") else "Text."
+        ),
+    )
+    monkeypatch.setattr(
+        pipeline.analyzer, "analyze_bill",
+        lambda titel, dnr, text, context_docs=None, **_: _analysis(_finding("niedrig")),
+    )
+    pipeline.run(conn, limit=1, concurrency=1)
+    assert db.get_bill(conn, "1")["risk"] is None  # oversize, stored unanalyzed
+    assert db.get_bill(conn, "2")["risk"] == "niedrig"
+
+
+def test_run_limit_keeps_slot_across_retries(conn, monkeypatch):
+    _patch_dip(monkeypatch, [_doc("1"), _doc("2")])
+    _patch_pdf(monkeypatch)
+    calls = []
+
+    def _analyze(titel, dnr, text, context_docs=None, **_):
+        calls.append(dnr)
+        if len(calls) == 1:
+            raise RuntimeError("transient")
+        return _analysis(_finding("niedrig"))
+
+    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _analyze)
+    pipeline.run(conn, limit=1, concurrency=1, max_attempts=2)
+    assert calls == ["21/1", "21/1"]
+    assert db.get_bill(conn, "1")["risk"] == "niedrig"
+    assert db.get_bill(conn, "2") is None
+
+
+def test_run_limit_leaves_due_bill_over_limit_untouched(conn, monkeypatch):
+    _patch_dip(monkeypatch, [_doc("1"), _doc("2")])
+    _patch_pdf(monkeypatch)
+    monkeypatch.setattr(
+        pipeline.analyzer, "analyze_bill",
+        lambda titel, dnr, text, context_docs=None, **_: _analysis(_finding("niedrig")),
+    )
+    pipeline.run(conn, limit=1, concurrency=1)
+    assert db.get_bill(conn, "1")["risk"] == "niedrig"
+    assert db.get_bill(conn, "2") is None
 
 
 # --------------------------------------------------------------------------- #
@@ -564,7 +626,6 @@ def test_run_traces_the_call_and_links_it_from_the_bill(conn, monkeypatch, runs_
     assert header["doc"] == "21/1" and header["attempt"] == 1
     assert header["prompt_version"] == config.PROMPT_VERSION
     assert header["inputs"][0]["typ"] == "gesetzentwurf"
-    assert "Ein Gesetzestext." not in (runs_dir / trace).read_text(encoding="utf-8")
     assert len(messages) == 1 and footer["ok"] is True
 
 
@@ -640,6 +701,49 @@ def test_run_metadata_failure_is_retried_and_logged(conn, monkeypatch, runs_dir)
     assert len(records) == 2
     assert all(r["phase"] == "metadata" for r in records)
     assert "DIP down" in records[0]["error"]
+
+
+def test_run_takes_status_from_vorgang_sweep(conn, monkeypatch):
+    _patch_dip(monkeypatch, [_doc("1"), _doc("2")])
+    _patch_pdf(monkeypatch)
+    monkeypatch.setattr(
+        pipeline.dip_client, "fetch_beratungsstaende", lambda: {"v1": "Verkündet"}
+    )
+    fetched = []
+
+    def _status(vorgang_id):
+        fetched.append(vorgang_id)
+        return "Überwiesen"
+
+    monkeypatch.setattr(pipeline.dip_client, "fetch_beratungsstand", _status)
+    monkeypatch.setattr(
+        pipeline.analyzer, "analyze_bill",
+        lambda titel, dnr, text, context_docs=None, **_: _analysis(_finding("niedrig")),
+    )
+
+    pipeline.run(conn)
+    assert db.get_bill(conn, "1")["status"] == "Verkündet"
+    assert db.get_bill(conn, "2")["status"] == "Überwiesen"  # not in the sweep
+    assert fetched == ["v2"]
+
+
+def test_run_vorgang_sweep_failure_falls_back_per_bill(conn, monkeypatch, runs_dir):
+    _patch_dip(monkeypatch, [_doc("1")])
+    _patch_pdf(monkeypatch)
+
+    def _boom():
+        raise RuntimeError("DIP down")
+
+    monkeypatch.setattr(pipeline.dip_client, "fetch_beratungsstaende", _boom)
+    monkeypatch.setattr(
+        pipeline.analyzer, "analyze_bill",
+        lambda titel, dnr, text, context_docs=None, **_: _analysis(_finding("niedrig")),
+    )
+
+    assert pipeline.run(conn) == 0
+    assert db.get_bill(conn, "1")["status"] == "Überwiesen"
+    records = _error_records(runs_dir)
+    assert [r["phase"] for r in records] == ["vorgaenge"]
 
 
 def test_run_without_errors_writes_no_error_file(conn, monkeypatch, runs_dir):
@@ -1035,7 +1139,6 @@ def test_run_feeds_the_existing_law_records_and_traces_it(conn, monkeypatch, run
                                    "document_id": "wehrpflg/__3", "pdf_hash": "sha-wehrpflg/__3",
                                    "text_chars": documents[2]["text_chars"],
                                    "rolle": "verwiesen"}
-    assert "Alter Text" not in (runs_dir / stored["analysis_trace"]).read_text(encoding="utf-8")
 
 
 def test_run_over_budget_feeds_the_amended_paragraphs_or_none_but_still_analyzes(

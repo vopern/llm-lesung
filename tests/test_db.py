@@ -382,6 +382,22 @@ def test_list_bills_search_by_title(conn):
     assert total == 0
 
 
+def test_list_bills_search_by_dokumentnummer(conn):
+    db.upsert_bill(conn, _bill("1497"))
+    db.upsert_bill(conn, _bill("1498"))
+    db.upsert_bill(conn, _bill("2000", titel="Änderung von 21/1497"))
+
+    rows, total = db.list_bills(conn, q="21/1497")
+    assert {r["id"] for r in rows} == {"1497", "2000"}
+
+    # substring match, so a prefix finds every number starting with it
+    rows, total = db.list_bills(conn, q="21/149")
+    assert {r["id"] for r in rows} == {"1497", "1498", "2000"}
+
+    rows, total = db.list_bills(conn, q="21/1498")
+    assert [r["id"] for r in rows] == ["1498"]
+
+
 def test_list_bills_search_escapes_like_wildcards(conn):
     db.upsert_bill(conn, _bill("1", titel="Gesetz zu 100% erneuerbarer Energie"))
     db.upsert_bill(conn, _bill("2", titel="Gesetz zu 100 Punkten"))

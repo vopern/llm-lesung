@@ -37,6 +37,10 @@ RISK_BEARING_CATEGORIES: frozenset[str] = frozenset(
 )
 
 
+# The model sometimes writes "vollständigkeit" for the ASCII enum value.
+CategoryField = Annotated[Category, BeforeValidator(lambda v: ascii_umlauts(v) if isinstance(v, str) else v)]
+
+
 class Finding(BaseModel):
     """A single, concrete, evidence-backed drafting problem."""
 
@@ -45,8 +49,7 @@ class Finding(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     severity: Severity
-    # The model sometimes writes "vollständigkeit" for the ASCII enum value.
-    category: Annotated[Category, BeforeValidator(lambda v: ascii_umlauts(v) if isinstance(v, str) else v)]
+    category: CategoryField
     title: str  # kurze deutsche Überschrift
     description: str  # deutsche Erläuterung, konkret, mit Bezug auf die Fundstelle
     quote: str | None  # wörtliches Zitat aus dem Entwurfstext (oder None)
@@ -84,7 +87,7 @@ class Exploit(BaseModel):
 
     Unlike a ``Finding``, ``quote`` is mandatory: the Lektor may report a
     missing provision with no text to point at, but an attack without a textual
-    anchor is a story (docs/REDTEAM.md § 3).
+    anchor is a story.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -111,3 +114,40 @@ class RedTeamAnalysis(BaseModel):
 
     summary: str  # 1-3 Sätze Gesamteinschätzung auf Deutsch
     exploits: list[Exploit]
+
+
+class ReviewedFinding(BaseModel):
+    """A finding the reviewer keeps: as given, rewritten, re-rated or combined."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    quellen: list[str]
+    tragweite: str | None  # wen es trifft, Betrag/Fallzahl laut Dokumenten; 1 Satz
+    fundstueck: bool
+    severity: Severity
+    category: CategoryField
+    title: str
+    description: str
+    quote: str | None  # wörtliches Zitat aus den Dokumenten (oder None)
+    begruendung: str  # warum zutreffend, warum dieser Schweregrad; <= 3 Sätze
+    # ``quellen`` names the input findings (``F1``, …) it stands for; more than one
+    # means findings combined. ``tragweite`` and ``fundstueck`` (highlight candidate)
+    # come before the legal severity, so its downgrades do not anchor them.
+
+
+class Verworfen(BaseModel):
+    """An input finding the reviewer rejects as invalid."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    begruendung: str  # <= 3 Sätze
+
+
+class Review(BaseModel):
+    """The reviewer's answer for one bill: every input finding kept or rejected."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    befunde: list[ReviewedFinding]
+    verworfen: list[Verworfen]

@@ -135,9 +135,11 @@ def _heading(summary: dict) -> tuple[str, str, str]:
     context = summary.get("requires_context", "none")
     measure = ("false alarms on fixed errors" if _precision(summary)
                else about_file.get("measure"))
-    # "all" is every case of the set on the draft alone: nothing to tell apart.
-    if context not in ("none", "all") and not _precision(summary):
-        measure = f"{measure or 'found'} ({context} cases, input {summary['input_set']})"
+    # The input is named when it is more than the draft alone, or the cases are a subset.
+    committee = "beschlussempfehlung" in summary.get("input_set", "")
+    if not _precision(summary) and (context not in ("none", "all") or committee):
+        cases_part = f"{context} cases, " if context not in ("none", "all") else ""
+        measure = f"{measure or 'found'} ({cases_part}input {summary['input_set']})"
     what = " · ".join(filter(None, [cases, measure]))
     return (f"{what} · {split} · {models} · prompt {prompts}",
             f"{what} · " + ("all splits" if split == "all" else f"{split} split"),
@@ -350,7 +352,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--split", choices=["dev", "test", "all"], default="all")
     parser.add_argument("--context", choices=report.CONTEXTS, default="none")
     parser.add_argument("--beschlussempfehlung", action="store_true",
-                        help="the precision report of a run that read the Beschlussempfehlungen")
+                        help="the report of a run that read the Beschlussempfehlungen")
     args = parser.parse_args(argv)
 
     task = tasks.get(args.task)

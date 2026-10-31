@@ -265,7 +265,10 @@ def test_an_unparseable_answer_is_rescued_by_a_verified_call(monkeypatch):
     run = _run(on_message=seen.append)
 
     assert run.rescued_by == "call" and run.output == BillAnalysis.model_validate(FIXED)
-    assert run.rescue_result.session_id == "rescue" and len(seen) == 4
+    assert run.rescue_result.session_id == "rescue" and len(seen) == 6
+    requests = [m for m in seen if isinstance(m, structured.Request)]
+    assert [r.call for r in requests] == ["main", "rescue"]
+    assert seen[0] is requests[0] and seen[3] is requests[1]
     (prompt, options), = prompts
     assert _broken(_analysis()) in prompt
     assert options.model == structured.config.RESCUE_MODEL and options.max_turns == 3
@@ -274,6 +277,25 @@ def test_an_unparseable_answer_is_rescued_by_a_verified_call(monkeypatch):
     assert [a["call"] for a in run.attempts] == ["rescue"]
     fields = structured.record_fields(run)
     assert fields["rescued_by"] == "call" and fields["cost_usd"] == pytest.approx(0.82)
+
+
+def test_on_message_gets_each_call_exactly_as_sent(monkeypatch):
+    """The trace's input record: final system prompt (with schema), message, settings."""
+    seen = []
+    prompts = _fake_query(monkeypatch, _answered(_broken(_analysis())), _rescued(FIXED))
+    _run(on_message=seen.append)
+    main, rescue = [m for m in seen if isinstance(m, structured.Request)]
+    assert main.user_message == "Nachricht"
+    assert main.system_prompt == analyzer.SYSTEM_PROMPT + structured.format_section(
+        analyzer._output_schema())
+    assert main.settings["model"] == structured.config.ANALYSIS_MODEL
+    assert main.settings["effort"] == structured.config.ANALYSIS_EFFORT
+    assert main.settings["thinking"] == structured.THINKING
+    assert main.settings["output_format"] is None
+    (rescue_prompt, _), = prompts
+    assert rescue.user_message == rescue_prompt
+    assert rescue.system_prompt == structured.RESCUE_SYSTEM_PROMPT
+    assert rescue.settings["output_format"]["type"] == "json_schema"
 
 
 def test_the_rescue_gets_the_whole_answer(monkeypatch):

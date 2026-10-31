@@ -1,9 +1,19 @@
 import { hasImpressum, useOperator } from "../operator";
+import { useTitle } from "../title";
 
 // German in both UI languages: the legal label and wording.
 export function ImpressumPage() {
   const operator = useOperator();
-  if (!hasImpressum(operator)) return null;
+  useTitle("Impressum");
+  if (operator === undefined) return null;
+  if (!hasImpressum(operator)) {
+    return (
+      <article className="about-page prose">
+        <h1>Impressum</h1>
+        <p>Für diese Installation sind keine Angaben zum Betreiber hinterlegt.</p>
+      </article>
+    );
+  }
 
   return (
     <article className="about-page prose">

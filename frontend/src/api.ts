@@ -37,6 +37,9 @@ export interface BillsResponse {
   total: number;
   page: number;
   page_size: number;
+  // Over all bills, whatever the filter: the stat tiles and the status options.
+  counts: Counts;
+  statuses: string[];
 }
 
 // Where a finding's quote stands in the documents the analysis read.
@@ -131,24 +134,14 @@ export interface BillDetail {
   redteamed_at: string | null;
 }
 
-export interface Meta {
-  counts: {
-    hoch: number;
-    mittel: number;
-    niedrig: number;
-    unanalysiert: number;
-    total: number;
-    // Bills with a verfassungsrisiko/kompetenz finding; overlaps the risk counts.
-    verfassung: number;
-  };
-  statuses: string[];
-  prompt_version: string;
-  model: string;
-  last_analyzed_at: string | null;
-  // Null when the server has no operator file.
-  operator: Operator | null;
-  // Entries of the highlights file; the Fundstücke tab shows only when non-zero.
-  highlight_count: number;
+export interface Counts {
+  hoch: number;
+  mittel: number;
+  niedrig: number;
+  unanalysiert: number;
+  total: number;
+  // Bills with a verfassungsrisiko/kompetenz finding; overlaps the risk counts.
+  verfassung: number;
 }
 
 // Name + address make the Impressum; email the contact links.
@@ -206,8 +199,9 @@ export function fetchBill(id: string): Promise<BillDetail> {
   return getJson<BillDetail>(`/api/bills/${encodeURIComponent(id)}`);
 }
 
-export function fetchMeta(): Promise<Meta> {
-  return getJson<Meta>("/api/meta");
+// Null when the server has no operator file.
+export function fetchOperator(): Promise<Operator | null> {
+  return getJson<Operator | null>("/api/operator");
 }
 
 // --- Highlights (GET /api/highlights) ----------------------------------------

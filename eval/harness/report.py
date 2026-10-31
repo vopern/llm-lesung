@@ -1,9 +1,13 @@
 """Score a harness run against its case set: a summary and the detailed results.
 
-A recall run scores the selected cases as they are. A precision run
-(``--beschlussempfehlung``) scores every case with ``repaired_by`` as repaired
-(kind ``behoben``): ``clear`` when no finding lands on its anchor, ``touched``
-when one does.
+A run that read no Beschlussempfehlung scores the selected cases as they are and
+leaves out the cases a Beschlussempfehlung introduced (``introduced_by``): their
+defect is not in its input. A run that read them (``--beschlussempfehlung``)
+scores every case with ``repaired_by`` as repaired (kind ``behoben``, whatever
+its context): ``clear`` when no finding lands on its anchor, ``touched`` when
+one does. On the committee-repair set, where every case is repaired, that is
+the precision run; every other case is scored as it is, an introduced one
+against the Beschlussempfehlung that holds its anchor.
 
 Offline and free. Verdicts are the mechanical passage verdicts of
 ``eval/testset/score.py`` (``hit`` / ``near`` / ``miss`` for positives,
@@ -35,7 +39,7 @@ from pathlib import Path
 
 from eval.quotecheck import squash
 from eval.testset import config as testset_config
-from eval.testset.lint import TEXTS, documents, load, load_manifest
+from eval.testset.lint import TEXTS, anchor_file, documents, load, load_manifest
 from eval.testset.score import (POSITIVE, REPAIRED, _pct, locate, repaired_summary, score_case,
                                  summarize)
 
@@ -55,7 +59,7 @@ CONTEXTS = ["none", "bestandsrecht", "all"]
 # Case fields a reader of the results needs next to the verdict.
 EXPECTATION_FIELDS = ("id", "kind", "expected_passage", "anchor", "expected_defect",
                       "expected_category", "expected_severity", "requires_context",
-                      "forbidden_claim", "repaired_by", "story", "source")
+                      "forbidden_claim", "repaired_by", "introduced_by", "story", "source")
 
 
 def case_set(task: Task, name: str | None) -> str:
@@ -68,14 +72,22 @@ def case_set(task: Task, name: str | None) -> str:
 
 
 def load_cases(task: Task, case_set: str, context: str = "none",
-               repaired: bool = False) -> list[dict]:
-    """The cases of a case set that require ``context`` (every case for ``all``);
-    with ``repaired``, every case with ``repaired_by`` instead, whatever its
-    context, as kind ``behoben``."""
-    cases = load(task.case_sets[case_set])
-    if repaired:
-        return [c | {"kind": REPAIRED} for c in cases if c.get("repaired_by")]
-    return [c for c in cases if context == "all" or c["requires_context"] == context]
+               committee: bool = False) -> list[dict]:
+    """The cases of a case set that require ``context`` (every case for ``all``).
+
+    ``committee``: the run read the Beschlussempfehlungen. Then every case with
+    ``repaired_by`` is selected, whatever its context, as kind ``behoben``;
+    without, the cases with ``introduced_by`` are left out.
+    """
+    selected = []
+    for c in load(task.case_sets[case_set]):
+        if committee and c.get("repaired_by"):
+            selected.append(c | {"kind": REPAIRED})
+        elif c.get("introduced_by") and not committee:
+            continue
+        elif context == "all" or c["requires_context"] == context:
+            selected.append(c)
+    return selected
 
 
 def load_samples(out: Path) -> dict[str, dict]:
@@ -109,7 +121,7 @@ def build(task: Task, cases: list[dict], samples: dict[str, dict], manifest: dic
         doc = group[0]["doc"]
         entry = {"doc": doc, "titel": manifest[doc]["titel"], "split": group[0]["split"],
                  "text_file": file,
-                 "expectations": [{k: c[k] for k in EXPECTATION_FIELDS} for c in group],
+                 "expectations": [{k: c.get(k) for k in EXPECTATION_FIELDS} for c in group],
                  "run": None}
         results.append(entry)
         record = samples.get(doc)
@@ -126,14 +138,25 @@ def build(task: Task, cases: list[dict], samples: dict[str, dict], manifest: dic
                 run["error"] = f"{record['error_type']}: {record['error']}"
             verdicts = [_status_row(c, status) for c in group]
         else:
-            squashed = squash((texts / file).read_text(encoding="utf-8"))
+            squashed = {file: squash((texts / file).read_text(encoding="utf-8"))}
+            # A quote from a Beschlussempfehlung the run read is located, not invented.
+            for item in record.get("inputs", []):
+                if item["typ"] == "beschlussempfehlung":
+                    squashed[item["file"]] = squash(
+                        (texts / item["file"]).read_text(encoding="utf-8"))
             findings = [f | {"index": i}
                         for i, f in enumerate(task.findings(record["analysis"]))]
             run["summary"] = record["analysis"]["summary"]
-            run["findings"] = [f | {"located": bool(locate(f["quote"], squashed))}
+            run["findings"] = [f | {"located": any(locate(f["quote"], s)
+                                                   for s in squashed.values())}
                                for f in findings]
-            verdicts = [score_case(c, findings, squashed, near, task.quiet_negatives)
-                        for c in group]
+            verdicts = []
+            for c in group:
+                anchored = anchor_file(c, manifest)
+                if anchored not in squashed:
+                    squashed[anchored] = squash((texts / anchored).read_text(encoding="utf-8"))
+                verdicts.append(score_case(c, findings, squashed[anchored], near,
+                                           task.quiet_negatives))
         run["verdicts"] = verdicts
         rows += verdicts
         entry["run"] = run
@@ -171,9 +194,11 @@ def by_category(rows: list[dict]) -> dict[str, dict]:
 
 
 def summarize_run(task: Task, rows: list[dict], results: list[dict], case_set: str,
-                  tag: str, near: int, context: str = "none", repaired: bool = False) -> dict:
+                  tag: str, near: int, context: str = "none") -> dict:
     runs = [d["run"] for d in results if d["run"]]
     findings = [f for r in runs for f in r.get("findings", [])]
+    # Every case repaired: the committee set read with its Beschlussempfehlungen.
+    precision = bool(rows) and all(r["kind"] == REPAIRED for r in rows)
     return {
         "task": task.name,
         "tag": tag,
@@ -182,8 +207,8 @@ def summarize_run(task: Task, rows: list[dict], results: list[dict], case_set: s
         # What the samples read; more than one means a mixed run directory.
         "input_set": ", ".join(sorted({r["input_set"] for r in runs
                                        if r.get("input_set")})) or "–",
-        "requires_context": "all" if repaired else context,
-        "measures": "precision" if repaired else "recall",
+        "requires_context": "all" if precision else context,
+        "measures": "precision" if precision else "recall",
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "prompt_versions": dict(Counter(r["prompt_version"] for r in runs)),
         "models": dict(Counter(r["model"] for r in runs)),
@@ -213,28 +238,30 @@ def summarize_run(task: Task, rows: list[dict], results: list[dict], case_set: s
 
 
 def report_name(case_set: str, split: str, context: str = "none",
-                repaired: bool = False) -> str:
-    """``beschlussempfehlungen`` for every split, ``beschlussempfehlungen-dev`` for one;
-    ``beschlussempfehlungen-bestandsrecht-dev`` for the cases that need existing law,
-    ``beschlussempfehlungen-beschlussempfehlung-dev`` for a precision run."""
-    name = (f"{case_set}-beschlussempfehlung" if repaired
-            else case_set if context == "none" else f"{case_set}-{context}")
+                committee: bool = False) -> str:
+    """``lektor`` for every split, ``lektor-dev`` for one; ``lektor-bestandsrecht-dev``
+    for the cases that need existing law; ``-beschlussempfehlung`` appended for a run
+    that read the Beschlussempfehlungen (``beschlussempfehlungen-beschlussempfehlung``:
+    the precision run)."""
+    name = case_set if context == "none" else f"{case_set}-{context}"
+    if committee:
+        name += "-beschlussempfehlung"
     return name if split == "all" else f"{name}-{split}"
 
 
 def write_report(out: Path, task: Task, case_set: str, tag: str,
                  near: int = testset_config.NEAR_CHARS, split: str = "all",
-                 context: str = "none", repaired: bool = False) -> dict:
+                 context: str = "none", committee: bool = False) -> dict:
     """Score the run in ``out`` on one split (or all) and write both files.
 
     Samples of documents outside the split or context stay on disk and are ignored.
     """
-    cases = [c for c in load_cases(task, case_set, context, repaired)
+    cases = [c for c in load_cases(task, case_set, context, committee)
              if split == "all" or c["split"] == split]
     rows, results = build(task, cases, load_samples(out), load_manifest(), near=near)
-    summary = (summarize_run(task, rows, results, case_set, tag, near, context, repaired)
+    summary = (summarize_run(task, rows, results, case_set, tag, near, context)
                | {"split": split})
-    name = report_name(case_set, split, context, repaired)
+    name = report_name(case_set, split, context, committee)
     out.mkdir(parents=True, exist_ok=True)
     (out / f"summary-{name}.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -299,8 +326,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--oracle", action="store_true",
                         help="the run fed the pinned Bestandsrecht (names the run directory)")
     parser.add_argument("--beschlussempfehlung", action="store_true",
-                        help="precision run: the run fed the Beschlussempfehlungen; score "
-                        "every case with repaired_by as repaired")
+                        help="the run fed the Beschlussempfehlungen: score every case with "
+                        "repaired_by as repaired, and the cases with introduced_by")
     parser.add_argument("--retrieved", action="store_true",
                         help="the run fed the retrieved Bestandsrecht (names the run directory)")
     args = parser.parse_args(argv)

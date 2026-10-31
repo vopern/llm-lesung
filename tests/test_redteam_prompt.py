@@ -113,7 +113,8 @@ import json
 import jsonschema
 import pytest
 
-from backend.analysis.redteam import _flatten, _output_schema
+from backend.analysis.redteam import _output_schema
+from backend.llm.structured import flatten_schema
 from backend.analysis.schema import Exploit, RedTeamAnalysis
 
 
@@ -190,7 +191,7 @@ def test_flatten_keeps_sibling_keys_that_override_a_ref():
         "$defs": {"N": {"type": "object", "description": "orig"}},
         "properties": {"a": {"$ref": "#/$defs/N", "description": "override"}},
     }
-    assert _flatten(schema)["properties"]["a"] == {
+    assert flatten_schema(schema)["properties"]["a"] == {
         "type": "object", "description": "override",
     }
 

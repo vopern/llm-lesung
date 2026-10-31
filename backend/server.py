@@ -9,9 +9,9 @@ hand-picked findings in ``HIGHLIGHTS_FILE``. Its one write is reader feedback, a
 ``FEEDBACK_DIR`` — never to the database.
 
 Endpoints:
-- ``GET /api/bills``      paginated, filterable list of bills
+- ``GET /api/bills``      paginated, filterable list of bills, with the overall counts and statuses
 - ``GET /api/bills/{id}`` full bill incl. findings, exploits, analyzed and related documents (404 if unknown)
-- ``GET /api/meta``       aggregate counts, statuses, prompt/model, last run, operator details
+- ``GET /api/operator``   the operator details for the Impressum and the Datenschutzerklärung (or null)
 - ``GET /api/highlights`` the hand-picked findings, each with the id of its stored match (or null)
 - ``GET /api/eval``       the HTML evaluation reports, with title and modification time
 - ``GET /api/eval/reports/{path}``   one of those reports
@@ -30,7 +30,7 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -123,7 +123,7 @@ def api_bills(
     page_size: int = 20,
     conn: sqlite3.Connection = Depends(get_conn),
 ) -> dict:
-    """Paginated, filterable list of bills."""
+    """Paginated, filterable list of bills, plus the unfiltered counts and statuses."""
     page = max(1, page)
     page_size = max(1, min(page_size, 100))  # cap page_size at 100
     q = q.strip() if q else None
@@ -137,7 +137,14 @@ def api_bills(
         page_size=page_size,
     )
     items = [{field: row[field] for field in _LIST_FIELDS} for row in rows]
-    return {"items": items, "total": total, "page": page, "page_size": page_size}
+    return {
+        "items": items,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "counts": db.counts(conn),
+        "statuses": db.distinct_statuses(conn),
+    }
 
 
 @app.get("/api/bills/{bill_id}")
@@ -187,21 +194,12 @@ def _operator() -> dict | None:
     return operator if any(operator.values()) else None
 
 
-@app.get("/api/meta")
-def api_meta(conn: sqlite3.Connection = Depends(get_conn)) -> dict:
-    """Aggregate counts, distinct statuses, prompt/model, last analysis time, operator details."""
-    # Single direct query permitted by the story (db.py has no such helper):
-    # newest analysis timestamp across all bills, or None if none analyzed.
-    last_analyzed_at = conn.execute("SELECT MAX(analyzed_at) FROM bills").fetchone()[0]
-    return {
-        "counts": db.counts(conn),
-        "statuses": db.distinct_statuses(conn),
-        "prompt_version": config.PROMPT_VERSION,
-        "model": config.ANALYSIS_MODEL,
-        "last_analyzed_at": last_analyzed_at,
-        "operator": _operator(),
-        "highlight_count": len(_highlights(conn)),
-    }
+# Fetched only by the Impressum and the Datenschutzerklärung, which robots.txt
+# keeps crawlers away from, like this endpoint.
+@app.get("/api/operator")
+def api_operator() -> dict | None:
+    """The operator details, or null when none are set."""
+    return _operator()
 
 
 # --- Highlights ---------------------------------------------------------------
@@ -363,32 +361,147 @@ def api_eval_report(path: str):
     return FileResponse(candidate, media_type="text/html")
 
 
+# --- Sitemap ------------------------------------------------------------------
+# The tabs plus every analyzed bill; submitted in the search consoles, not
+# named in robots.txt, which cannot know the host.
+
+_SITEMAP_PAGES = ("", "fundstuecke", "about")
+
+
+def _base_url(request: Request) -> str:
+    # Behind the tunnel the app is reached over plain HTTP; the client's scheme
+    # arrives in X-Forwarded-Proto.
+    scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
+    return f"{scheme}://{request.url.netloc}"
+
+
+@app.api_route("/sitemap.xml", methods=["GET", "HEAD"])
+def sitemap(request: Request, conn: sqlite3.Connection = Depends(get_conn)) -> Response:
+    """The tabs and every analyzed bill, with the date its page last changed."""
+    base = _base_url(request)
+    entries = [(f"{base}/{page}", None) for page in _SITEMAP_PAGES]
+    entries += [(f"{base}/bill/{b['id']}", b["lastmod"]) for b in db.sitemap_bills(conn)]
+    urls = [
+        f"  <url><loc>{html.escape(loc)}</loc>"
+        + (f"<lastmod>{lastmod}</lastmod>" if lastmod else "")
+        + "</url>"
+        for loc, lastmod in entries
+    ]
+    body = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            + "\n".join(urls) + "\n</urlset>\n")
+    return Response(body, media_type="application/xml")
+
+
 # --- Static frontend (production) ------------------------------------------
-# Registered AFTER the API routes so /api/* always wins. Guarded so the app
-# still boots in dev when the frontend has not been built yet.
-if os.path.isdir(_FRONTEND_DIST):
-    _assets_dir = os.path.join(_FRONTEND_DIST, "assets")
-    if os.path.isdir(_assets_dir):
-        app.mount("/assets", StaticFiles(directory=_assets_dir), name="assets")
+# Registered AFTER the API routes so /api/* always wins. Without a built
+# frontend (dev) every page path is a 404.
+_assets_dir = os.path.join(_FRONTEND_DIST, "assets")
+if os.path.isdir(_assets_dir):
+    app.mount("/assets", StaticFiles(directory=_assets_dir), name="assets")
 
-    _index_html = os.path.join(_FRONTEND_DIST, "index.html")
+_SITE = "LLM-Lesung"
+_DEFAULT_DESCRIPTION = "Gibt KI nützliche Hinweise auf Fehler in Gesetzentwürfen?"
+_HOME_TITLE = f"{_SITE} – KI-Hinweise auf vermeidbare Fehler in Gesetzentwürfen"
+_DESCRIPTION_CHARS = 300
+# Title and description of the SPA's routes besides /bill/{id}; the title
+# matches what the page sets client-side. Other paths get the site's defaults.
+_PAGES = {
+    "": (None, "LLM-Lesung liest die Gesetzentwürfe des Deutschen Bundestags mit einem "
+               "Sprachmodell gegen und sucht nach vermeidbaren Fehlern."),
+    "fundstuecke": ("Fundstücke", "Ausgewählte Hinweise der KI auf vermeidbare Fehler in Gesetzentwürfen des Bundestags."),
+    "about": ("Über das Projekt", "LLM-Lesung durchsucht Gesetzentwürfe des Deutschen Bundestags mit einem "
+               "Sprachmodell nach Unstimmigkeiten – Datenquellen, Methodik und Evaluierung."),
+    "evaluation": ("Evaluierung", _DEFAULT_DESCRIPTION),
+    "datenschutz": ("Datenschutzerklärung", _DEFAULT_DESCRIPTION),
+    "impressum": ("Impressum", _DEFAULT_DESCRIPTION),
+}
 
-    @app.get("/{full_path:path}")
-    def spa_fallback(full_path: str):
-        """Serve a matching static file, else index.html (SPA client routing).
 
-        The ``/{full_path:path}`` route is the least specific, so it only runs
-        when no /api route and no mounted asset matched. Unknown /api paths
-        still 404 rather than leaking the SPA shell.
-        """
-        if full_path.startswith("api/") or full_path == "api":
-            raise HTTPException(status_code=404, detail="Not Found")
-        candidate = os.path.normpath(os.path.join(_FRONTEND_DIST, full_path))
-        # Keep the served path inside the dist directory.
-        if (
-            full_path
-            and candidate.startswith(_FRONTEND_DIST + os.sep)
-            and os.path.isfile(candidate)
-        ):
-            return FileResponse(candidate)
-        return FileResponse(_index_html)
+def _shorten(text: str, limit: int) -> str:
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    return text[:limit].rsplit(" ", 1)[0] + " …"
+
+
+def _bill_title_description(head: dict) -> tuple[str, str]:
+    title = f"Drs. {head['dokumentnummer']} – {head['titel']}"
+    if head["risk"] is None:
+        return title, "Noch keine KI-Analyse."
+    return title, _shorten(f"KI-Analyse: {head['summary'] or ''}", _DESCRIPTION_CHARS)
+
+
+def _page_title_description(path: str) -> tuple[str | None, str] | None:
+    """Title and description of an SPA page, or None for a bill that does not exist."""
+    path = path.rstrip("/")
+    bill_id = path.removeprefix("bill/")
+    if bill_id == path:
+        return _PAGES.get(path, (None, _DEFAULT_DESCRIPTION))
+    conn = db.connect(config.DB_PATH)
+    try:
+        head = db.get_bill_head(conn, bill_id)
+    finally:
+        conn.close()
+    return _bill_title_description(head) if head is not None else None
+
+
+def _website_json_ld(url: str) -> str:
+    """The site's name for search results, on the home page."""
+    data = {"@context": "https://schema.org", "@type": "WebSite", "name": _SITE, "url": url}
+    # "</" would end the script element early.
+    text = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    return f'<script type="application/ld+json">{text}</script>'
+
+
+def _head_tags(title: str | None, description: str, url: str | None, home: bool = False) -> str:
+    full_title = _HOME_TITLE if home else f"{title} · {_SITE}" if title else _SITE
+    tags = [
+        f"<title>{html.escape(full_title)}</title>",
+        f'<meta name="description" content="{html.escape(description)}" />',
+        f'<meta property="og:site_name" content="{_SITE}" />',
+        '<meta property="og:locale" content="de_DE" />',
+        f'<meta property="og:title" content="{html.escape(_HOME_TITLE if home else title or _SITE)}" />',
+        f'<meta property="og:description" content="{html.escape(description)}" />',
+        '<meta name="twitter:card" content="summary" />',
+    ]
+    if url:
+        tags += [f'<link rel="canonical" href="{html.escape(url)}" />',
+                 f'<meta property="og:url" content="{html.escape(url)}" />']
+        if home:
+            tags.append(_website_json_ld(url))
+    return "\n    ".join(tags)
+
+
+@app.api_route("/{full_path:path}", methods=["GET", "HEAD"])
+def spa_fallback(full_path: str, request: Request):
+    """Serve a matching static file, else index.html with the page's <head> tags.
+
+    The ``/{full_path:path}`` route is the least specific, so it only runs
+    when no /api route and no mounted asset matched. Unknown /api paths
+    still 404 rather than leaking the SPA shell; an unknown bill gets the
+    shell with status 404, any other path the shell with the site's defaults.
+    """
+    if full_path.startswith("api/") or full_path == "api":
+        raise HTTPException(status_code=404, detail="Not Found")
+    candidate = os.path.normpath(os.path.join(_FRONTEND_DIST, full_path))
+    # Keep the served path inside the dist directory.
+    if (
+        full_path
+        and candidate.startswith(_FRONTEND_DIST + os.sep)
+        and os.path.isfile(candidate)
+    ):
+        return FileResponse(candidate)
+    index_html = os.path.join(_FRONTEND_DIST, "index.html")
+    if not os.path.isfile(index_html):
+        raise HTTPException(status_code=404, detail="Not Found")
+    with open(index_html, encoding="utf-8") as f:
+        template = f.read()
+
+    page = _page_title_description(full_path)
+    if page is None:
+        tags = _head_tags("Seite nicht gefunden", _DEFAULT_DESCRIPTION, None)
+        return HTMLResponse(template.replace("<!--head-->", tags), status_code=404)
+    url = f"{_base_url(request)}{request.url.path}"
+    tags = _head_tags(*page, url, home=full_path.strip("/") == "")
+    return HTMLResponse(template.replace("<!--head-->", tags))

@@ -14,7 +14,9 @@ share only the database file.
 Per bill the job is:
 
 1. Fetch Gesetzentwurf metadata from DIP, refresh the Vorgang ``status`` and
-   upsert it into the DB. There is one Gesetzentwurf per lawmaking Vorgang.
+   upsert it into the DB. There is one Gesetzentwurf per lawmaking Vorgang;
+   the statuses come from one sweep over the Vorgänge per run, and a bill the
+   sweep does not cover (or every bill, when it fails) fetches its own.
    The Beschlussempfehlungen DIP lists for that Vorgang (one sweep per run) are
    catalogued in ``bill_documents``; when the sweep fails, the stored catalog
    stands in.
@@ -27,6 +29,11 @@ Per bill the job is:
    text exceeds ``analyzer.MAX_INPUT_CHARS``, otherwise analyze with Claude,
    derive the overall risk and persist findings + analysis metadata, including
    the list of documents the analysis read.
+
+``--limit N`` caps the bills that reach the Claude call: a worker claims one of
+N slots after the oversize check, so a bill skipped as unchanged or oversize
+never counts. Bills are submitted newest first and claim in the order they get
+there; a due bill that finds no slot left is not written and stays due.
 
 With the Bestandsrecht context on (``config.BESTANDSRECHT_CONTEXT``,
 ``--bestandsrecht``), step 3 also selects, resolves and fetches the existing §§
@@ -60,6 +67,7 @@ import argparse
 import logging
 import sqlite3
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
@@ -252,14 +260,14 @@ def _trace_fields(bill: dict, attempt: int, inputs: list[dict], context_on: bool
         "effort": config.ANALYSIS_EFFORT,
         "max_turns": analyzer.MAX_TURNS,
         "bestandsrecht_context": context_on,
-        "inputs": [_trace_input(doc) for doc in inputs],
+        "inputs": [trace_input(doc) for doc in inputs],
     }
     if context is not None:
         fields["bestandsrecht"] = context.summary()
     return fields
 
 
-def _trace_input(doc: dict) -> dict:
+def trace_input(doc: dict) -> dict:
     keys = ["typ", "dokumentnummer", "document_id", "pdf_hash", "text_chars"]
     if doc.get("typ") == BESTANDSRECHT:
         keys.append("rolle")
@@ -282,8 +290,8 @@ def _log_fit(bill: dict, fit: bestandsrecht.Fit) -> None:
                     "analyzing without it", prefix, fit.chars_geaendert, fit.budget)
 
 
-def _provide_bestandsrecht(bill: dict, text: str, budget: int, run_dir: Path | None,
-                           attempt: int, entries: list | None) -> bestandsrecht.Context:
+def provide_bestandsrecht(bill: dict, text: str, budget: int, run_dir: Path | None,
+                          attempt: int, entries: list | None) -> bestandsrecht.Context:
     """The existing §§ for one bill, frozen under ``GII_DIR/frozen/<21-1234>/``."""
     dnr = bill.get("dokumentnummer")
     return bestandsrecht.provide(
@@ -302,6 +310,27 @@ def short(text: str | None, length: int = 60) -> str:
     return text if len(text) <= length else text[: length - 1] + "…"
 
 
+class _Slots:
+    """Thread-safe cap on the bills that reach the Claude call; ``None`` = no cap.
+
+    A bill keeps its slot across retries.
+    """
+
+    def __init__(self, limit: int | None) -> None:
+        self._limit = limit
+        self._claimed: set = set()
+        self._lock = threading.Lock()
+
+    def claim(self, bill_id) -> bool:
+        with self._lock:
+            if self._limit is None or bill_id in self._claimed:
+                return True
+            if len(self._claimed) >= self._limit:
+                return False
+            self._claimed.add(bill_id)
+            return True
+
+
 def _attempt_bill(
     existing: dict | None,
     bill: dict,
@@ -312,17 +341,20 @@ def _attempt_bill(
     attempt: int = 1,
     context_on: bool = False,
     entries: list | None = None,
+    slots: _Slots | None = None,
 ) -> dict:
     """One attempt of the slow, thread-safe work for one bill.
 
-    Does the DIP status fetch, the analysis decision, the PDF downloads + text
-    extraction and the Claude call. ``related`` are the bill's
+    Does the DIP status fetch (unless the run's sweep set ``status``), the
+    analysis decision, the PDF downloads + text extraction and the Claude
+    call. ``related`` are the bill's
     Beschlussempfehlungen (``bill_documents`` rows). Touches no SQLite; all
     persistence happens on the main thread. Never raises: errors land in the
     returned dict so the main thread keeps per-bill isolation.
 
     Returned keys: ``bill`` (mutated in place), ``phase`` (``"skipped"``,
-    ``"attempted"`` or ``"metadata"``), ``reason``, and on success
+    ``"attempted"``, ``"deferred"`` — no slot left in ``slots`` — or
+    ``"metadata"``), ``reason``, and on success
     ``analysis`` + ``findings`` (located, see ``locate_findings``) + ``risk`` +
     ``documents`` + ``trace``, on failure ``error``.
     An input set over ``analyzer.MAX_INPUT_CHARS`` returns ``"skipped"`` with an
@@ -334,8 +366,8 @@ def _attempt_bill(
     """
     outcome: dict = {"bill": bill, "phase": "metadata"}
     try:
-        # Refresh status from the linked Vorgang.
-        bill["status"] = dip_client.fetch_beratungsstand(bill.get("vorgang_id"))
+        if "status" not in bill:
+            bill["status"] = dip_client.fetch_beratungsstand(bill.get("vorgang_id"))
 
         # Preserve a previously extracted text length across metadata-only
         # refreshes (the upsert would otherwise reset it to NULL).
@@ -372,6 +404,9 @@ def _attempt_bill(
                 + ")"
             )
             return outcome
+        if slots is not None and not slots.claim(bill.get("id")):
+            outcome["phase"] = "deferred"
+            return outcome
 
         log.info(
             "[%s] %s — analyze (%s)",
@@ -382,7 +417,7 @@ def _attempt_bill(
         context = None
         documents = inputs
         if context_on:
-            context = _provide_bestandsrecht(
+            context = provide_bestandsrecht(
                 bill, texts[0], analyzer.MAX_INPUT_CHARS - total, run_dir, attempt, entries)
             _log_fit(bill, context.fit)
             documents = inputs + context.documents()
@@ -432,8 +467,23 @@ def _fetch_related(errors: errorlog.ErrorLog) -> dict[str, list[dict]] | None:
         errors.record({}, "beschlussempfehlungen", 1, 1, exc)
         log.error("Beschlussempfehlung sweep failed, keeping stored documents: %s", exc)
         return None
-    log.info("Fetched %d Beschlussempfehlung document(s)", len(documents))
+    log.info("Fetched metadata of %d Beschlussempfehlung(en) (no PDFs)", len(documents))
     return dip_client.index_by_vorgang(documents, BESCHLUSSEMPFEHLUNG)
+
+
+def _fetch_statuses(errors: errorlog.ErrorLog) -> dict[str, str | None]:
+    """``beratungsstand`` by Vorgang id; empty if the sweep failed.
+
+    A failed sweep is logged and recorded; every bill then fetches its own status.
+    """
+    try:
+        statuses = dip_client.fetch_beratungsstaende()
+    except Exception as exc:  # noqa: BLE001 — a DIP outage must not abort the run
+        errors.record({}, "vorgaenge", 1, 1, exc)
+        log.error("Vorgang sweep failed, fetching statuses per bill: %s", exc)
+        return {}
+    log.info("Fetched the status of %d Vorgang/Vorgänge", len(statuses))
+    return statuses
 
 
 def _related_for(
@@ -471,6 +521,7 @@ def _process_bill(
     run_dir: Path | None = None,
     context_on: bool = False,
     entries: list | None = None,
+    slots: _Slots | None = None,
 ) -> dict:
     """Process one bill with up to ``max_attempts`` attempts — worker thread.
 
@@ -482,7 +533,7 @@ def _process_bill(
     for attempt in range(1, max_attempts + 1):
         outcome = _attempt_bill(
             existing, bill, related, force, skip_analysis, run_dir, attempt,
-            context_on=context_on, entries=entries,
+            context_on=context_on, entries=entries, slots=slots,
         )
         error = outcome.get("error")
         if error is None:
@@ -520,7 +571,8 @@ def run(
     run's ``errors.jsonl``; every Claude call is traced into the run's
     ``traces/`` (see the module docstring). ``bestandsrecht_context`` feeds
     the existing §§ (default ``config.BESTANDSRECHT_CONTEXT``); GII's list of
-    laws is then loaded once, and the run aborts if it cannot be.
+    laws is then loaded once, and the run aborts if it cannot be. ``limit``
+    caps how many bills reach the Claude call.
     """
     if concurrency is None:
         concurrency = config.PIPELINE_CONCURRENCY
@@ -535,9 +587,9 @@ def run(
     errors = errorlog.ErrorLog(run_dir)
 
     log.info(
-        "Fetching Gesetzentwürfe from DIP (limit=%s, force=%s, skip_analysis=%s, "
+        "Pipeline run (analyses: %s, force=%s, skip_analysis=%s, "
         "concurrency=%d, max_attempts=%d, bestandsrecht=%s)",
-        limit,
+        "all due" if limit is None else f"at most {limit}",
         force,
         skip_analysis,
         concurrency,
@@ -545,15 +597,19 @@ def run(
         context_on,
     )
     entries = gii_index.load() if context_on else None
-    documents = dip_client.fetch_gesetzentwuerfe(limit=limit)
-    log.info("Fetched %d Gesetzentwurf document(s)", len(documents))
+    documents = dip_client.fetch_gesetzentwuerfe()
+    log.info("Fetched metadata of %d Gesetzentwurf/-entwürfe (no PDFs)", len(documents))
     related = _fetch_related(errors)
+    statuses = _fetch_statuses(errors)
 
     fetched = 0
     analyzed = 0
-    skipped = 0
+    skipped = 0  # unchanged, or --skip-analysis
+    oversize = 0
     failed = 0
     attempted = 0  # bills for which analysis was actually attempted
+    deferred = 0  # due bills over the limit, left for a later run
+    slots = _Slots(limit)
 
     with ThreadPoolExecutor(max_workers=concurrency) as pool:
         futures = []
@@ -564,6 +620,8 @@ def run(
             # its metadata. All SQLite access stays on this thread; workers
             # only get plain dicts.
             existing = db.get_bill(conn, bill.get("id"))
+            if bill.get("vorgang_id") in statuses:
+                bill["status"] = statuses[bill["vorgang_id"]]
             futures.append(
                 pool.submit(
                     _process_bill,
@@ -577,6 +635,7 @@ def run(
                     run_dir,
                     context_on,
                     entries,
+                    slots,
                 )
             )
 
@@ -588,6 +647,13 @@ def run(
             title = short(bill.get("titel"))
             phase = outcome["phase"]
 
+            if phase == "deferred":
+                deferred += 1  # not written: the bill stays as it was
+                log.info(
+                    "[%s] %s — deferred (%s): --limit %d reached",
+                    dokumentnummer, title, outcome["reason"], limit,
+                )
+                continue
             if phase == "attempted":
                 attempted += 1
 
@@ -612,18 +678,19 @@ def run(
             _store_related(conn, bill, related)
 
             if phase == "skipped":
-                skipped += 1
-                decision = (
-                    "skip (skip-analysis)"
-                    if skip_analysis
-                    else f"skip ({outcome['reason']})"
-                )
-                level = (
-                    logging.WARNING
-                    if outcome["reason"].startswith("oversize")
-                    else logging.INFO
-                )
-                log.log(level, "[%s] %s — %s", dokumentnummer, title, decision)
+                if outcome["reason"].startswith("oversize"):
+                    oversize += 1
+                    log.warning(
+                        "[%s] %s — skip (%s)", dokumentnummer, title, outcome["reason"]
+                    )
+                else:
+                    skipped += 1
+                    log.debug(
+                        "[%s] %s — skip (%s)",
+                        dokumentnummer,
+                        title,
+                        "skip-analysis" if skip_analysis else outcome["reason"],
+                    )
                 continue
 
             analysis = outcome["analysis"]
@@ -649,12 +716,21 @@ def run(
             )
 
     log.info(
-        "Summary: fetched=%d analyzed=%d skipped=%d failed=%d",
+        "Summary: fetched=%d analyzed=%d %s=%d oversize=%d deferred=%d failed=%d",
         fetched,
         analyzed,
+        "not analyzed (--skip-analysis)" if skip_analysis else "unchanged",
         skipped,
+        oversize,
+        deferred,
         failed,
     )
+    if deferred:
+        log.info(
+            "--limit %d reached: %d due bill(s) left for a later run",
+            limit,
+            deferred,
+        )
     if errors.count:
         log.warning(
             "Logged %d failed attempt(s) to %s", errors.count, errors.path
@@ -680,7 +756,7 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=None,
         metavar="N",
-        help="limit how many bills are fetched from DIP (default: all)",
+        help="limit how many bills are analyzed by Claude, newest first (default: all)",
     )
     parser.add_argument(
         "--force",

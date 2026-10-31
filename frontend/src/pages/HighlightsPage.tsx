@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchHighlights, type Highlight } from "../api";
 import { useI18n } from "../i18n";
+import { useTitle } from "../title";
 import { categoryLabel, formatDate } from "../format";
 import { RiskBadge } from "../components/RiskBadge";
 
@@ -62,6 +63,7 @@ function HighlightCard({ highlight: h }: { highlight: Highlight }) {
 
 export function HighlightsPage() {
   const { t } = useI18n();
+  useTitle(t("highlightsTitle"));
   const [highlights, setHighlights] = useState<Highlight[] | null>(null);
   const [error, setError] = useState(false);
 

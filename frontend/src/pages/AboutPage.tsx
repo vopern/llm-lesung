@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
-import { useOperator } from "../operator";
 import { useI18n } from "../i18n";
+import { useTitle } from "../title";
 import { CATEGORY_LABELS } from "../format";
 
 const LAWLAB_URL = "https://lawlab.ilves.ai";
@@ -47,9 +47,7 @@ const CATEGORY_DESC: Record<keyof typeof CATEGORY_LABELS, { de: string; en: stri
 export function AboutPage() {
   const { t, lang } = useI18n();
   const de = lang === "de";
-
-  // Without an operator email the contact section stays hidden.
-  const contactEmail = useOperator()?.email;
+  useTitle(de ? "Über das Projekt" : "About");
 
   return (
     <article className="about-page prose">
@@ -108,7 +106,7 @@ export function AboutPage() {
             geht nicht darum, einzelne Fehler herauszustellen. Die Befunde sollen
             zeigen, ob KI das Fehlerrisiko in der Gesetzgebung senken kann – und wo
             ihre Grenzen liegen. Deshalb wird auch gemessen, was das Modell findet
-            und was es übersieht: mit Evaluationen an bekannten Mängeln und mit
+            und was es übersieht: mit Evaluierungen an bekannten Mängeln und mit
             Rückmeldungen von Leserinnen und Lesern.
           </>
         ) : (
@@ -183,12 +181,12 @@ export function AboutPage() {
         )}
       </ul>
 
-      <h2>{de ? "Evaluation" : "Evaluation"}</h2>
+      <h2>{de ? "Evaluierung" : "Evaluation"}</h2>
       <p>
         {de ? (
           <>
             Wie zuverlässig der Prompt bekannte Mängel findet, wird an Testfällen mit
-            dokumentierter Vorgeschichte gemessen. Siehe technische <Link to="/evaluation">Evaluation</Link>.
+            dokumentierter Vorgeschichte gemessen. Siehe technische <Link to="/evaluation">Evaluierung</Link>.
           </>
         ) : (
           <>
@@ -202,14 +200,11 @@ export function AboutPage() {
       <h2>{de ? "Haftungsausschluss" : "Disclaimer"}</h2>
       <p>{t("disclaimer")}</p>
 
-      {contactEmail && (
-        <>
-          <h2>{de ? "Kontakt" : "Contact"}</h2>
-          <p>
-            <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
-          </p>
-        </>
-      )}
+      <h2>{de ? "Kontakt" : "Contact"}</h2>
+      <p>
+        {de ? "Die Kontaktdaten stehen im " : "Contact details are in the "}
+        <Link to="/impressum">Impressum</Link>.
+      </p>
     </article>
   );
 }

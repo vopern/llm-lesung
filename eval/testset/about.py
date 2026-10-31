@@ -41,6 +41,21 @@ FILES = {
             "in the text, each with the claim the analysis must not make."
         ),
     },
+    "cases-lektor-aenderungsbefehle.yaml": {
+        "title": "Failed amendment instructions",
+        "measure": "errors found",
+        "mined": (
+            "Mined from the editorial notes of gesetze-im-internet.de: where the editors who "
+            "consolidate federal law could not execute an amendment instruction as enacted — it "
+            "quotes words the paragraph does not contain, counts sentences wrongly, targets a "
+            "table-of-contents entry that does not exist, or rewrites a regulation's "
+            "Eingangsformel, which is never amended — the note was traced to the Drucksache "
+            "that carries the instruction and checked against the paragraph as it read on that "
+            "Drucksache's date. Only instructions that were already wrong then count, in the "
+            "draft or as reworded by the committee; instructions broken later by another law are "
+            "left out. Positives only; most need the existing paragraph to be seen."
+        ),
+    },
     "cases-exploit.yaml": {
         "title": "Exploits",
         "mined": (

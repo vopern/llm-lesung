@@ -1,7 +1,7 @@
 """DIP API client (Contract 2).
 
 Talks to the Bundestag DIP search API to list Gesetzentwurf and
-Beschlussempfehlung metadata and fetch per-Vorgang status. All requests are
+Beschlussempfehlung metadata and the status of their Vorgänge. All requests are
 sequential, carry the referer-locked auth headers, and use a 30s timeout. Non-200 responses raise ``RuntimeError``.
 """
 
@@ -27,20 +27,12 @@ def _get(client: httpx.Client, path: str, params: dict | None = None) -> dict:
     return resp.json()
 
 
-def _fetch_drucksachen(
-    drucksachetyp: str, limit: int | None = None, wahlperiode: int = 21
-) -> list[dict]:
-    """Fetch all Drucksachen of one ``drucksachetyp`` for a Wahlperiode.
+def _fetch_all(path: str, params: dict) -> list[dict]:
+    """Fetch every entry of a DIP list endpoint.
 
     Uses cursor pagination: the ``cursor`` from each response is passed back
     until it stops changing or the ``documents`` array comes back empty.
-    Stops early once ``limit`` documents have been collected.
     """
-    params = {
-        "f.drucksachetyp": drucksachetyp,
-        "f.zuordnung": "BT",
-        "f.wahlperiode": wahlperiode,
-    }
     documents: list[dict] = []
     cursor: str | None = None
     with httpx.Client(
@@ -52,14 +44,11 @@ def _fetch_drucksachen(
             call_params = dict(params)
             if cursor is not None:
                 call_params["cursor"] = cursor
-            data = _get(client, "/drucksache", call_params)
+            data = _get(client, path, call_params)
             batch = data.get("documents") or []
             if not batch:
                 break
             documents.extend(batch)
-            if limit is not None and len(documents) >= limit:
-                documents = documents[:limit]
-                break
             next_cursor = data.get("cursor")
             if not next_cursor or next_cursor == cursor:
                 break
@@ -67,9 +56,32 @@ def _fetch_drucksachen(
     return documents
 
 
-def fetch_gesetzentwuerfe(limit: int | None = None, wahlperiode: int = 21) -> list[dict]:
-    """Fetch all Gesetzentwurf Drucksachen for a Wahlperiode."""
-    return _fetch_drucksachen(GESETZENTWURF_TYP, limit=limit, wahlperiode=wahlperiode)
+def _fetch_drucksachen(drucksachetyp: str, wahlperiode: int = 21) -> list[dict]:
+    """Fetch all BT Drucksachen of one ``drucksachetyp`` for a Wahlperiode."""
+    return _fetch_all(
+        "/drucksache",
+        {
+            "f.drucksachetyp": drucksachetyp,
+            "f.zuordnung": "BT",
+            "f.wahlperiode": wahlperiode,
+        },
+    )
+
+
+def fetch_gesetzentwuerfe(wahlperiode: int = 21) -> list[dict]:
+    """Fetch all Gesetzentwurf Drucksachen for a Wahlperiode, newest first."""
+    return _fetch_drucksachen(GESETZENTWURF_TYP, wahlperiode=wahlperiode)
+
+
+def fetch_beratungsstaende(wahlperiode: int = 21) -> dict[str, str | None]:
+    """``beratungsstand`` of every Gesetzgebung Vorgang of a Wahlperiode, by Vorgang id.
+
+    One list sweep instead of one :func:`fetch_beratungsstand` call per bill.
+    """
+    documents = _fetch_all(
+        "/vorgang", {"f.vorgangstyp": "Gesetzgebung", "f.wahlperiode": wahlperiode}
+    )
+    return {doc["id"]: doc.get("beratungsstand") for doc in documents if doc.get("id")}
 
 
 def fetch_drucksache(document_id: str) -> dict:

@@ -10,6 +10,7 @@ import {
   type QuoteLocation,
 } from "../api";
 import { useI18n } from "../i18n";
+import { useTitle } from "../title";
 import {
   CONSTITUTIONAL_CATEGORIES,
   RISK_LABELS,
@@ -125,6 +126,9 @@ export function DetailPage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState(false);
+  useTitle(
+    bill ? `Drs. ${bill.dokumentnummer} – ${bill.titel}` : notFound ? t("notFoundTitle") : undefined
+  );
 
   useEffect(() => {
     let alive = true;

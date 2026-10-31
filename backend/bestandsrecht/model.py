@@ -130,6 +130,6 @@ def references(titel: str, wortlaut: str, trace: Path | None = None,
     settings = {"prompt_version": config.BESTANDSRECHT_PROMPT_VERSION,
                 "model": model or config.BESTANDSRECHT_MODEL,
                 "effort": effort or config.BESTANDSRECHT_EFFORT}
-    with tracelog.traced(trace, {"pass": "bestandsrecht"} | settings, message) as on_message:
+    with tracelog.traced(trace, {"pass": "bestandsrecht"} | settings) as on_message:
         run = asyncio.run(run_query(message, settings["model"], settings["effort"], on_message))
     return to_references(run.output), settings | structured.record_fields(run)

@@ -25,7 +25,7 @@ import json
 import logging
 import re
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any, NamedTuple
 
 from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, UserMessage, query
@@ -79,6 +79,39 @@ nichts weiter zu tun.
 """
 
 
+def flatten_schema(schema: dict) -> dict:
+    """Resolve every local ``$ref`` against ``$defs`` and drop ``$defs``.
+
+    Pydantic emits nested models as ``$defs`` entries referenced by ``$ref``.
+    The CLI hands the schema to the model, which delivers the result as a
+    ``StructuredOutput`` tool call — and with ``$defs.Exploit`` present, a large
+    payload made the model abandon that single call and instead invoke a tool
+    named ``Exploit`` once per finding (the ``$defs`` key is the name it used),
+    interleaved with an unparseable payload and an empty call. Each round cost
+    a turn: 9 turns on 17/8877, and on two bills the run hit the turn ceiling
+    and failed outright.
+
+    Flattening removes the name the model decomposes into. Measured on the same
+    bill: 9 turns and 5 stray ``Exploit`` calls before, 2 turns and one clean
+    call after (26.4k vs 18.1k output tokens).
+    """
+    defs = schema.get("$defs", {})
+
+    def walk(node):
+        if isinstance(node, dict):
+            ref = node.get("$ref", "")
+            if ref.startswith("#/$defs/"):
+                target = walk(defs[ref.split("/")[-1]])
+                # keep any sibling keys that override the referenced definition
+                return {**target, **{k: v for k, v in node.items() if k != "$ref"}}
+            return {k: walk(v) for k, v in node.items() if k != "$defs"}
+        if isinstance(node, list):
+            return [walk(v) for v in node]
+        return node
+
+    return walk(schema)
+
+
 def format_section(schema: dict) -> str:
     """The system-prompt section that asks for ``schema`` as a plain-text JSON object."""
     return FORMAT_SECTION.format(schema=json.dumps(schema, ensure_ascii=False))
@@ -126,6 +159,23 @@ class StructuredRun(NamedTuple):
     attempts: list[dict]
     rescued_by: str | None  # None or "call"
     rescue_result: ResultMessage | None  # the rescue call's result message
+
+
+@dataclass(frozen=True)
+class Request:
+    """One call as the CLI receives it, handed to ``on_message`` before its stream."""
+
+    call: str  # "main" or "rescue"
+    system_prompt: str
+    user_message: str
+    settings: dict
+
+
+def _request(call: str, prompt: str, options: ClaudeAgentOptions) -> Request:
+    return Request(call, options.system_prompt or "", prompt,
+                   {"model": options.model, "effort": options.effort,
+                    "thinking": options.thinking, "max_turns": options.max_turns,
+                    "output_format": options.output_format})
 
 
 def _result_text(content: Any) -> str:
@@ -433,6 +483,8 @@ async def _stream(prompt: str, options: ClaudeAgentOptions, log: AttemptLog,
                   on_message: Callable[[Any], None] | None
                   ) -> tuple[ResultMessage | None, Exception | None]:
     result: ResultMessage | None = None
+    if on_message is not None:
+        on_message(_request(log.call, prompt, options))
     try:
         async for message in query(prompt=prompt, options=options):
             log.message(message)
@@ -483,8 +535,9 @@ async def run[M: BaseModel](
 
     ``options`` is a tool-less call without ``output_format``; its system prompt
     gets ``format_section(schema)`` appended here, and it thinks with
-    ``THINKING`` unless it sets ``thinking`` itself. ``on_message`` sees every
-    streamed message of both the main and the rescue call. Raises
+    ``THINKING`` unless it sets ``thinking`` itself. ``on_message`` sees each
+    call's ``Request``, then its streamed messages, for both the main and the
+    rescue call. Raises
     ``StructuredOutputError`` when nothing usable came back.
     """
     options = replace(options,

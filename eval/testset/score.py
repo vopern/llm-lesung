@@ -46,7 +46,7 @@ from backend import db
 from eval.quotecheck import longest_run, squash
 
 from . import config
-from .lint import FILES, TEXTS, documents, load
+from .lint import FILES, TEXTS, anchor_file, documents, load, load_manifest
 
 POSITIVE = ["hit", "near", "miss", "unanchored", "not_run"]
 NEGATIVE = ["touched", "clear", "fired", "quiet", "unanchored", "not_run"]
@@ -137,11 +137,14 @@ def score_case(case: dict, findings: list[dict], squashed: str,
 
 
 def score(cases: list[dict], runs: dict[tuple[str, str], list[dict]],
-          texts: Path = TEXTS, near: int = config.NEAR_CHARS) -> list[dict]:
+          texts: Path = TEXTS, near: int = config.NEAR_CHARS,
+          manifest: dict[str, dict] | None = None) -> list[dict]:
     """One row per case per run; ``runs`` maps ``(suite, doc)`` to its runs.
 
     A run's optional ``beschlussempfehlungen`` names the ones it read: a case
-    whose ``repaired_by`` is among them is scored as repaired (``behoben``).
+    whose ``repaired_by`` is among them is scored as repaired (``behoben``); a
+    case whose ``introduced_by`` is among them is scored against that text, and
+    is left out of a run that did not read it (the defect is not in its input).
     """
     rows = []
     for (suite, file), group in documents(cases).items():
@@ -155,9 +158,14 @@ def score(cases: list[dict], runs: dict[tuple[str, str], list[dict]],
         squashed = squash((texts / file).read_text(encoding="utf-8"))
         for run in doc_runs:
             read = set(run.get("beschlussempfehlungen", ()))
-            rows += [score_case(c | {"kind": REPAIRED} if c.get("repaired_by") in read else c,
-                                run["findings"], squashed, near) | {"run": run["label"]}
-                     for c in group]
+            for c in group:
+                text = squashed
+                if c.get("introduced_by") is not None:
+                    if manifest is None or c["introduced_by"] not in read:
+                        continue
+                    text = squash((texts / anchor_file(c, manifest)).read_text(encoding="utf-8"))
+                case = c | {"kind": REPAIRED} if c.get("repaired_by") in read else c
+                rows.append(score_case(case, run["findings"], text, near) | {"run": run["label"]})
     return rows
 
 
@@ -251,7 +259,7 @@ def main(argv: list[str]) -> int:
     cases = [c for path in FILES["lektor"] for c in load(path)]
     runs = db_runs(db.connect(), {c["doc"] for c in cases})
 
-    rows = score(cases, runs, near=args.near)
+    rows = score(cases, runs, near=args.near, manifest=load_manifest())
     summary = summarize(rows)
     versions = Counter(r["prompt_version"] for rs in runs.values() for r in rs)
     result = {"source": args.source, "near_chars": args.near, "prompt_versions": dict(versions),

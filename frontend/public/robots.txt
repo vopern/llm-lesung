@@ -1,3 +1,12 @@
 User-agent: *
-Disallow: /evaluation
-Disallow: /api/
+Disallow: /
+Allow: /$
+Allow: /bill/
+Allow: /fundstuecke$
+Allow: /about$
+Allow: /assets/
+Allow: /favicon.svg$
+Allow: /favicon.png$
+Allow: /api/bills
+Allow: /api/highlights
+Allow: /sitemap.xml$

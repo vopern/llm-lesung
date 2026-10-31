@@ -45,6 +45,18 @@ REDTEAM_EFFORT = os.environ.get("REDTEAM_EFFORT", ANALYSIS_EFFORT)
 # Versioned tag of the adversarial prompt, stored with every red-team result.
 REDTEAM_PROMPT_VERSION = "v5"
 
+# --- Reviewer (docs/REVIEWER.md) --------------------------------------------
+# The sceptic second reading of stored findings: are they correct, and how much
+# do they matter. Its own call and prompt version, like the red team; a
+# stronger model than the Lektor's by default.
+REVIEW_MODEL = os.environ.get("REVIEW_MODEL", "claude-opus-5-5")
+
+# Reasoning effort of the reviewer call.
+REVIEW_EFFORT = os.environ.get("REVIEW_EFFORT", "high")
+
+# Versioned tag of the reviewer prompt, written into every review.
+REVIEW_PROMPT_VERSION = "v3"
+
 # --- Bestandsrecht selection ------------------------------------------------
 # The cheap call that lists the existing §§ a draft amends or cites
 # (backend/bestandsrecht/model.py). It reads the draft's Wortlaut only.

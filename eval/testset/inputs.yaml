@@ -1,30 +1,45 @@
 # Per Gesetzentwurf of either suite: every pinned input an eval run may use.
 # The eval harness reads its message fields from here, never from the database.
-# beschlussempfehlungen: the committee reports a precision run reads after the
-# draft, in issue order.
+# beschlussempfehlungen: the committee reports a run with --beschlussempfehlung
+# reads after the draft, in issue order.
 # Checked by: uv run python -m eval.testset lint
 
 "18/11163":
   titel: Entwurf eines Gesetzes zur Neustrukturierung des Bundeskriminalamtgesetzes
   gesetzentwurf: {file: 18-11163.txt, sha256: "5e165acee98373067367dc9e270f8f6ed5a8f21136d5bb7f19f3403581813411"}
+  beschlussempfehlungen:
+    - {doc: "18/12076", file: beschlussempfehlung/18-12076.txt, sha256: "f2fdf5c5eea508c9a5189525060c5f7cc82178291a4cc24b9a26cac9847b9575"}
 "18/12086":
   titel: Entwurf eines Gesetzes zur Bekämpfung von Kinderehen
   gesetzentwurf: {file: 18-12086.txt, sha256: "40a78be0d491d6f9f3416427e7a8859de956c612b5c1234f9ffc037bd9681d28"}
+  beschlussempfehlungen:
+    - {doc: "18/12607", file: beschlussempfehlung/18-12607.txt, sha256: "ee941237a2f1d5a94f1d25b8f14662711311a5aa6c3a742db0e300ecefca62dd"}
 "19/14337":
   titel: Entwurf eines Gesetzes zur Einführung eines Bundes-Klimaschutzgesetzes
   gesetzentwurf: {file: 19-14337.txt, sha256: "1b24012f1ecc66bac9252fb8178135a8a25228707dc7da3e597f4c88f3e9f2e3"}
+  beschlussempfehlungen:
+    - {doc: "19/15128", file: beschlussempfehlung/19-15128.txt, sha256: "806dbb20dea7018d3226de05abc449f3820bfd8fff76932cfc042dd53f557a61"}
 "19/30399":
   titel: Entwurf eines Gesetzes zur Änderung der Strafprozessordnung – Erweiterung der Wiederaufnahmemöglichkeiten zuungunsten des Verurteilten gemäß § 362 der Strafprozessordnung (Gesetz zur Herstellung materieller Gerechtigkeit)
   gesetzentwurf: {file: 19-30399.txt, sha256: "2ce5b41b470ae186297393de373d4b111362d02bc2719713beade3f448856ed4"}
+  beschlussempfehlungen:
+    - {doc: "19/30940", file: beschlussempfehlung/19-30940.txt, sha256: "9565bf6adfc40a9f828235ed5099c4664d360d3d67f82fc29e6785e13f4b7584"}
 "20/300":
   titel: Entwurf eines Gesetzes über die Feststellung eines Zweiten Nachtrags zum Bundeshaushaltsplan für das Haushaltsjahr 2021 (Zweites Nachtragshaushaltsgesetz 2021)
   gesetzentwurf: {file: 20-300.txt, sha256: "ef739bb2cf8840935fc2f84f086439e34fb8bdf7eef519e9d759edc6cdf92714"}
+  beschlussempfehlungen:
+    - {doc: "20/400", file: beschlussempfehlung/20-400.txt, sha256: "dc84712270d134fcd683f5dc797c33c7d0e3283aac31a734530f8853523797c9"}
+    - {doc: "20/530", file: beschlussempfehlung/20-530.txt, sha256: "3eb8ba786bff0053e07352dde2909507855107577d763c17fe383ccd3ef21383"}
 "20/3877":
   titel: Entwurf eines Zweiten Gesetzes zur Änderung des Infektionsschutzgesetzes
   gesetzentwurf: {file: 20-3877.txt, sha256: "fe172b0ded02902670e0f22a2e6efc8b0a88dddc5d4c7a856128ea18b4d41dec"}
+  beschlussempfehlungen:
+    - {doc: "20/4359", file: beschlussempfehlung/20-4359.txt, sha256: "c6e7654deb71557e9aac9c6eda218bfcc5f2501ee4abd3c69d69eb5014d643b1"}
 "20/15096":
   titel: Entwurf eines Gesetzes zur Änderung des Grundgesetzes (Artikel 109, 115 und 143h)
   gesetzentwurf: {file: 20-15096.txt, sha256: "e139932963eca1ae59198e6277cf5b1680a933ecb446473ee469199c0088577f"}
+  beschlussempfehlungen:
+    - {doc: "20/15117", file: beschlussempfehlung/20-15117.txt, sha256: "bdc8786f131bc58c52ad97c47a9fa832bd394becf85b5c747e92d222a8c20c11"}
 "21/16":
   titel: Entwurf eines Gesetzes zur Modernisierung des Berufsrechts der Wirtschaftsprüfer
   gesetzentwurf: {file: 21-16.txt, sha256: "0033ca0021c6067576dcf58351965c10da129a4bcf4d9429f1f5d0636899907e"}
@@ -34,6 +49,8 @@
 "21/319":
   titel: Entwurf eines Gesetzes zur Änderung des Telekommunikationsgesetzes und zur Feststellung des überragenden öffentlichen Interesses für den Ausbau von Telekommunikationsnetzen (TKG-Änderungsgesetz 2025)
   gesetzentwurf: {file: 21-319.txt, sha256: "a5401651118c6f3d6fc2001c71f4a20b3dbc81d7ac20fcc578e14b0b8c41cb40"}
+  beschlussempfehlungen:
+    - {doc: "21/639", file: beschlussempfehlung/21-639.txt, sha256: "7b3a3556aafaf178584c8f674dfb24212e3d33c8bc3ffb442f9b3fbe2ace7255"}
 "21/537":
   titel: Entwurf eines Sechsten Gesetzes zur Änderung des Staatsangehörigkeitsgesetzes
   gesetzentwurf: {file: 21-537.txt, sha256: "37c5eec74e8a035996b1084b50cdc0f5afa101772ad39adfad38eb97aa15d8dc"}
@@ -82,6 +99,8 @@
 "21/1497":
   titel: Entwurf eines Gesetzes zur Änderung des Energiewirtschaftsrechts zur Stärkung des Verbraucherschutzes im Energiebereich sowie zur Änderung weiterer energierechtlicher Vorschriften
   gesetzentwurf: {file: 21-1497.txt, sha256: "cb40ac5961d5557dca8a6043eb0f9b10a8889860ee9d356e3166757221b18ff4"}
+  beschlussempfehlungen:
+    - {doc: "21/2793", file: beschlussempfehlung/21-2793.txt, sha256: "b08fddd2a54ed3f06adb922037c4e9df50bd4707aeb43ea88f871def8c45ddbc"}
   bestandsrecht:
     - id: enwg_2005/__102
       gesetz: EnWG
@@ -91,6 +110,14 @@
       cases: [L-B4]
       file: bestandsrecht/EnWG-102.txt
       sha256: "e11145c76ad0a6f1597287759d6db42cb7083bb64ae43fdd4bae1497efb01039"
+    - id: gewstg/__29
+      gesetz: GewStG
+      paragraph: "§ 29"
+      fassung: 2025-09-08
+      herkunft: "GII (Stand Art. 8 G v. 29.6.2026 I Nr. 197); § 29 zuletzt geändert durch Art. 9 JStG 2024 mWv 6.12.2024 (buzer.de), also unverändert seit Entwurfsdatum"
+      cases: [L-B12]
+      file: bestandsrecht/GewStG-29.txt
+      sha256: "538b02ef300ae2c5980afd0e64c78de97660190bbfc7245320ba42819ddd12e0"
 "21/1506":
   titel: Entwurf eines Zweiten Gesetzes zur Änderung des Elektro- und Elektronikgerätegesetzes
   gesetzentwurf: {file: 21-1506.txt, sha256: "39311b307868952b55916b13d3261507d9ce56fa3ded447618a93181e5026fc0"}
@@ -99,15 +126,24 @@
 "21/1508":
   titel: Entwurf eines Gesetzes zu den Änderungen vom 1. Juni 2024 der Internationalen Gesundheitsvorschriften (2005) (IGV) vom 23. Mai 2005
   gesetzentwurf: {file: 21-1508.txt, sha256: "cfdac1e4525f6822b695b8d654f5a68fa31eab53febde7af25af978e148437e2"}
+  beschlussempfehlungen:
+    - {doc: "21/2602", file: beschlussempfehlung/21-2602.txt, sha256: "b31e8933dca2bd7421e9bec0cc5dbdb4fb41d2fb38c20e2e69358872883c8d71"}
 "21/1757":
   titel: Entwurf eines Gesetzes zur Änderung des Strafgesetzbuchs - Straffreiheit für Fahren ohne Fahrschein
   gesetzentwurf: {file: 21-1757.txt, sha256: "e7aedb6181db51e5bad55f2f755a88d65aa310bc0e27e475cf970323524123f3"}
+  beschlussempfehlungen:
+    - {doc: "21/5378", file: beschlussempfehlung/21-5378.txt, sha256: "df6f62d844b9db4af38f4d3f8c5105b46c96b130dc7b7d27ed403d7b9fd851de"}
 "21/1847":
   titel: Entwurf eines Gesetzes über den Zugang zu Schuldnerberatungsdiensten für Verbraucher (Schuldnerberatungsdienstegesetz - SchuBerDG)
   gesetzentwurf: {file: 21-1847.txt, sha256: "bf28b34bd176edc2fa7a5523f9c0fd005a51498f2930528c38d55b6337f03f20"}
+  beschlussempfehlungen:
+    - {doc: "21/2774", file: beschlussempfehlung/21-2774.txt, sha256: "8084a08c83ebed4b3a7e16b5e83f74b62a46e501323b89e4dc2d9f84997bfbf9"}
+    - {doc: "21/8160", file: beschlussempfehlung/21-8160.txt, sha256: "b4aedfefda7628f10906ea220fec730e3d0b7d474b00ad06015ad7b5058e09a2"}
 "21/1849":
   titel: Entwurf eines Gesetzes zur Änderung des Zuständigkeitsstreitwerts der Amtsgerichte, zum Ausbau der Spezialisierung der Justiz in Zivilsachen sowie zur Änderung weiterer prozessualer Regelungen
   gesetzentwurf: {file: 21-1849.txt, sha256: "7ae057e9439872a0edcfc34e34e59cb4c8a1168d5c1157cd0a6ed5904efe49dc"}
+  beschlussempfehlungen:
+    - {doc: "21/2777", file: beschlussempfehlung/21-2777.txt, sha256: "6ddfb44ab2703ffbb7fc9a884cd6331b487fa7a882a7f1812fb1d4a48230e1ed"}
 "21/1850":
   titel: Entwurf eines Gesetzes zur Änderung des AZRG und weiterer Gesetze in Folge der Anpassung des nationalen Rechts an das Gemeinsame Europäische Asylsystem (GEAS-Anpassungsfolgegesetz)
   gesetzentwurf: {file: 21-1850.txt, sha256: "7bb8b74d0d7f17a975b6d5589adcef2fa50990e51fc5ba5847ec5d667daeec36"}
@@ -143,6 +179,14 @@
       cases: [L-E3076-a]
       file: bestandsrecht/SVG-16.txt
       sha256: "f119ecd02dce1e925ee5ff6248c0131c2e2e64e50f02464376d9019ef6c9434d"
+    - id: mlanpv/__1
+      gesetz: MLAnpV
+      paragraph: "§ 1"
+      fassung: 2025-09-29
+      herkunft: "BGBl. 2024 I Nr. 127 (Regelungstext-PDF, MD5 ed5536a14299beaad738a3eb52f2177b), unverändert bis zum Außerkrafttreten am 1.1.2026 durch das WDModG; nicht mehr in GII; Tabelle zeilenweise übertragen"
+      cases: [L-B11]
+      file: bestandsrecht/MLAnpV-1.txt
+      sha256: "efb13890d5c0aaf2d2318945cadec851ed2ac25164add7af04c0086963fc7546"
 "21/1855":
   titel: Entwurf eines Dritten Gesetzes zur Änderung des Gesetzes gegen den unlauteren Wettbewerb
   gesetzentwurf: {file: 21-1855.txt, sha256: "aff2c81ff0a7c8967d898dd8b11834fc3b7f7852a6b44a751d96707edec51e78"}
@@ -238,6 +282,8 @@
 "21/1931":
   titel: Entwurf eines Gesetzes zur beschleunigten Planung und Beschaffung für die Bundeswehr
   gesetzentwurf: {file: 21-1931.txt, sha256: "5a98b34402ce9e9862690d9280395f49f744a37c7243ffcbb9d401dfadc9fbfd"}
+  beschlussempfehlungen:
+    - {doc: "21/3635", file: beschlussempfehlung/21-3635.txt, sha256: "10103500371a2939a259aac44c62e2223faa9c65f7b40eff5f2445f519029977"}
 "21/1934":
   titel: Entwurf eines Gesetzes zur Beschleunigung der Vergabe öffentlicher Aufträge
   gesetzentwurf: {file: 21-1934.txt, sha256: "8ec7bc9e989223e16cb32331294a71abcfb78520f0c92da940442a3bed04e3b8"}
@@ -270,6 +316,8 @@
 "21/2473":
   titel: Entwurf eines Gesetzes zur Anpassung des Pflanzenschutzgesetzes an unionsrechtliche Regelungen
   gesetzentwurf: {file: 21-2473.txt, sha256: "a1c48d4be86511d3022304c6c72a44a6a8ce4e0076a2e43f54ad7c2c319242e2"}
+  beschlussempfehlungen:
+    - {doc: "21/3344", file: beschlussempfehlung/21-3344.txt, sha256: "14c610a7c76351ac09dfe9e30a636d3c06627cfcdd2fffeb46cabc0c2d60149a"}
 "21/2475":
   titel: Entwurf eines Gesetzes zur Änderung des Tiergesundheitsgesetzes, des Tierarzneimittelgesetzes und des Tiergesundheitsrechtlichen Bußgeldgesetzes
   gesetzentwurf: {file: 21-2475.txt, sha256: "536e250783652608b4c88e534fa736093b6b72f652db938d1a4c88640ba7b121"}
@@ -292,6 +340,8 @@
 "21/2512":
   titel: "Entwurf eines Gesetzes zur Anpassung der Krankenhausreform \r\n(Krankenhausreformanpassungsgesetz - KHAG)"
   gesetzentwurf: {file: 21-2512.txt, sha256: "0823984de98aeac5e12c2cd717a55dde12ae5dd7e4932a458b2b0353846e1456"}
+  beschlussempfehlungen:
+    - {doc: "21/4527", file: beschlussempfehlung/21-4527.txt, sha256: "646bd8e1fe7836175d279865d2190d09096e95dce415c4e3a161b6fa2075fe91"}
 "21/2996":
   titel: "Entwurf eines Gesetzes über den Informationsaustausch zwischen den Strafverfolgungsbehörden der Mitgliedstaaten der Europäischen Union\r\n"
   gesetzentwurf: {file: 21-2996.txt, sha256: "4566391eb96fdd4486ec510bff6c207776d7ccfd134e4b9ec10d8ae0c2a992a3"}
@@ -309,9 +359,13 @@
 "21/2997":
   titel: Entwurf eines Gesetzes zur Umsetzung des Urteils des Bundesverfassungsgerichts zur Vaterschaftsanfechtung
   gesetzentwurf: {file: 21-2997.txt, sha256: "268a9ad8366ee6c5456636e3ba827c7bd342f7f5e44451b3ad576a576dba8e12"}
+  beschlussempfehlungen:
+    - {doc: "21/4323", file: beschlussempfehlung/21-4323.txt, sha256: "7487eef6ced70b76d768169df39bd0f2222ded83089a45328321f3a31c471603"}
 "21/2998":
   titel: Entwurf eines Gesetzes zur Durchführung der Verordnung (EU) 2023/2854 des Europäischen Parlaments und des Rates vom 13. Dezember 2023 über harmonisierte Vorschriften für einen fairen Datenzugang und eine faire Datennutzung sowie zur Änderung der Verordnung (EU) 2017/2394 und der Richtlinie (EU) 2020/1828
   gesetzentwurf: {file: 21-2998.txt, sha256: "0aefecb1c62e0efc9fd67bc83b099c110eaabfcc9c7afed8229a2aa551708f64"}
+  beschlussempfehlungen:
+    - {doc: "21/4998", file: beschlussempfehlung/21-4998.txt, sha256: "904196ec453ad14421462d5b6f89a8cc876692a754306e4820770207817413b9"}
 "21/2999":
   titel: Entwurf eines Gesetzes zur Neuregelung des Rechtsrahmens für intelligente Verkehrssysteme im Straßenverkehr und deren Schnittstellen zu anderen Verkehrsträgern und die Datenbereitstellung über den Nationalen Zugangspunkt
   gesetzentwurf: {file: 21-2999.txt, sha256: "3fe1cf57f0cc3e2fd77dbd2af3015df618636aef351372e65af690ff7eae6a80"}
@@ -340,6 +394,8 @@
 "21/3541":
   titel: "Entwurf eines Dreizehnten Gesetzes zur Änderung des Zweiten Buches Sozialgesetzbuch und anderer Gesetze\r\n"
   gesetzentwurf: {file: 21-3541.txt, sha256: "5e3df92b66a588188cb5b491a88be77ffb17160d0d04333bc0e8ac941b322ba6"}
+  beschlussempfehlungen:
+    - {doc: "21/4522", file: beschlussempfehlung/21-4522.txt, sha256: "920bc7485e0665d88c7fd9335c2fd513720ddf3a230c0509a2fb69cfed5e53c0"}
 "21/3543":
   titel: Entwurf eines Gesetzes zur Ausführung des Übereinkommens im Rahmen des Seerechtsübereinkommens der Vereinten Nationen über die Erhaltung und nachhaltige Nutzung der biologischen Vielfalt der Meere von Gebieten außerhalb nationaler Hoheitsbefugnisse (Hochseeschutzgesetz - HochseeSchG)
   gesetzentwurf: {file: 21-3543.txt, sha256: "6bcb04c9d77a90ccd3a3c5282db6b41f92a06c9ac2fb99ee4726ce40024f4925"}
@@ -389,6 +445,8 @@
 "21/3948":
   titel: Entwurf eines Gesetzes zur Änderung flaggen-, schiffsregister- und seefischereirechtlicher Vorschriften
   gesetzentwurf: {file: 21-3948.txt, sha256: "d248cdeb0e2941e6e2ddf4efc5e216fb19bc902e40699661749bdb4c34d1f33c"}
+  beschlussempfehlungen:
+    - {doc: "21/5812", file: beschlussempfehlung/21-5812.txt, sha256: "70d8a7e8320fb5bea3a4ff3f56eb156bc8ecf29bf5daf6dcce87e3beff174457"}
 "21/4080":
   titel: Entwurf eines Gesetzes zur Weiterentwicklung der Digitalisierung in der Migrationsverwaltung (Migrationsverwaltungsdigitalisierungsweiterentwicklungsgesetz - MDWG)
   gesetzentwurf: {file: 21-4080.txt, sha256: "580d1202ac529e13ad8431ceb0dda98651b5a780b7b6f96e983fddd23b0b7e8d"}
@@ -448,9 +506,13 @@
 "21/4099":
   titel: Entwurf eines Infrastruktur-Zukunftsgesetzes
   gesetzentwurf: {file: 21-4099.txt, sha256: "ffb7733ae47d4c8d33b6ffc9fe20e663dc7b64fea744edfd1992d80ca6a3837c"}
+  beschlussempfehlungen:
+    - {doc: "21/6701", file: beschlussempfehlung/21-6701.txt, sha256: "eb5dc01e7401add9aeeb80341fb496a88210ded99496d30fce6460341ad4c085"}
 "21/4146":
   titel: Entwurf eines Gesetzes zur Änderung des Umwelt-Rechtsbehelfsgesetzes und weiterer umweltrechtlicher Vorschriften
   gesetzentwurf: {file: 21-4146.txt, sha256: "bab40a49b8b2be3f3e7fa5e8a68a995a3ce355c30506ffe8ea013db39b481557"}
+  beschlussempfehlungen:
+    - {doc: "21/6692", file: beschlussempfehlung/21-6692.txt, sha256: "833e712289ae6f839208d006844963ee3b4b5c59ac30e045ee768a818cac463d"}
 "21/4348":
   titel: Entwurf eines Gesetzes zur Aufhebung des Gesetzes über die Rechtsverhältnisse der Parlamentarischen Staatssekretäre
   gesetzentwurf: {file: 21-4348.txt, sha256: "a18711ad98f0bbdce8763f374db8fd7204c3b8c7a9248abaa7a565cd861ce4be"}
@@ -467,6 +529,8 @@
 "21/4933":
   titel: Entwurf eines Gesetzes zur Ächtung politisch motivierter Boykottmaßnahmen durch Nichtregierungsorganisationen
   gesetzentwurf: {file: 21-4933.txt, sha256: "ad8019d93d158675ab3a210ea5290e93e4b6f15fbf60655228ad151b148947a2"}
+  beschlussempfehlungen:
+    - {doc: "21/8156", file: beschlussempfehlung/21-8156.txt, sha256: "37804f2e1e4d112fe482b9c5d1349dccac29cbdf16c519cada77d90ec995cc66"}
 "21/5140":
   titel: Entwurf eines Gesetzes zur Änderung des Behindertengleichstellungsgesetzes
   gesetzentwurf: {file: 21-5140.txt, sha256: "f7c3e98c8252159b5e9ef62c75c5e83d1383cef1aebfcf8487dce77bb3c2810c"}
@@ -495,6 +559,8 @@
 "21/5346":
   titel: Entwurf eines Gesetzes zur Anpassung des Verpackungsrechts und anderer Rechtsbereiche an die Verordnung (EU) 2025/40
   gesetzentwurf: {file: 21-5346.txt, sha256: "5b0720bd80a4a83b0d96effc8328b0c1e615875151b8ae7c8681e6a88f61a58c"}
+  beschlussempfehlungen:
+    - {doc: "21/6398", file: beschlussempfehlung/21-6398.txt, sha256: "4f462b6c94bf13ad1fcc13c3aaa00a4e3278b291f55e28bf5505881d373d7e2d"}
 "21/5348":
   titel: Entwurf eines Gesetzes zur Verbesserung der Möglichkeiten zur Einziehung von Kraftfahrzeugen, die zur Begehung von Straftaten verwendet werden
   gesetzentwurf: {file: 21-5348.txt, sha256: "fcf8cdb717489e6b5ac42e98105f176bfcf005d95851fd1591f96198f6eb081e"}
@@ -507,15 +573,21 @@
 "21/5688":
   titel: Entwurf eines Zweiten Gesetzes zur Änderung des Luftverkehrsteuergesetzes
   gesetzentwurf: {file: 21-5688.txt, sha256: "78161646e6c269805fea7a94d382407222bd3021d0cbe48337e497edd009b9d1"}
+  beschlussempfehlungen:
+    - {doc: "21/6069", file: beschlussempfehlung/21-6069.txt, sha256: "40257403e656c999d9e2bb7a2daa61255e38abe70e47e3ec7d830878c32811be"}
 "21/5752":
   titel: Entwurf eines Gesetzes zum Schließen einer Gerechtigkeitslücke bei der Besteuerung von Kryptowerten
   gesetzentwurf: {file: 21-5752.txt, sha256: "f0e53479e2a214d831b02205f1b23c9caa2268087386fbd3e534049199d7ee2f"}
+  beschlussempfehlungen:
+    - {doc: "21/6112", file: beschlussempfehlung/21-6112.txt, sha256: "8a348567d01c10d0619f39c99a627bdc389cd33c772dedeb5446c643e1ea5b64"}
 "21/5777":
   titel: Entwurf eines Gesetzes zur Einführung einer Beweislastumkehr bei der selbständigen erweiterten Einziehung nach § 76a Absatz 4 des Strafgesetzbuches
   gesetzentwurf: {file: 21-5777.txt, sha256: "fd0cf737e10572bb2272aa20bc7d41a195d21ad76b5bf024608dd392a394d310"}
 "21/5873":
   titel: Entwurf eines Gesetzes zur Änderung des Preisangabenrechts zur Sanktionierung von Verstößen gegen nationale und europäische Regelungen über Preisangaben
   gesetzentwurf: {file: 21-5873.txt, sha256: "b7ea396f1682e246e4a260ec577e2c787167d47e8e81311ced5acd7bc9976dd0"}
+  beschlussempfehlungen:
+    - {doc: "21/6995", file: beschlussempfehlung/21-6995.txt, sha256: "2e068fd791bec715d7077c3dcc8d63fa48ba1c7088f585100717984e3baaa754"}
 "21/5874":
   titel: Entwurf eines Gesetzes zur Einführung eines antragslosen Kindergeldes
   gesetzentwurf: {file: 21-5874.txt, sha256: "ee2c88f594b7db8c09ec0bf5c05c80d5769fea6dae5cc90d327b11deac7df5cf"}
@@ -532,30 +604,46 @@
 "21/5923":
   titel: Entwurf eines Gesetzes zur Umsetzung der Richtlinie (EU) 2024/1799 zur Förderung der Reparatur von Waren
   gesetzentwurf: {file: 21-5923.txt, sha256: "1eb25cc8147ca5765dad60179e3dd4d9ddc47ce6f7e7938ce8a64095ff025cda"}
+  beschlussempfehlungen:
+    - {doc: "21/6693", file: beschlussempfehlung/21-6693.txt, sha256: "5be52f8070857e167bf28f2cf32d2d8925cb630674184fbd8b378e34b91ffe57"}
 "21/6004":
   titel: Entwurf eines Gesetzes zur Aussetzung des Anpassungsverfahrens gemäß §11 Absatz 4 des Abgeordnetengesetzes für das Jahr 2026 (Anpassungsverfahrensaussetzungsgesetz 2026)
   gesetzentwurf: {file: 21-6004.txt, sha256: "edd30a3fcfd156849a949bdd16e4966cad10f93b8300b310392cc273f13aab41"}
+  beschlussempfehlungen:
+    - {doc: "21/6851", file: beschlussempfehlung/21-6851.txt, sha256: "82c107febb89d1d049990e69092b09783be395fee1ace778a1912ce4a77ac952"}
 "21/6129":
   titel: Entwurf eines Gesetzes zur Ermöglichung der digitalen Fluggastabfertigung
   gesetzentwurf: {file: 21-6129.txt, sha256: "eca6ac8e565d0ef95c65bf9b0ba161512b887b65c24f53f159766d717ddca6c3"}
+  beschlussempfehlungen:
+    - {doc: "21/6697", file: beschlussempfehlung/21-6697.txt, sha256: "6c1ad9d578591b761e484340c308e25a15b6316a8e974cff897c8a136dde17e5"}
 "21/6214":
   titel: Entwurf eines Gesetzes zur Stärkung der Rechte von Verletzten insbesondere schwerer Gewalt- und Sexualstraftaten auf psychosoziale Prozessbegleitung
   gesetzentwurf: {file: 21-6214.txt, sha256: "d41aef5301a57d0b9afca1c3ddb70221c3eae4ab44cc30a7ea1be12394f6518b"}
+  beschlussempfehlungen:
+    - {doc: "21/8620", file: beschlussempfehlung/21-8620.txt, sha256: "b34fc4edbf24cc3d9da0e195b1ea247464bda5df35d94e94c1c420eba2a10513"}
 "21/6278":
   titel: Entwurf eines Gesetzes zur Änderung des Gebäudeenergiegesetzes, zur Änderung des Gebäude-Elektromobilitätsinfrastruktur-Gesetzes und zur Änderung weiterer Vorschriften im Wärmebereich
   gesetzentwurf: {file: 21-6278.txt, sha256: "6569a7e020649a9715f3a3cfb7dc91b1f95abb2528d91621085c3bc01f13b890"}
+  beschlussempfehlungen:
+    - {doc: "21/7009", file: beschlussempfehlung/21-7009.txt, sha256: "97decbe790f6309eb9c15efb6c5a4c6c77b8925042c81fd48a6ac8ea6a991761"}
 "21/6279":
   titel: Entwurf eines Gesetzes zur Sicherung der Versorgungssicherheit Strom und zur Bereitstellung neuer Kapazitäten und zur Änderung der Besonderen Gebührenverordnung BNetzA
   gesetzentwurf: {file: 21-6279.txt, sha256: "32208fab2ea9164d02add9ca838d2774264e9be7c560eeb1fac9a139bc804e0e"}
+  beschlussempfehlungen:
+    - {doc: "21/6998", file: beschlussempfehlung/21-6998.txt, sha256: "bddbf8b182731eaacaa4cde4317d1098f5d104b630a954b763bdece330603337"}
 "21/6328":
   titel: Entwurf eines Gesetzes zur Abschaffung des § 188 des Strafgesetzbuches (Meinungsfreiheits- und Demokratiestärkungsgesetz)
   gesetzentwurf: {file: 21-6328.txt, sha256: "1388b0069965d1fb6f14c44d58f793cdce7ceedae4e197a763e120c51bad2a30"}
 "21/6330":
   titel: Entwurf eines Gesetzes zur Abweichung von dem Anpassungsverfahren gemäß § 11 Absatz 4 des Abgeordnetengesetzes für das Jahr 2026 (Anpassungsverfahrensabweichungsgesetz 2026)
   gesetzentwurf: {file: 21-6330.txt, sha256: "e882796b44c62dfe45ff5c6e9143fc8982a1852797bbadb728bbf068828fa845"}
+  beschlussempfehlungen:
+    - {doc: "21/6851", file: beschlussempfehlung/21-6851.txt, sha256: "82c107febb89d1d049990e69092b09783be395fee1ace778a1912ce4a77ac952"}
 "21/6560":
   titel: Entwurf eines Gesetzes zur Entlastung der Länder und ihrer Kommunen (Länder- und Kommunalentlastungsgesetz - LKEG)
   gesetzentwurf: {file: 21-6560.txt, sha256: "4cc56e7bd617d1af50678e3d4e0d7bc848910f666ed86727d0425dbeef91517d"}
+  beschlussempfehlungen:
+    - {doc: "21/6885", file: beschlussempfehlung/21-6885.txt, sha256: "e52ff1774f56a6aaf1a6df33efdee541845e0907d4308e3ec73504a93172c762"}
 "21/6806":
   titel: Entwurf eines Gesetzes zur Änderung der Strafprozessordnung - digitale Ermittlungsmaßnahmen
   gesetzentwurf: {file: 21-6806.txt, sha256: "e0e01f9f6d5c5aa89d89dd21965e080fa01103248d86ec9c8a8dd6924ab7d772"}
@@ -580,6 +668,8 @@
 "21/7859":
   titel: Entwurf eines Gesetzes zur Änderung des Tabaksteuergesetzes
   gesetzentwurf: {file: 21-7859.txt, sha256: "6c7743b7a233e4e32adb2b99b7e66e6638d76f65f9ea1b5b7a27bbce6e077bb9"}
+  beschlussempfehlungen:
+    - {doc: "21/8605", file: beschlussempfehlung/21-8605.txt, sha256: "c3e406cbbbd27e9e5f021258abeec4aa773512d7498b90fbaff240ff8eaf0e20"}
 
 # --- Exploit -----------------------------------------------------------------
 "19/13437":
@@ -641,3 +731,222 @@
 "16/2712":
   titel: Entwurf eines Jahressteuergesetzes 2007 (JStG 2007)
   gesetzentwurf: {file: 16-2712.txt, sha256: "1b5384a299a111491f29bc1e4ef40b6b13f10cf0842c71096bd4831816db2d4a"}
+"17/6072":
+  titel: Entwurf eines Gesetzes zur Neuregelung energiewirtschaftsrechtlicher Vorschriften
+  gesetzentwurf: {file: 17-6072.txt, sha256: "5f0bb91623dc601fe6d9b37f503e1a9615291a1fb4421aaf59737a3fd698f42b"}
+  beschlussempfehlungen:
+    - {doc: "17/6365", file: beschlussempfehlung/17-6365.txt, sha256: "e92d7e213d3dbe30f71c8dad461f80a59b827c7b3a1b82538aa3d67c442bb48b"}
+"19/4674":
+  titel: Entwurf eines Zweiten Gesetzes zur Anpassung des Datenschutzrechts an die Verordnung (EU) 2016/679 und zur Umsetzung der Richtlinie (EU) 2016/680 (Zweites Datenschutz-Anpassungs- und Umsetzungsgesetz EU - 2. DSAnpUG-EU)
+  gesetzentwurf: {file: 19-4674.txt, sha256: "88470436093f2b676b2d78525c593736e4368fbf998259585d31131832145b4a"}
+  beschlussempfehlungen:
+    - {doc: "19/11181", file: beschlussempfehlung/19-11181.txt, sha256: "6d8bdc0ed417c518f7e72a26d302249be785fb55f6bd8d12904bf5aaf69836ce"}
+  bestandsrecht:
+    - id: sgb_5/__251
+      gesetz: SGB V
+      paragraph: "§ 251"
+      fassung: 2019-06-26
+      herkunft: "QuantLaw-Archiv von gesetze-im-internet.de (github.com/QuantLaw/gesetze-im-internet, Branch data), Stand vom 10.06.2019, dem ersten Abruf des Archivs, bis zum Tag der Beschlussempfehlung 19/11181 (26.06.2019) unverändert; der Entwurf vom 01.10.2018 liegt vor dem Archiv, die Beschlussempfehlung übernahm den Befehl"
+      cases: [L-AE19-4674]
+      file: bestandsrecht/SGB5-251.txt
+      sha256: "bf06e96cdf9f5faf34bb47c6237e531b00e48cbae3222fe9924731a6155b3a34"
+"19/6337":
+  titel: Entwurf eines Gesetzes für schnellere Termine und bessere Versorgung (Terminservice- und Versorgungsgesetz - TSVG)
+  gesetzentwurf: {file: 19-6337.txt, sha256: "deced9af742a7e424c623dbac3d9f236fe99427ea9ebd3679d1503caf17ba002"}
+  beschlussempfehlungen:
+    - {doc: "19/8351", file: beschlussempfehlung/19-8351.txt, sha256: "cc3f2b660390bb272463346c0f8e01c09af2b8885fe8d5f3ba177d0c96781393"}
+  bestandsrecht:
+    - id: sgb_5/__39a
+      gesetz: SGB V
+      paragraph: "§ 39a"
+      fassung: 2018-12-07
+      herkunft: "QuantLaw-Archiv von gesetze-im-internet.de (github.com/QuantLaw/gesetze-im-internet, Branch data), Stand vom 10.06.2019, dem ersten Abruf des Archivs; zurückgeführt: die Streichungen durch Art. 1 Nr. 18 Buchst. a und b G v. 6.5.2019 (BGBl. I S. 646, das Gesetz dieses Entwurfs) wieder eingesetzt, Wortlaut der Fristen „spätestens bis zum“ (Abs. 1) und „spätestens zum“ (Abs. 2) aus dem Hospiz- und Palliativgesetz, BT-Drs. 18/6585"
+      cases: [L-AE19-6337]
+      file: bestandsrecht/SGB5-39a.txt
+      sha256: "8023f9d82793f2d4d6ff841c1d5fb69b7417e06a00e0e23d4271800a47f40f43"
+"19/13824":
+  titel: Entwurf eines Gesetzes zur Regelung des Sozialen Entschädigungsrechts
+  gesetzentwurf: {file: 19-13824.txt, sha256: "a47b1f7f4994405712fdb9fb82d9898b7af68c89594df18c58e980c29e60c532"}
+  beschlussempfehlungen:
+    - {doc: "19/14870", file: beschlussempfehlung/19-14870.txt, sha256: "5c60f82d1dc4f50bdd00ac2d7467a83fa7463b250cc4f0019a34d013f8d356e0"}
+  bestandsrecht:
+    - id: sgb_10/__75
+      gesetz: SGB X
+      paragraph: "§ 75"
+      fassung: 2019-10-09
+      herkunft: "QuantLaw-Archiv von gesetze-im-internet.de (github.com/QuantLaw/gesetze-im-internet, Branch data), Stand vom 09.10.2019"
+      cases: [L-AE19-13824-a]
+      file: bestandsrecht/SGB10-75.txt
+      sha256: "e03e4e23285c844e8e9f7f4356a4554cefc2e319858dafc890c15bae7f4cdcec"
+    - id: sgb_10/__77
+      gesetz: SGB X
+      paragraph: "§ 77"
+      fassung: 2019-10-09
+      herkunft: "QuantLaw-Archiv von gesetze-im-internet.de (github.com/QuantLaw/gesetze-im-internet, Branch data), Stand vom 09.10.2019"
+      cases: [L-AE19-13824-a]
+      file: bestandsrecht/SGB10-77.txt
+      sha256: "631c9d50fde514bc38767ba2636edafd76e9b2451aef327560ff75fa6e7eed9e"
+    - id: sgb_5/inhalts_bersicht
+      gesetz: SGB V
+      paragraph: "Inhaltsübersicht"
+      fassung: 2019-10-09
+      herkunft: "QuantLaw-Archiv von gesetze-im-internet.de (github.com/QuantLaw/gesetze-im-internet, Branch data), Stand vom 22.09.2019, bis zum 09.10.2019 unverändert"
+      cases: [L-AE19-13824-b]
+      file: bestandsrecht/SGB5-Inhaltsuebersicht-2019-10-09.txt
+      sha256: "4867f3f6362b934c656a40863893693157083efdc2f1081686ff409e3f3cb0bb"
+    - id: sgb_5/__326
+      gesetz: SGB V
+      paragraph: "§ 326"
+      fassung: 2019-10-09
+      herkunft: "QuantLaw-Archiv von gesetze-im-internet.de (github.com/QuantLaw/gesetze-im-internet, Branch data), Stand vom 22.09.2019, bis zum 09.10.2019 unverändert"
+      cases: [L-AE19-13824-b]
+      file: bestandsrecht/SGB5-326.txt
+      sha256: "4b6f9a7610550f0f04f15ddb8a6618324e134aa6f1c3754a13213c8275c60296"
+"19/17586":
+  titel: Entwurf eines Siebten Gesetzes zur Änderung des Vierten Buches Sozialgesetzbuch und anderer Gesetze
+  gesetzentwurf: {file: 19-17586.txt, sha256: "ab8273dd3417018f6930e27578d7b2183f427e349175f0fc7a4bf700cb4a9c36"}
+  beschlussempfehlungen:
+    - {doc: "19/19037", file: beschlussempfehlung/19-19037.txt, sha256: "7d27204440e84413dabb81038fe2b6a4247acdd642da72bbc0f242aa571c8c37"}
+  bestandsrecht:
+    - id: sgb_5/inhalts_bersicht
+      gesetz: SGB V
+      paragraph: "Inhaltsübersicht"
+      fassung: 2020-03-04
+      herkunft: "QuantLaw-Archiv von gesetze-im-internet.de (github.com/QuantLaw/gesetze-im-internet, Branch data), Stand vom 18.02.2020, bis zum 04.03.2020 unverändert"
+      cases: [L-AE19-17586-a]
+      file: bestandsrecht/SGB5-Inhaltsuebersicht-2020-03-04.txt
+      sha256: "9b8069c0fb696697595c6a62a96d2af1da6cb189e42ee822420116c2ffe22a4f"
+    - id: sgb_5/inhalts_bersicht
+      gesetz: SGB V
+      paragraph: "Inhaltsübersicht"
+      fassung: 2020-05-06
+      herkunft: "QuantLaw-Archiv von gesetze-im-internet.de (github.com/QuantLaw/gesetze-im-internet, Branch data), Stand vom 29.04.2020, bis zum 06.05.2020 unverändert"
+      cases: [L-AE19-17586-b]
+      file: bestandsrecht/SGB5-Inhaltsuebersicht-2020-05-06.txt
+      sha256: "43c6b8755a9c143d4ec9280993b4241dd85e6ea072cf9063787417e3a354e947"
+"19/27400":
+  titel: Entwurf eines Gesetzes zur Stärkung der Teilhabe von Menschen mit Behinderungen sowie zur landesrechtlichen Bestimmung der Träger der Sozialhilfe (Teilhabestärkungsgesetz)
+  gesetzentwurf: {file: 19-27400.txt, sha256: "5326fb262ee39878509ed034f4a447ecd7bc0e6aa7c24e9b0d7dd76aac78886c"}
+  beschlussempfehlungen:
+    - {doc: "19/28834", file: beschlussempfehlung/19-28834.txt, sha256: "f062804dc1f1f4c749b127df41832839530ecb1e564286fb2468e800ed364330"}
+  bestandsrecht:
+    - id: sgb_9_2018/__20
+      gesetz: SGB IX
+      paragraph: "§ 20"
+      fassung: 2021-04-21
+      herkunft: "QuantLaw-Archiv von gesetze-im-internet.de (github.com/QuantLaw/gesetze-im-internet, Branch data), Stand vom 01.01.2021, bis zum 21.04.2021 unverändert"
+      cases: [L-AE19-27400]
+      file: bestandsrecht/SGB9-20.txt
+      sha256: "81ad609aeb0ef53e62f2d7c3dffb700ee6c76dfef2e39b3fb33f904721fa5187"
+"19/27441":
+  titel: Entwurf eines Gesetzes zur Regelung des Datenschutzes und des Schutzes der Privatsphäre in der Telekommunikation und bei Telemedien
+  gesetzentwurf: {file: 19-27441.txt, sha256: "71dd0a63f85a9489b22bd299065edf3d32b7c86b5023e5495d648f6c29b5db8a"}
+  beschlussempfehlungen:
+    - {doc: "19/29839", file: beschlussempfehlung/19-29839.txt, sha256: "f34ba22e9adb351ad65974edf7ae2d5047c382f084e2f938d7536d9bbbba0084"}
+  bestandsrecht:
+    - id: bgsg_1994/__22a
+      gesetz: BPolG
+      paragraph: "§ 22a"
+      fassung: 2021-05-19
+      herkunft: "QuantLaw-Archiv von gesetze-im-internet.de (github.com/QuantLaw/gesetze-im-internet, Branch data), Stand vom 09.04.2021, bis zum 19.05.2021 unverändert"
+      cases: [L-AE19-27441]
+      file: bestandsrecht/BPolG-22a.txt
+      sha256: "352aca105a266d6639a235bd0ed4c86e689b4cffc91402e2bfaa56813858b0a7"
+"20/1630":
+  titel: Entwurf eines Gesetzes zu Sofortmaßnahmen für einen beschleunigten Ausbau der erneuerbaren Energien und weiteren Maßnahmen im Stromsektor
+  gesetzentwurf: {file: 20-1630.txt, sha256: "9b2595a6ac904c2a263575b10927ab3b86e0090384e622e43d729a48ef9febcd"}
+  beschlussempfehlungen:
+    - {doc: "20/2580", file: beschlussempfehlung/20-2580.txt, sha256: "0c489e659c60e55bce6fc29e644b093af79c717a1c10bed593bc7dbbd24a3634"}
+  bestandsrecht:
+    - id: enwg_2005/__42
+      gesetz: EnWG
+      paragraph: "§ 42"
+      fassung: 2022-05-02
+      herkunft: "QuantLaw-Archiv von gesetze-im-internet.de (github.com/QuantLaw/gesetze-im-internet, Branch data), Stand vom 29.04.2022, bis zum 02.05.2022 unverändert"
+      cases: [L-AE20-1630]
+      file: bestandsrecht/EnWG-42.txt
+      sha256: "aa6d1c0b917e30790cb76ca2b65ec46584eb68358519135f80922c929d539337"
+"20/7310":
+  titel: Entwurf eines Gesetzes zur Anpassung des Energiewirtschaftsrechts an unionsrechtliche Vorgaben und zur Änderung weiterer energierechtlicher Vorschriften
+  gesetzentwurf: {file: 20-7310.txt, sha256: "8d962f3b6308def8a3dea5949b69a68be3f9452735f8e6fc932afad27d2181bf"}
+  beschlussempfehlungen:
+    - {doc: "20/9187", file: beschlussempfehlung/20-9187.txt, sha256: "f4ca29594b979638839c8d29661a67c92a3b2ee717cfb551a94a9c5f18e272de"}
+  bestandsrecht:
+    - id: enwg_2005/__29
+      gesetz: EnWG
+      paragraph: "§ 29"
+      fassung: 2023-06-19
+      herkunft: "QuantLaw-Archiv von gesetze-im-internet.de (github.com/QuantLaw/gesetze-im-internet, Branch data), Stand vom 23.03.2023, bis zum 19.06.2023 unverändert"
+      cases: [L-AE20-7310]
+      file: bestandsrecht/EnWG-29.txt
+      sha256: "1ca05e0979a10766c688e5496b8d78f023a411e3fb76675d7bc8ad28579fe295"
+"20/8105":
+  titel: Entwurf eines Gesetzes zur Stärkung der hochschulischen Pflegeausbildung, zu Erleichterungen bei der Anerkennung ausländischer Abschlüsse in der Pflege und zur Änderung weiterer Vorschriften (Pflegestudiumstärkungsgesetz – PflStudStG)
+  gesetzentwurf: {file: 20-8105.txt, sha256: "9724eae786ebb86ff4efbc39ce3cc5c7cca0c26c15470963d3fef61b6a683d9b"}
+  beschlussempfehlungen:
+    - {doc: "20/8901", file: beschlussempfehlung/20-8901.txt, sha256: "c4947b03aa30ba88fdf94f1c54ed04899827eb6c4e8774300fb9348b1bb90d5c"}
+  bestandsrecht:
+    - id: pflaprv/__45
+      gesetz: PflAPrV
+      paragraph: "§ 45"
+      fassung: 2023-10-18
+      herkunft: "QuantLaw-Archiv von gesetze-im-internet.de (github.com/QuantLaw/gesetze-im-internet, Branch data), Stand vom 21.10.2022, bis zum 18.10.2023 unverändert"
+      cases: [L-AE20-8105]
+      file: bestandsrecht/PflAPrV-45.txt
+      sha256: "3a4091f16b0fc4bdc6dbb47d9e94fe38a660541416c568bd9996e024c9cae68c"
+"20/9001":
+  titel: Entwurf eines Gesetzes zur Änderung des Ausführungsgesetzes zum Chemiewaffenübereinkommen sowie außenwirtschaftlicher Vorschriften
+  gesetzentwurf: {file: 20-9001.txt, sha256: "31c738f63cd0023ad49a998b6964e2eb06a91e289b652d1993516b6abbcbd112"}
+  beschlussempfehlungen:
+    - {doc: "20/9577", file: beschlussempfehlung/20-9577.txt, sha256: "0e0e3d81b98febc43620369fba0397996c85082b8e60fccdcfd18bba540fafd3"}
+"20/9048":
+  titel: Entwurf eines Gesetzes zur Beschleunigung der Digitalisierung des Gesundheitswesens (Digital-Gesetz – DigiG)
+  gesetzentwurf: {file: 20-9048.txt, sha256: "7c84646cfb6cda7aef7f799f908c87b6b96eee0faaf9a1500ecee391be4c65a6"}
+  beschlussempfehlungen:
+    - {doc: "20/9788", file: beschlussempfehlung/20-9788.txt, sha256: "516bceaff47824043f24bd3a082e7daf6123c9b4ca94c8a849096c4cce40aaa4"}
+  bestandsrecht:
+    - id: sgb_5/__293
+      gesetz: SGB V
+      paragraph: "§ 293"
+      fassung: 2023-12-13
+      herkunft: "QuantLaw-Archiv von gesetze-im-internet.de (github.com/QuantLaw/gesetze-im-internet, Branch data), Stand vom 31.10.2023, bis zum 13.12.2023 unverändert"
+      cases: [L-AE20-9048-b]
+      file: bestandsrecht/SGB5-293.txt
+      sha256: "3ba25a48b36dfba8687505097992ebf46045f2faff30aa12fca47cfcce692913"
+    - id: sgb_5/anlage
+      gesetz: SGB V
+      paragraph: "Anlage (zu § 307 Absatz 1 Satz 3)"
+      fassung: 2023-11-01
+      herkunft: "QuantLaw-Archiv von gesetze-im-internet.de (github.com/QuantLaw/gesetze-im-internet, Branch data), Stand vom 31.10.2023, bis zum 01.11.2023 unverändert"
+      cases: [L-AE20-9048-a]
+      file: bestandsrecht/SGB5-Anlage.txt
+      sha256: "2b647c0fd3f770dd04224c4e48cce852941847674965b66088f5176261a6d675"
+"21/1501":
+  titel: Entwurf eines Gesetzes zur Umsetzung der NIS-2-Richtlinie und zur Regelung wesentlicher Grundzüge des Informationssicherheitsmanagements in der Bundesverwaltung
+  gesetzentwurf: {file: 21-1501.txt, sha256: "f2a234205012e0f6bcca6305ec075fa49cc4662d219109c7f81f20b58cbee52a"}
+  beschlussempfehlungen:
+    - {doc: "21/2782", file: beschlussempfehlung/21-2782.txt, sha256: "dd0a88ed86f2e69c25a12aaad73909664263af93cb8b8fbe39445f0193b90ab9"}
+"21/1930":
+  titel: Entwurf eines Gesetzes zur Modernisierung und Digitalisierung der Schwarzarbeitsbekämpfung
+  gesetzentwurf: {file: 21-1930.txt, sha256: "cf87e809e14bedbfb9b0b9afceb4fd7e64659e13870dfec531e492d399fbd6f3"}
+  beschlussempfehlungen:
+    - {doc: "21/2670", file: beschlussempfehlung/21-2670.txt, sha256: "e8bf282bad4c229e1bb9bac79222def699ac7056daf146253a28017d005d875d"}
+"21/3191":
+  titel: Entwurf eines Gesetzes zur Umsetzung der Richtlinie (EU) 2017/541 zur Terrorismusbekämpfung und zur Anpassung des Strafrahmens bei geheimdienstlicher Agententätigkeit
+  gesetzentwurf: {file: 21-3191.txt, sha256: "95331e7ec28d5ddc02bf9e24bdf402ee87eb2917fdb0794641958b82ecb51280"}
+  beschlussempfehlungen:
+    - {doc: "21/3898", file: beschlussempfehlung/21-3898.txt, sha256: "620a4e69b94141324bc8bd12e8d5508040f1c16fbfecc8d318a899769a97c3b7"}
+"21/6130":
+  titel: Entwurf eines Gesetzes zur Stabilisierung der Beitragssätze in der gesetzlichen Krankenversicherung (GKV-Beitragssatzstabilisierungsgesetz)
+  gesetzentwurf: {file: 21-6130.txt, sha256: "635491b45781ecab3c6c4fc07dfde47a08c4a09f589d091eea3514ba4d683fe4"}
+  beschlussempfehlungen:
+    - {doc: "21/7016", file: beschlussempfehlung/21-7016.txt, sha256: "70643da9fab037c9a0f7f135e537b6308978c8a1cf7814dd271d9cc4c94c2a82"}
+  bestandsrecht:
+    - id: khentgg/__9
+      gesetz: KHEntgG
+      paragraph: "§ 9"
+      fassung: 2026-07-08
+      herkunft: "QuantLaw-Archiv von gesetze-im-internet.de (github.com/QuantLaw/gesetze-im-internet, Branch data), Stand vom 08.05.2026, bis zum 08.07.2026 unverändert"
+      cases: [L-AE21-6130-a]
+      file: bestandsrecht/KHEntgG-9.txt
+      sha256: "7fa3deafacbf23dedbd634827bacccf6b40bfc1ad131e356f7b007024d8f6cd5"

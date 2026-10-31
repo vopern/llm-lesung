@@ -147,46 +147,13 @@ er zu unscharf gedacht, nicht zu groß.
 """ + STYLE_SECTION
 
 
-def _flatten(schema: dict) -> dict:
-    """Resolve every local ``$ref`` against ``$defs`` and drop ``$defs``.
-
-    Pydantic emits nested models as ``$defs`` entries referenced by ``$ref``.
-    The CLI hands the schema to the model, which delivers the result as a
-    ``StructuredOutput`` tool call — and with ``$defs.Exploit`` present, a large
-    payload made the model abandon that single call and instead invoke a tool
-    named ``Exploit`` once per finding (the ``$defs`` key is the name it used),
-    interleaved with an unparseable payload and an empty call. Each round cost
-    a turn: 9 turns on 17/8877, and on two bills the run hit the turn ceiling
-    and failed outright.
-
-    Flattening removes the name the model decomposes into. Measured on the same
-    bill: 9 turns and 5 stray ``Exploit`` calls before, 2 turns and one clean
-    call after (26.4k vs 18.1k output tokens).
-    """
-    defs = schema.get("$defs", {})
-
-    def walk(node):
-        if isinstance(node, dict):
-            ref = node.get("$ref", "")
-            if ref.startswith("#/$defs/"):
-                target = walk(defs[ref.split("/")[-1]])
-                # keep any sibling keys that override the referenced definition
-                return {**target, **{k: v for k, v in node.items() if k != "$ref"}}
-            return {k: walk(v) for k, v in node.items() if k != "$defs"}
-        if isinstance(node, list):
-            return [walk(v) for v in node]
-        return node
-
-    return walk(schema)
-
-
 def _output_schema() -> dict:
     """The ``RedTeamAnalysis`` JSON schema, flattened and without the root ``title``.
 
     ``title`` goes for the same reason as in ``analyzer._output_schema``: the
     model mistakes the Pydantic root ``title`` for a required wrapper key.
     """
-    schema = _flatten(RedTeamAnalysis.model_json_schema())
+    schema = structured.flatten_schema(RedTeamAnalysis.model_json_schema())
     schema.pop("title", None)
     return schema
 
@@ -246,5 +213,5 @@ def redteam_bill(
     (``tracelog.traced``), headed by ``trace_fields``.
     """
     user_message = build_message(titel, dokumentnummer, text)
-    with tracelog.traced(trace, trace_fields or {}, user_message) as on_message:
+    with tracelog.traced(trace, trace_fields or {}) as on_message:
         return asyncio.run(run_query(user_message, on_message=on_message)).output

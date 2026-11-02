@@ -1,6 +1,7 @@
 [
   {
     "bill_id": "290543",
+    "finding_id": 5512,
     "finding": {
       "severity": "hoch",
       "category": "vollstaendigkeit",

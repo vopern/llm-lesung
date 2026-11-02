@@ -26,7 +26,7 @@ attempted and every one of them failed.
 Every run gets a folder ``<UTC start>-redteam`` under
 ``config.PIPELINE_RUNS_DIR`` with the same contents as a pipeline run:
 ``errors.jsonl`` and ``traces/``. A stored pass names its trace in
-``bills.redteam_trace``.
+``analyses.analysis_trace``.
 """
 
 import argparse
@@ -249,16 +249,14 @@ def run(
                 continue
 
             analysis = outcome["analysis"]
-            db.replace_exploits(
-                conn, bill.get("id"), [e.model_dump() for e in analysis.exploits]
-            )
-            db.mark_redteamed(
+            db.store_redteam(
                 conn,
                 bill.get("id"),
                 analysis.summary,
                 config.REDTEAM_PROMPT_VERSION,
                 config.REDTEAM_MODEL,
                 outcome["documents"],
+                [e.model_dump() for e in analysis.exploits],
                 trace=outcome["trace"],
             )
             redteamed += 1

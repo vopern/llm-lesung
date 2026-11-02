@@ -52,6 +52,14 @@ DISALLOWED_TOOLS = ["EndConversation"]
 # offers every tool of the user's own MCP servers, ``tools=[]`` notwithstanding.
 EXTRA_ARGS: dict[str, str | None] = {"strict-mcp-config": None}
 
+# Keeps the user's and the repo's context out of every call (``isolated``).
+# ``setting_sources=[]`` stops CLAUDE.md, settings, hooks and plugins; the
+# auto-memory (``MEMORY.md`` of the cwd's project) ignores setting sources and
+# is stopped only by the env var. ``CLAUDE_CODE_DISABLE_CLAUDE_MDS`` also drops
+# a managed CLAUDE.md, which loads regardless of setting sources.
+ISOLATION_ENV = {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+                 "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1"}
+
 # The model name of assistant messages the CLI writes itself — usage-limit and
 # API-error notices ("You've hit your session limit · resets …"). They are not
 # model output and must never become rescue material.
@@ -175,7 +183,9 @@ def _request(call: str, prompt: str, options: ClaudeAgentOptions) -> Request:
     return Request(call, options.system_prompt or "", prompt,
                    {"model": options.model, "effort": options.effort,
                     "thinking": options.thinking, "max_turns": options.max_turns,
-                    "output_format": options.output_format})
+                    "output_format": options.output_format,
+                    "setting_sources": options.setting_sources,
+                    "env": sorted(options.env)})  # names only: values may be secrets
 
 
 def _result_text(content: Any) -> str:
@@ -479,9 +489,15 @@ def _failure(result: ResultMessage | None, error: Exception | None) -> str | Non
     return None
 
 
+def isolated(options: ClaudeAgentOptions) -> ClaudeAgentOptions:
+    """``options`` without CLAUDE.md, memory or filesystem settings (``ISOLATION_ENV``)."""
+    return replace(options, setting_sources=[], env={**options.env, **ISOLATION_ENV})
+
+
 async def _stream(prompt: str, options: ClaudeAgentOptions, log: AttemptLog,
                   on_message: Callable[[Any], None] | None
                   ) -> tuple[ResultMessage | None, Exception | None]:
+    options = isolated(options)
     result: ResultMessage | None = None
     if on_message is not None:
         on_message(_request(log.call, prompt, options))

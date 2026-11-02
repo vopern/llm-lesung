@@ -14,6 +14,7 @@ export type StringKey =
   | "highlightsIntro"
   | "highlightsToFinding"
   | "highlightsFindingGone"
+  | "highlightsEarlier"
   | "highlightsAnalyzedAt"
   | "highlightsMedia"
   | "highlightsEmpty"
@@ -50,6 +51,11 @@ export type StringKey =
   | "status"
   | "date"
   | "worstFinding"
+  | "runDate"
+  | "runSelect"
+  | "runCurrent"
+  | "runHeading"
+  | "runOlder"
   | "summaryHeading"
   | "findingsHeading"
   | "noFindings"
@@ -104,6 +110,7 @@ const de: Record<StringKey, string> = {
     "Ausgewählte Befunde.",
   highlightsToFinding: "Zum Befund",
   highlightsFindingGone: "Die Analyse wurde seither erneuert; dieser Befund ist darin nicht mehr enthalten.",
+  highlightsEarlier: "Der Befund stammt aus einer früheren Analyse vom",
   highlightsAnalyzedAt: "Analyse vom",
   highlightsMedia: "Berichterstattung",
   highlightsEmpty: "Noch keine Fundstücke.",
@@ -140,6 +147,11 @@ const de: Record<StringKey, string> = {
   status: "Status",
   date: "Datum",
   worstFinding: "Schwerster Befund",
+  runDate: "Analyse vom",
+  runSelect: "Analyse wählen",
+  runCurrent: "aktuell",
+  runHeading: "Analyse",
+  runOlder: "ältere Analyse",
   summaryHeading: "Gesamteinschätzung",
   findingsHeading: "Befunde",
   quotePage: "Seite",
@@ -201,6 +213,7 @@ const en: Record<StringKey, string> = {
     "A hand-picked selection of findings.",
   highlightsToFinding: "Go to finding",
   highlightsFindingGone: "The analysis has since been replaced; this finding is no longer in it.",
+  highlightsEarlier: "This finding is from an earlier analysis of",
   highlightsAnalyzedAt: "Analysis of",
   highlightsMedia: "Coverage",
   highlightsEmpty: "No highlights yet.",
@@ -237,6 +250,11 @@ const en: Record<StringKey, string> = {
   status: "Status",
   date: "Date",
   worstFinding: "Worst finding",
+  runDate: "Analysis of",
+  runSelect: "Choose analysis",
+  runCurrent: "current",
+  runHeading: "Analysis",
+  runOlder: "earlier analysis",
   summaryHeading: "Overall assessment",
   findingsHeading: "Findings",
   quotePage: "page",

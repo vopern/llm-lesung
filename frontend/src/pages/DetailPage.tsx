@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import {
   ApiError,
   fetchBill,
   type AnalysisDocument,
+  type AnalysisRun,
   type BillDetail,
   type Exploit,
   type Finding,
@@ -114,6 +115,49 @@ function ExploitCard({ exploit: e }: { exploit: Exploit }) {
   );
 }
 
+// A run id from the URL; anything else means the current run.
+function runParam(params: URLSearchParams, key: "analysis" | "redteam"): number | null {
+  const value = params.get(key);
+  return value && /^\d+$/.test(value) ? Number(value) : null;
+}
+
+// The date of the run shown; with more than one run, a picker for the others,
+// and a note when the run shown is not the current one.
+function RunField({
+  runs,
+  shown,
+  current,
+  analyzedAt,
+  onPick,
+}: {
+  runs: AnalysisRun[];
+  shown: number | null;
+  current: number | null;
+  analyzedAt: string | null;
+  onPick: (runId: number) => void;
+}) {
+  const { t } = useI18n();
+  if (runs.length < 2) return <>{formatDate(analyzedAt)}</>;
+  return (
+    <>
+      <select
+        className="run-select"
+        aria-label={t("runSelect")}
+        value={shown ?? ""}
+        onChange={(e) => onPick(Number(e.target.value))}
+      >
+        {runs.map((r) => (
+          <option key={r.id} value={r.id}>
+            {formatDateTime(r.analyzed_at)}
+            {r.id === current ? ` (${t("runCurrent")})` : ""}
+          </option>
+        ))}
+      </select>
+      {shown !== current && <span className="run-older"> · {t("runOlder")}</span>}
+    </>
+  );
+}
+
 export function DetailPage() {
   const { id = "" } = useParams();
   const { t } = useI18n();
@@ -121,6 +165,11 @@ export function DetailPage() {
   const location = useLocation();
   const listSearch = (location.state as { listSearch?: string } | null)?.listSearch;
   const backTo = `/${listSearch ?? ""}`;
+  // The runs shown live in the URL; no parameter means the current run.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const analysisParam = runParam(searchParams, "analysis");
+  const redteamParam = runParam(searchParams, "redteam");
+  const [exploitsOpen] = useState(() => redteamParam !== null);
 
   const [bill, setBill] = useState<BillDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -135,13 +184,15 @@ export function DetailPage() {
     setLoading(true);
     setNotFound(false);
     setError(false);
-    setBill(null);
-    fetchBill(id)
+    // Another run of the same bill keeps the page on screen while it loads.
+    setBill((prev) => (prev && prev.id === id ? prev : null));
+    fetchBill(id, { analysis: analysisParam, redteam: redteamParam })
       .then((b) => {
         if (alive) setBill(b);
       })
       .catch((e) => {
         if (!alive) return;
+        setBill(null);
         if (e instanceof ApiError && e.status === 404) setNotFound(true);
         else setError(true);
       })
@@ -151,7 +202,7 @@ export function DetailPage() {
     return () => {
       alive = false;
     };
-  }, [id]);
+  }, [id, analysisParam, redteamParam]);
 
   // A link to one finding (#finding-<id>) scrolls to it once the bill is shown.
   useEffect(() => {
@@ -160,7 +211,7 @@ export function DetailPage() {
     }
   }, [bill, location.hash]);
 
-  if (loading) {
+  if (loading && !bill) {
     return <p className="notice">{t("loading")}</p>;
   }
 
@@ -197,6 +248,20 @@ export function DetailPage() {
     CONSTITUTIONAL_CATEGORIES.has(f.category),
   );
   const exploits = bill.exploits ?? [];
+
+  // Run search for one pass, other parameters kept; the current run has none.
+  const runSearch = (key: "analysis" | "redteam", runId: number | null) => {
+    const next = new URLSearchParams(searchParams);
+    if (runId === null) next.delete(key);
+    else next.set(key, String(runId));
+    return next;
+  };
+  const pickRun = (key: "analysis" | "redteam", runId: number) => {
+    const current = key === "analysis" ? bill.current.analysis : bill.current.redteam;
+    setSearchParams(runSearch(key, runId === current ? null : runId), { state: location.state });
+  };
+  const lektorRuns = bill.analyses.filter((r) => r.pass === "lektor");
+  const redteamRuns = bill.analyses.filter((r) => r.pass === "redteam");
   const analyzedIds = new Set(documents.map((d) => d.document_id));
   const docTypeLabel = (typ: string) =>
     typ === "gesetzentwurf"
@@ -233,6 +298,20 @@ export function DetailPage() {
             <dt>{t("date")}</dt>
             <dd>{formatDate(bill.datum)}</dd>
           </div>
+          {bill.analyzed_at && (
+            <div>
+              <dt>{t("runHeading")}</dt>
+              <dd>
+                <RunField
+                  runs={lektorRuns}
+                  shown={bill.analysis_id}
+                  current={bill.current.analysis}
+                  analyzedAt={bill.analyzed_at}
+                  onPick={(runId) => pickRun("analysis", runId)}
+                />
+              </dd>
+            </div>
+          )}
         </dl>
         <p>
           <a
@@ -304,13 +383,25 @@ export function DetailPage() {
       )}
 
       {bill.redteamed_at && (
-        <details className="detail-exploits">
+        <details className="detail-exploits" open={exploitsOpen}>
           <summary>
             <span className="experimental-tag">{t("exploitsExperimental")}</span>
             {t("exploitsHeading")}{" "}
             <span className="exploit-count">({exploits.length})</span>
           </summary>
           <p className="section-note">{t("exploitsNote")}</p>
+          {redteamRuns.length > 1 && (
+            <p className="run-line">
+              {t("runDate")}{" "}
+              <RunField
+                runs={redteamRuns}
+                shown={bill.redteam_analysis_id}
+                current={bill.current.redteam}
+                analyzedAt={bill.redteamed_at}
+                onPick={(runId) => pickRun("redteam", runId)}
+              />
+            </p>
+          )}
           {exploits.length === 0 ? (
             <p className="notice">{t("noExploits")}</p>
           ) : (

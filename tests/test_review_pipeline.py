@@ -64,11 +64,10 @@ def _store(conn, bill_id, findings, documents=None, risk="hoch", **overrides):
     db.upsert_bill(conn, bill)
     if findings is None:
         return bill
-    db.replace_findings(conn, bill_id, findings)
     if documents is None:
         documents = [pipeline.entwurf_document(bill)]
-    db.mark_analyzed(conn, bill_id, risk, "Lektor-Zusammenfassung.", "v7", "claude-x", documents,
-                     trace="20260101-000000/traces/x.jsonl")
+    db.store_analysis(conn, bill_id, risk, "Lektor-Zusammenfassung.", "v7", "claude-x", documents,
+                      findings, trace="20260101-000000/traces/x.jsonl")
     return bill
 
 

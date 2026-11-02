@@ -54,16 +54,18 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "HIGHLIGHTS_FILE", str(tmp_path / "highlights.json"))
 
     # Seed the database via the public db.py API.
-    conn = db.connect(db_path)
+    conn = db.connect(config.DB_PATH)
     db.init_db(conn)
 
     db.upsert_bill(conn, _bill("10", status="Überwiesen"))
     db.upsert_bill(conn, _bill("20", status="Beschlossen"))
     db.upsert_bill(conn, _bill("30", status="Überwiesen"))
 
-    db.replace_findings(
-        conn,
-        "10",
+    db.store_analysis(
+        conn, "10", "hoch", "Erhebliche Mängel.", config.PROMPT_VERSION, config.ANALYSIS_MODEL,
+        [{"document_id": "10", "typ": "gesetzentwurf", "dokumentnummer": "21/10",
+          "datum": "2026-01-01", "pdf_url": "https://example.org/10.pdf",
+          "pdf_hash": "abc", "aktualisiert": "2026-01-10T10:00:00", "text_chars": 1000}],
         [
             {
                 "severity": "hoch",
@@ -80,26 +82,25 @@ def client(tmp_path, monkeypatch):
                 "quote": None,
             },
         ],
-    )
-    db.mark_analyzed(
-        conn, "10", "hoch", "Erhebliche Mängel.", config.PROMPT_VERSION, config.ANALYSIS_MODEL,
-        [{"document_id": "10", "typ": "gesetzentwurf", "dokumentnummer": "21/10",
-          "datum": "2026-01-01", "pdf_url": "https://example.org/10.pdf",
-          "pdf_hash": "abc", "aktualisiert": "2026-01-10T10:00:00", "text_chars": 1000}],
         trace="20260101-000000/traces/21-10.jsonl",
     )
-    db.replace_exploits(conn, "10", [_EXPLOIT])
-    db.mark_redteamed(
+    db.store_redteam(
         conn, "10", "Ein Angriff.", config.REDTEAM_PROMPT_VERSION, config.REDTEAM_MODEL,
         [{"document_id": "10", "typ": "gesetzentwurf", "dokumentnummer": "21/10",
           "datum": "2026-01-01", "pdf_url": "https://example.org/10.pdf",
           "pdf_hash": "abc", "aktualisiert": "2026-01-10T10:00:00", "text_chars": 1000}],
+        [_EXPLOIT],
         trace="20260102-000000-redteam/traces/21-10.jsonl",
     )
 
-    db.replace_findings(
+    db.store_analysis(
         conn,
         "20",
+        "niedrig",
+        "Kaum Auffälligkeiten.",
+        config.PROMPT_VERSION,
+        config.ANALYSIS_MODEL,
+        [],
         [
             {
                 "severity": "niedrig",
@@ -110,7 +111,6 @@ def client(tmp_path, monkeypatch):
             }
         ],
     )
-    db.mark_analyzed(conn, "20", "niedrig", "Kaum Auffälligkeiten.", config.PROMPT_VERSION, config.ANALYSIS_MODEL, [])
 
     db.replace_bill_documents(
         conn, "10", "beschlussempfehlung",
@@ -309,6 +309,80 @@ def test_detail_unknown_404(client):
     assert resp.json() == {"detail": "Bill not found"}
 
 
+def _rerun_bill_10() -> dict:
+    """A second Lektor and red-team run of bill 10; returns the run ids."""
+    conn = db.connect(config.DB_PATH)
+    lektor = db.store_analysis(conn, "10", "niedrig", "Neu.", "v-neu", "m-neu", [], [
+        {"severity": "niedrig", "category": "unklarheit", "title": "Neu", "description": "d",
+         "quote": None},
+    ])
+    redteam = db.store_redteam(conn, "10", "Neuer Angriff.", "r-neu", "m-neu", [], [])
+    conn.close()
+    return {"analysis": lektor, "redteam": redteam}
+
+
+def test_detail_names_the_current_runs_and_lists_all_runs(client):
+    first = client.get("/api/bills/10").json()
+    runs = _rerun_bill_10()
+    bill = client.get("/api/bills/10").json()
+    assert bill["current"] == runs
+    assert [(r["id"], r["pass"], r["risk"], r["finding_count"]) for r in bill["analyses"]] == [
+        (runs["analysis"], "lektor", "niedrig", 1),
+        (first["analysis_id"], "lektor", "hoch", 2),
+        (runs["redteam"], "redteam", None, 0),
+        (first["redteam_analysis_id"], "redteam", None, 1),
+    ]
+    assert client.get("/api/bills/30").json()["current"] == {"analysis": None, "redteam": None}
+    assert client.get("/api/bills/30").json()["analyses"] == []
+
+
+def test_detail_shows_an_earlier_run_of_each_pass_independently(client):
+    first = client.get("/api/bills/10").json()
+    runs = _rerun_bill_10()
+    bill = client.get(f"/api/bills/10?analysis={first['analysis_id']}").json()
+    assert (bill["analysis_id"], bill["risk"], bill["summary"]) == (
+        first["analysis_id"], "hoch", "Erhebliche Mängel.")
+    assert bill["findings"] == first["findings"]
+    assert bill["analysis_documents"] == first["analysis_documents"]
+    assert (bill["redteam_analysis_id"], bill["redteam_summary"], bill["exploits"]) == (
+        runs["redteam"], "Neuer Angriff.", [])
+    assert bill["current"] == runs
+
+    bill = client.get(f"/api/bills/10?redteam={first['redteam_analysis_id']}").json()
+    assert bill["exploits"] == first["exploits"]
+    assert (bill["analysis_id"], bill["summary"]) == (runs["analysis"], "Neu.")
+    assert "analysis_trace" not in bill and "redteam_trace" not in bill
+
+    both = client.get(f"/api/bills/10?analysis={first['analysis_id']}"
+                      f"&redteam={first['redteam_analysis_id']}").json()
+    assert {k: v for k, v in both.items() if k not in ("current", "analyses")} == {
+        k: v for k, v in first.items() if k not in ("current", "analyses")}
+
+
+def test_detail_without_parameters_is_unchanged_apart_from_the_runs(client):
+    bill = client.get("/api/bills/10").json()
+    conn = db.connect(config.DB_PATH)
+    stored = db.get_bill(conn, "10")
+    conn.close()
+    stored.pop("analysis_trace")
+    stored.pop("redteam_trace")
+    assert set(bill) - set(stored) == {"current", "analyses"}
+    assert {k: v for k, v in bill.items() if k in stored} == stored
+
+
+def test_detail_404_for_a_run_of_another_bill_or_pass(client):
+    ten = client.get("/api/bills/10").json()
+    twenty = client.get("/api/bills/20").json()
+    for url in (
+        f"/api/bills/10?analysis={twenty['analysis_id']}",
+        f"/api/bills/10?analysis={ten['redteam_analysis_id']}",
+        f"/api/bills/10?redteam={ten['analysis_id']}",
+        "/api/bills/30?analysis=1",
+    ):
+        assert client.get(url).status_code == 404, url
+    assert client.get("/api/bills/10?analysis=x").status_code == 422
+
+
 def test_list_counts_and_statuses_ignore_the_filter(client):
     body = client.get("/api/bills", params={"risk": "hoch"}).json()
     assert body["total"] == 1
@@ -410,6 +484,7 @@ def test_highlights_link_their_exact_stored_finding(client, tmp_path):
         "finding": _finding("Leichte Mehrdeutigkeit", "der Betreiber",
                             severity="niedrig", category="unklarheit"),
         "finding_id": stored["id"],
+        "earlier": None,
     }
     assert second["finding_id"] is not None
     assert second["media"] == [] and second["why"] is None
@@ -425,8 +500,51 @@ def test_highlights_without_exact_match_keep_their_finding_but_no_link(client, t
     title, quote, odd = client.get("/api/highlights").json()
     assert title["finding_id"] is None and title["finding"]["title"] == "Falscher  Verweis"
     assert quote["finding_id"] is None
+    assert title["earlier"] is None and quote["earlier"] is None
     assert odd["finding"] == {"severity": None, "category": None, "title": "Ohne Schweregrad",
                               "quote": None, "analyzed_at": None}
+
+
+def test_highlights_resolve_by_id_then_current_then_earlier(client, tmp_path):
+    old = client.get("/api/bills/10").json()
+    old_finding = old["findings"][0]  # Falscher Verweis
+    conn = db.connect(config.DB_PATH)
+    location = {"document_id": "10", "page": 4, "before": "b", "match": "m", "after": "a"}
+    conn.execute("UPDATE findings SET quote_document_id = ?, quote_page = ?, quote_before = ?, "
+                 "quote_match = ?, quote_after = ? WHERE id = ?",
+                 (*location.values(), old_finding["id"]))
+    conn.commit()
+    db.store_analysis(conn, "10", "mittel", "Neu.", "v-neu", "m-neu", [], [
+        {"severity": "mittel", "category": "datum", "title": "Unmögliches Datum",
+         "description": "d", "quote": None},
+    ])
+    db.store_analysis(conn, "20", "niedrig", "Neu.", "v-neu", "m-neu", [], [])
+    conn.close()
+    current = client.get("/api/bills/10").json()["findings"][0]
+    _write_highlights(tmp_path, [
+        # (1) the id of the current finding
+        {"bill_id": "10", "headline": "Id", "finding_id": current["id"], "finding": _finding("x")},
+        # (2) an earlier id, but title and quote match the current analysis
+        {"bill_id": "10", "headline": "Aktuell", "finding_id": old_finding["id"],
+         "finding": _finding("Unmögliches Datum", None)},
+        # (3) the earlier analysis holds it, by id ...
+        {"bill_id": "10", "headline": "Früher", "finding_id": old_finding["id"],
+         "finding": _finding("y")},
+        # ... or by title and quote
+        {"bill_id": "10", "headline": "Früher ohne Id", "finding": _finding()},
+        # (4) nowhere; an id of another bill is ignored
+        {"bill_id": "20", "headline": "Weg", "finding_id": old_finding["id"], "finding": _finding("z")},
+    ])
+    by_id, current_match, earlier, earlier_by_text, gone = client.get("/api/highlights").json()
+    assert (by_id["finding_id"], by_id["earlier"]) == (current["id"], None)
+    assert (current_match["finding_id"], current_match["earlier"]) == (current["id"], None)
+    expected = {"finding_id": old_finding["id"],
+                "analysis_id": old["analysis_id"], "analyzed_at": old["analyzed_at"],
+                "model": config.ANALYSIS_MODEL, "prompt_version": config.PROMPT_VERSION,
+                "location": location, "pdf_url": "https://example.org/10.pdf"}
+    assert (earlier["finding_id"], earlier["earlier"]) == (None, expected)
+    assert (earlier_by_text["finding_id"], earlier_by_text["earlier"]) == (None, expected)
+    assert (gone["finding_id"], gone["earlier"]) == (None, None)
 
 
 def test_highlights_drop_unknown_bills_and_entries_without_headline_or_finding(client, tmp_path):
@@ -541,6 +659,8 @@ def test_feedback_on_a_finding_is_appended_with_its_snapshot(client, feedback_di
         "severity": "hoch", "title": "Falscher Verweis", "quote": "gemäß § 5 Absatz 3",
         "prompt_version": config.PROMPT_VERSION, "model": config.ANALYSIS_MODEL,
         "trace": "20260101-000000/traces/21-10.jsonl",
+        "finding_id": finding["id"], "analysis_id": client.get("/api/bills/10").json()["analysis_id"],
+        "current": True,
     }
 
 
@@ -553,6 +673,25 @@ def test_feedback_on_an_exploit_records_the_redteam_run(client, feedback_dir):
     assert record["prompt_version"] == config.REDTEAM_PROMPT_VERSION
     assert record["trace"] == "20260102-000000-redteam/traces/21-10.jsonl"
     assert record["text"] == ""
+    assert (record["exploit_id"], record["current"]) == (exploit["id"], True)
+
+
+def test_feedback_on_an_earlier_run_records_that_run(client, feedback_dir):
+    bill = client.get("/api/bills/10").json()
+    finding, exploit = bill["findings"][0], bill["exploits"][0]
+    conn = db.connect(config.DB_PATH)
+    db.store_analysis(conn, "10", "niedrig", "Neu.", "v-neu", "m-neu", [], [])
+    db.store_redteam(conn, "10", "Neu.", "v-neu", "m-neu", [], [])
+    conn.close()
+    for kind, target in (("finding", finding), ("exploit", exploit)):
+        r = client.post("/api/feedback", json={"kind": kind, "id": target["id"], "verdict": "up"})
+        assert r.status_code == 201
+    on_finding, on_exploit = _feedback_records(feedback_dir)
+    assert (on_finding["finding_id"], on_finding["analysis_id"], on_finding["current"],
+            on_finding["prompt_version"]) == (finding["id"], bill["analysis_id"], False,
+                                              config.PROMPT_VERSION)
+    assert (on_exploit["exploit_id"], on_exploit["analysis_id"], on_exploit["current"]) == (
+        exploit["id"], bill["redteam_analysis_id"], False)
 
 
 def test_feedback_appends_one_line_per_submission(client, feedback_dir):
@@ -684,11 +823,10 @@ def test_sitemap_lists_the_tabs_and_analyzed_bills(client):
 
 def test_sitemap_lastmod_is_the_latest_page_change(client):
     conn = db.connect(config.DB_PATH)
-    conn.execute("UPDATE bills SET analyzed_at = '2026-03-01 10:00:00', "
-                 "redteamed_at = '2026-04-02 10:00:00', aktualisiert = '2026-02-01T10:00:00+01:00' "
-                 "WHERE id = '10'")
-    conn.execute("UPDATE bills SET analyzed_at = '2026-03-01 10:00:00', redteamed_at = NULL, "
-                 "aktualisiert = '2026-05-03T10:00:00+02:00' WHERE id = '20'")
+    conn.execute("UPDATE analyses SET analyzed_at = '2026-03-01 10:00:00' WHERE pass = 'lektor'")
+    conn.execute("UPDATE analyses SET analyzed_at = '2026-04-02 10:00:00' WHERE pass = 'redteam'")
+    conn.execute("UPDATE bills SET aktualisiert = '2026-02-01T10:00:00+01:00' WHERE id = '10'")
+    conn.execute("UPDATE bills SET aktualisiert = '2026-05-03T10:00:00+02:00' WHERE id = '20'")
     conn.commit()
     conn.close()
     body = client.get("/sitemap.xml").text

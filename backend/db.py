@@ -1,14 +1,17 @@
 """SQLite storage layer for LLM-Lesung (Contract 1).
 
-Plain stdlib ``sqlite3``, no ORM. One database file holds the bills, their AI
-findings and the exploits of the adversarial pass. All public functions take an open connection so callers control
-transaction/lifecycle. The web server and the analysis pipeline share only this
-database file.
+Plain stdlib ``sqlite3``, no ORM. One database file holds the bills, every run
+of both passes (``analyses``), their AI findings and the exploits of the
+adversarial pass. Runs, findings and exploits are written once and never
+deleted; a bill points at its current run of each pass. All public functions
+take an open connection so callers control transaction/lifecycle. The web
+server and the analysis pipeline share only this database file.
 """
 
 import json
 import os
 import sqlite3
+from datetime import datetime, timezone
 
 from backend import config
 
@@ -26,26 +29,31 @@ CREATE TABLE IF NOT EXISTS bills (
   pdf_url       TEXT NOT NULL,
   pdf_hash      TEXT,                    -- DIP-provided pdf_hash
   text_chars    INTEGER,                 -- length of extracted text
-  -- analysis result:
-  risk          TEXT,                    -- 'hoch'|'mittel'|'niedrig'|NULL (=not analyzed)
-  summary       TEXT,                    -- 1-3 sentence German summary of the assessment
-  prompt_version TEXT,
-  model         TEXT,
-  analyzed_at   TEXT,
-  analysis_documents TEXT,               -- JSON array: documents the stored analysis read; NULL = none recorded
-  analysis_trace TEXT,                   -- trace of the call that produced it, relative to PIPELINE_RUNS_DIR; NULL = none
-  -- adversarial pass (independent of the analysis above):
-  redteam_summary TEXT,                  -- 1-3 sentence German summary of the pass
-  redteam_prompt_version TEXT,
-  redteam_model TEXT,
-  redteamed_at  TEXT,                    -- NULL = pass not run; set even when it found no exploit
-  redteam_documents TEXT,                -- JSON array: the Gesetzentwurf the stored pass read; NULL = none recorded
-  redteam_trace TEXT                     -- trace of the call that produced it, relative to PIPELINE_RUNS_DIR; NULL = none
+  analysis_id   INTEGER REFERENCES analyses(id),         -- current Lektor run; NULL = not analyzed
+  redteam_analysis_id INTEGER REFERENCES analyses(id)  -- current red-team run; NULL = pass not run
 );
+
+-- One row per run of either pass; a run that found nothing still has its row.
+CREATE TABLE IF NOT EXISTS analyses (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  bill_id        TEXT NOT NULL REFERENCES bills(id) ON DELETE CASCADE,
+  pass           TEXT NOT NULL,          -- 'lektor'|'redteam'
+  risk           TEXT,                   -- 'hoch'|'mittel'|'niedrig'; set for 'lektor', NULL for 'redteam'
+  summary        TEXT,                   -- 1-3 sentence German summary
+  prompt_version TEXT NOT NULL,
+  model          TEXT NOT NULL,
+  analyzed_at    TEXT NOT NULL,
+  analysis_documents TEXT,               -- JSON array: the documents this run read
+  analysis_trace TEXT,                   -- trace of the call, relative to PIPELINE_RUNS_DIR; NULL = none
+  CHECK ((pass = 'lektor') = (risk IS NOT NULL))
+);
+
+CREATE INDEX IF NOT EXISTS idx_analyses_bill_id ON analyses(bill_id, pass);
 
 CREATE TABLE IF NOT EXISTS findings (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   bill_id     TEXT NOT NULL REFERENCES bills(id) ON DELETE CASCADE,
+  analysis_id INTEGER REFERENCES analyses(id),  -- the Lektor run that produced it
   severity    TEXT NOT NULL,             -- 'hoch'|'mittel'|'niedrig'
   category    TEXT NOT NULL,             -- see analysis.schema.Category (6 craft + verfassungsrisiko|kompetenz)
   title       TEXT NOT NULL,             -- short German headline
@@ -65,6 +73,7 @@ CREATE INDEX IF NOT EXISTS idx_findings_bill_id ON findings(bill_id);
 CREATE TABLE IF NOT EXISTS exploits (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   bill_id     TEXT NOT NULL REFERENCES bills(id) ON DELETE CASCADE,
+  analysis_id INTEGER REFERENCES analyses(id),  -- the red-team run that produced it
   muster      TEXT NOT NULL,             -- see analysis.schema.Muster
   akteur      TEXT NOT NULL,             -- role, interest and capability
   titel       TEXT NOT NULL,             -- short German headline
@@ -101,21 +110,30 @@ CREATE TABLE IF NOT EXISTS bill_documents (
 # tests/test_db.py asserts the two stay in sync.
 _NON_RISK_BEARING_CATEGORIES = ("verfassungsrisiko", "kompetenz")
 
-# Columns of the bills table added after its first release; ``init_db`` adds
-# the ones a database file lacks.
-_ADDED_BILL_COLUMNS = [
-    "analysis_documents",
-    "analysis_trace",
-    "redteam_summary",
-    "redteam_prompt_version",
-    "redteam_model",
-    "redteamed_at",
-    "redteam_documents",
-    "redteam_trace",
-]
+# Result columns a database file older than the ``analyses`` table carries on
+# ``bills``; ``init_db`` moves them into runs and drops them. Each maps the
+# bills column to the ``analyses`` column it becomes.
+_LEGACY_LEKTOR_COLUMNS = {
+    "risk": "risk",
+    "summary": "summary",
+    "prompt_version": "prompt_version",
+    "model": "model",
+    "analyzed_at": "analyzed_at",
+    "analysis_documents": "analysis_documents",
+    "analysis_trace": "analysis_trace",
+}
+_LEGACY_REDTEAM_COLUMNS = {
+    "redteam_summary": "summary",
+    "redteam_prompt_version": "prompt_version",
+    "redteam_model": "model",
+    "redteamed_at": "analyzed_at",
+    "redteam_documents": "analysis_documents",
+    "redteam_trace": "analysis_trace",
+}
 
-# The same for the findings table. Each maps a key of a finding's ``location``
-# to its column and type.
+# Columns of the findings table added after its first release; ``init_db``
+# adds the ones a database file lacks. Each maps a key of a finding's
+# ``location`` to its column and type.
 _LOCATION_COLUMNS = {
     "document_id": ("quote_document_id", "TEXT"),
     "page": ("quote_page", "INTEGER"),
@@ -125,8 +143,7 @@ _LOCATION_COLUMNS = {
 }
 
 # Columns of the bills table that ``upsert_bill`` writes on insert/refresh.
-# Result columns are managed separately by ``mark_analyzed`` and
-# ``mark_redteamed``.
+# The run pointers are moved only by ``store_analysis`` and ``store_redteam``.
 _BILL_COLUMNS = [
     "id",
     "dokumentnummer",
@@ -141,6 +158,22 @@ _BILL_COLUMNS = [
     "pdf_hash",
     "text_chars",
 ]
+
+# A bill with its current run of each pass under the column names the bill
+# row carried before runs had a table of their own.
+_BILL_SELECT = """
+SELECT b.*,
+       a.risk, a.summary, a.prompt_version, a.model, a.analyzed_at,
+       a.analysis_documents, a.analysis_trace,
+       r.summary AS redteam_summary, r.prompt_version AS redteam_prompt_version,
+       r.model AS redteam_model, r.analyzed_at AS redteamed_at,
+       r.analysis_documents AS redteam_documents, r.analysis_trace AS redteam_trace
+"""
+_BILL_FROM = """
+FROM bills b
+LEFT JOIN analyses a ON a.id = b.analysis_id
+LEFT JOIN analyses r ON r.id = b.redteam_analysis_id
+"""
 
 
 def connect(db_path: str | None = None) -> sqlite3.Connection:
@@ -164,30 +197,100 @@ def connect(db_path: str | None = None) -> sqlite3.Connection:
     return conn
 
 
+def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
 def init_db(conn: sqlite3.Connection) -> None:
     """Create the tables if they do not already exist.
 
     ``CREATE TABLE IF NOT EXISTS`` never adds columns to an existing table, so
-    columns newer than a database file are added here.
+    columns newer than a database file are added here, and a file whose bills
+    still carry their results is migrated (see ``_migrate_to_analyses``).
     """
     conn.executescript(SCHEMA)
-    columns = {row["name"] for row in conn.execute("PRAGMA table_info(bills)")}
-    for column in _ADDED_BILL_COLUMNS:
-        if column not in columns:
-            conn.execute(f"ALTER TABLE bills ADD COLUMN {column} TEXT")
-    columns = {row["name"] for row in conn.execute("PRAGMA table_info(findings)")}
+    columns = _columns(conn, "findings")
     for column, sql_type in _LOCATION_COLUMNS.values():
         if column not in columns:
             conn.execute(f"ALTER TABLE findings ADD COLUMN {column} {sql_type}")
+    for table in ("findings", "exploits"):
+        if "analysis_id" not in _columns(conn, table):
+            conn.execute(
+                f"ALTER TABLE {table} ADD COLUMN analysis_id INTEGER REFERENCES analyses(id)"
+            )
     conn.commit()
+    if "analysis_id" not in _columns(conn, "bills"):
+        _migrate_to_analyses(conn)
+
+
+def _migrate_to_analyses(conn: sqlite3.Connection) -> None:
+    """Move every bill's results into ``analyses`` rows, in one transaction.
+
+    One ``lektor`` run per analyzed bill, one ``redteam`` run per bill the pass
+    ran on; findings and exploits are linked to them with their ids unchanged,
+    and the result columns are dropped from ``bills``.
+    """
+    conn.execute("BEGIN")
+    try:
+        columns = _columns(conn, "bills")
+        for column in {**_LEGACY_LEKTOR_COLUMNS, **_LEGACY_REDTEAM_COLUMNS}:
+            if column not in columns:
+                conn.execute(f"ALTER TABLE bills ADD COLUMN {column} TEXT")
+        conn.execute("ALTER TABLE bills ADD COLUMN analysis_id INTEGER REFERENCES analyses(id)")
+        conn.execute(
+            "ALTER TABLE bills ADD COLUMN redteam_analysis_id INTEGER REFERENCES analyses(id)"
+        )
+        runs = (
+            ("lektor", _LEGACY_LEKTOR_COLUMNS, "risk", "analysis_id", "findings"),
+            ("redteam", _LEGACY_REDTEAM_COLUMNS, "redteamed_at", "redteam_analysis_id", "exploits"),
+        )
+        for pass_, legacy, marker, pointer, rows in runs:
+            conn.execute(
+                f"INSERT INTO analyses (bill_id, pass, {', '.join(legacy.values())}) "
+                f"SELECT id, ?, {', '.join(legacy)} FROM bills "
+                f"WHERE {marker} IS NOT NULL ORDER BY id",
+                (pass_,),
+            )
+            conn.execute(
+                f"UPDATE bills SET {pointer} = (SELECT a.id FROM analyses a "
+                "WHERE a.bill_id = bills.id AND a.pass = ?)",
+                (pass_,),
+            )
+            conn.execute(
+                f"UPDATE {rows} SET analysis_id = "
+                f"(SELECT b.{pointer} FROM bills b WHERE b.id = {rows}.bill_id)"
+            )
+        for column in {**_LEGACY_LEKTOR_COLUMNS, **_LEGACY_REDTEAM_COLUMNS}:
+            conn.execute(f"ALTER TABLE bills DROP COLUMN {column}")
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+
+
+def backup(dest_dir: str = os.path.join("data", "backups")) -> str | None:
+    """Copy the database file to ``dest_dir/llm-lesung-<UTC stamp>.db``; returns its path.
+
+    ``None``, writing nothing, when there is no database file yet.
+    """
+    if not os.path.exists(config.DB_PATH):
+        return None
+    os.makedirs(dest_dir, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    path = os.path.join(dest_dir, f"llm-lesung-{stamp}.db")
+    conn = connect(config.DB_PATH)
+    try:
+        conn.execute("VACUUM INTO ?", (path,))
+    finally:
+        conn.close()
+    return path
 
 
 def upsert_bill(conn: sqlite3.Connection, bill: dict) -> None:
     """Insert or update the DIP-sourced columns of a bill.
 
-    Result columns (risk, summary, ``redteam_*``, ...) are left untouched so an
-    unchanged re-fetch never wipes an existing analysis. Missing keys default
-    to ``None``.
+    The run pointers are left untouched so an unchanged re-fetch never wipes an
+    existing analysis. Missing keys default to ``None``.
     """
     values = [bill.get(col) for col in _BILL_COLUMNS]
     placeholders = ", ".join("?" for _ in _BILL_COLUMNS)
@@ -199,71 +302,6 @@ def upsert_bill(conn: sqlite3.Connection, bill: dict) -> None:
         f"INSERT INTO bills ({columns}) VALUES ({placeholders}) "
         f"ON CONFLICT(id) DO UPDATE SET {updates}",
         values,
-    )
-    conn.commit()
-
-
-def replace_findings(
-    conn: sqlite3.Connection, bill_id: str, findings: list[dict]
-) -> None:
-    """Replace all findings for a bill wholesale (idempotent re-analysis).
-
-    A finding's optional ``location`` (``document_id``, ``page``, ``before``,
-    ``match``, ``after``) says where its quote stands.
-    """
-    location_columns = [column for column, _ in _LOCATION_COLUMNS.values()]
-    columns = ["bill_id", "severity", "category", "title", "description", "quote"]
-    columns += location_columns
-    conn.execute("DELETE FROM findings WHERE bill_id = ?", (bill_id,))
-    conn.executemany(
-        f"INSERT INTO findings ({', '.join(columns)}) "
-        f"VALUES ({', '.join('?' for _ in columns)})",
-        [
-            (
-                bill_id,
-                f.get("severity"),
-                f.get("category"),
-                f.get("title"),
-                f.get("description"),
-                f.get("quote"),
-                *((f.get("location") or {}).get(key) for key in _LOCATION_COLUMNS),
-            )
-            for f in findings
-        ],
-    )
-    conn.commit()
-
-
-def mark_analyzed(
-    conn: sqlite3.Connection,
-    bill_id: str,
-    risk: str,
-    summary: str,
-    prompt_version: str,
-    model: str,
-    documents: list[dict],
-    trace: str | None = None,
-) -> None:
-    """Record analysis metadata on a bill; sets ``analyzed_at`` to now (UTC).
-
-    ``documents`` lists the documents the analysis read (see
-    ``analysis_documents`` in the schema) and ``trace`` the trace file of the
-    call that produced it; both are stored in the same statement as the result
-    so they cannot drift apart.
-    """
-    conn.execute(
-        "UPDATE bills SET risk = ?, summary = ?, prompt_version = ?, model = ?, "
-        "analysis_documents = ?, analysis_trace = ?, analyzed_at = datetime('now') "
-        "WHERE id = ?",
-        (
-            risk,
-            summary,
-            prompt_version,
-            model,
-            json.dumps(documents, ensure_ascii=False),
-            trace,
-            bill_id,
-        ),
     )
     conn.commit()
 
@@ -280,52 +318,129 @@ _EXPLOIT_COLUMNS = [
 ]
 
 
-def replace_exploits(
-    conn: sqlite3.Connection, bill_id: str, exploits: list[dict]
-) -> None:
-    """Replace all exploits for a bill wholesale (idempotent re-run)."""
-    conn.execute("DELETE FROM exploits WHERE bill_id = ?", (bill_id,))
-    columns = ", ".join(_EXPLOIT_COLUMNS)
-    placeholders = ", ".join("?" for _ in _EXPLOIT_COLUMNS)
-    conn.executemany(
-        f"INSERT INTO exploits (bill_id, schritte_json, {columns}) "
-        f"VALUES (?, ?, {placeholders})",
-        [
-            [bill_id, json.dumps(e.get("schritte"), ensure_ascii=False)]
-            + [e.get(col) for col in _EXPLOIT_COLUMNS]
-            for e in exploits
-        ],
+def _insert_run(
+    conn: sqlite3.Connection,
+    bill_id: str,
+    pass_: str,
+    risk: str | None,
+    summary: str,
+    prompt_version: str,
+    model: str,
+    documents: list[dict],
+    trace: str | None,
+) -> int:
+    cursor = conn.execute(
+        "INSERT INTO analyses (bill_id, pass, risk, summary, prompt_version, model, "
+        "analyzed_at, analysis_documents, analysis_trace) "
+        "VALUES (?, ?, ?, ?, ?, ?, datetime('now'), ?, ?)",
+        (
+            bill_id,
+            pass_,
+            risk,
+            summary,
+            prompt_version,
+            model,
+            json.dumps(documents, ensure_ascii=False),
+            trace,
+        ),
     )
-    conn.commit()
+    return cursor.lastrowid
 
 
-def mark_redteamed(
+def store_analysis(
+    conn: sqlite3.Connection,
+    bill_id: str,
+    risk: str,
+    summary: str,
+    prompt_version: str,
+    model: str,
+    documents: list[dict],
+    findings: list[dict],
+    trace: str | None = None,
+) -> int:
+    """Store a Lektor run with its findings and make it the bill's current one.
+
+    ``documents`` lists the documents the run read (``analysis_documents``),
+    ``trace`` the trace file of the call; ``analyzed_at`` is now (UTC). A
+    finding's optional ``location`` (``document_id``, ``page``, ``before``,
+    ``match``, ``after``) says where its quote stands. Earlier runs and their
+    findings are kept. One transaction; returns the run's id.
+    """
+    with conn:
+        analysis_id = _insert_run(
+            conn, bill_id, "lektor", risk, summary, prompt_version, model, documents, trace
+        )
+        location_columns = [column for column, _ in _LOCATION_COLUMNS.values()]
+        columns = ["bill_id", "analysis_id", "severity", "category", "title", "description", "quote"]
+        columns += location_columns
+        conn.executemany(
+            f"INSERT INTO findings ({', '.join(columns)}) "
+            f"VALUES ({', '.join('?' for _ in columns)})",
+            [
+                (
+                    bill_id,
+                    analysis_id,
+                    f.get("severity"),
+                    f.get("category"),
+                    f.get("title"),
+                    f.get("description"),
+                    f.get("quote"),
+                    *((f.get("location") or {}).get(key) for key in _LOCATION_COLUMNS),
+                )
+                for f in findings
+            ],
+        )
+        conn.execute("UPDATE bills SET analysis_id = ? WHERE id = ?", (analysis_id, bill_id))
+    return analysis_id
+
+
+def store_redteam(
     conn: sqlite3.Connection,
     bill_id: str,
     summary: str,
     prompt_version: str,
     model: str,
     documents: list[dict],
+    exploits: list[dict],
     trace: str | None = None,
-) -> None:
-    """Record the adversarial pass on a bill; sets ``redteamed_at`` to now (UTC).
+) -> int:
+    """Store a red-team run with its exploits and make it the bill's current one.
 
-    ``documents`` lists what the pass read, in the shape of
-    ``analysis_documents``, and ``trace`` the trace file of the call. The
-    analysis columns are not touched.
+    Like ``store_analysis``; the bill's Lektor run is not touched. A run
+    without exploits is stored too. One transaction; returns the run's id.
     """
-    conn.execute(
-        "UPDATE bills SET redteam_summary = ?, redteam_prompt_version = ?, "
-        "redteam_model = ?, redteam_documents = ?, redteam_trace = ?, "
-        "redteamed_at = datetime('now') WHERE id = ?",
-        (
-            summary,
-            prompt_version,
-            model,
-            json.dumps(documents, ensure_ascii=False),
-            trace,
-            bill_id,
-        ),
+    with conn:
+        analysis_id = _insert_run(
+            conn, bill_id, "redteam", None, summary, prompt_version, model, documents, trace
+        )
+        columns = ", ".join(_EXPLOIT_COLUMNS)
+        placeholders = ", ".join("?" for _ in _EXPLOIT_COLUMNS)
+        conn.executemany(
+            f"INSERT INTO exploits (bill_id, analysis_id, schritte_json, {columns}) "
+            f"VALUES (?, ?, ?, {placeholders})",
+            [
+                [bill_id, analysis_id, json.dumps(e.get("schritte"), ensure_ascii=False)]
+                + [e.get(col) for col in _EXPLOIT_COLUMNS]
+                for e in exploits
+            ],
+        )
+        conn.execute(
+            "UPDATE bills SET redteam_analysis_id = ? WHERE id = ?", (analysis_id, bill_id)
+        )
+    return analysis_id
+
+
+def update_finding_locations(
+    conn: sqlite3.Connection, locations: list[tuple[int, dict | None]]
+) -> None:
+    """Set where each finding's quote stands: ``(finding_id, location or None)`` pairs."""
+    sets = ", ".join(f"{column} = ?" for column, _ in _LOCATION_COLUMNS.values())
+    conn.executemany(
+        f"UPDATE findings SET {sets} WHERE id = ?",
+        [
+            (*((location or {}).get(key) for key in _LOCATION_COLUMNS), finding_id)
+            for finding_id, location in locations
+        ],
     )
     conn.commit()
 
@@ -387,7 +502,8 @@ def list_bills(
 ) -> tuple[list[dict], int]:
     """Return a page of bills (with finding counts) and the total match count.
 
-    Each row carries ``finding_count`` (all findings) plus the breakdown the
+    Each row carries the bill's current runs (see ``get_bill``),
+    ``finding_count`` (all findings of the current Lektor run) plus the breakdown the
     list page shows: ``findings_hoch``/``findings_mittel``/``findings_niedrig``
     over the risk-bearing categories only, so they reconcile with ``risk``, and
     ``findings_verfassung`` for the categories excluded from it.
@@ -401,7 +517,7 @@ def list_bills(
     where = []
     params: list = []
     if risk is not None:
-        where.append("b.risk = ?")
+        where.append("a.risk = ?")
         params.append(risk)
     if status is not None:
         where.append("b.status = ?")
@@ -414,13 +530,13 @@ def list_bills(
     if verfassung:
         where.append(
             "EXISTS (SELECT 1 FROM findings v WHERE v.bill_id = b.id "
-            f"AND v.category IN ({cats}))"
+            f"AND v.analysis_id = b.analysis_id AND v.category IN ({cats}))"
         )
         params.extend(_NON_RISK_BEARING_CATEGORIES)
     where_sql = ("WHERE " + " AND ".join(where)) if where else ""
 
     total = conn.execute(
-        f"SELECT COUNT(*) FROM bills b {where_sql}", params
+        f"SELECT COUNT(*) {_BILL_FROM} {where_sql}", params
     ).fetchone()[0]
 
     page = max(1, page)
@@ -431,7 +547,7 @@ def list_bills(
     cat_params = list(_NON_RISK_BEARING_CATEGORIES) * 4
     rows = conn.execute(
         f"""
-        SELECT b.*,
+        {_BILL_SELECT},
                COUNT(f.id) AS finding_count,
                SUM(CASE WHEN f.category NOT IN ({cats})
                          AND f.severity = 'hoch' THEN 1 ELSE 0 END) AS findings_hoch,
@@ -441,8 +557,8 @@ def list_bills(
                          AND f.severity = 'niedrig' THEN 1 ELSE 0 END) AS findings_niedrig,
                SUM(CASE WHEN f.category IN ({cats})
                         THEN 1 ELSE 0 END) AS findings_verfassung
-        FROM bills b
-        LEFT JOIN findings f ON f.bill_id = b.id
+        {_BILL_FROM}
+        LEFT JOIN findings f ON f.bill_id = b.id AND f.analysis_id = b.analysis_id
         {where_sql}
         GROUP BY b.id
         ORDER BY b.aktualisiert DESC, b.datum DESC, b.id DESC
@@ -464,14 +580,14 @@ def bill_ids(conn: sqlite3.Connection) -> list[str]:
 def sitemap_bills(conn: sqlite3.Connection) -> list[dict]:
     """Every analyzed bill's ``id`` and ``lastmod``, newest first.
 
-    ``lastmod`` is the latest date (``YYYY-MM-DD``) among the analysis, the
-    adversarial pass and DIP's ``aktualisiert`` — what changes the bill's page.
+    ``lastmod`` is the latest date (``YYYY-MM-DD``) among the current analysis,
+    the current adversarial pass and DIP's ``aktualisiert`` — what changes the bill's page.
     The columns store different timestamp formats, so only their dates are compared.
     """
     rows = conn.execute(
-        "SELECT id, MAX(substr(analyzed_at, 1, 10), substr(COALESCE(redteamed_at, ''), 1, 10),"
-        " substr(COALESCE(aktualisiert, ''), 1, 10)) AS lastmod "
-        "FROM bills WHERE risk IS NOT NULL ORDER BY lastmod DESC, id DESC"
+        "SELECT b.id, MAX(substr(a.analyzed_at, 1, 10), substr(COALESCE(r.analyzed_at, ''), 1, 10),"
+        f" substr(COALESCE(b.aktualisiert, ''), 1, 10)) AS lastmod {_BILL_FROM}"
+        "WHERE b.analysis_id IS NOT NULL ORDER BY lastmod DESC, b.id DESC"
     ).fetchall()
     return [dict(r) for r in rows]
 
@@ -479,46 +595,71 @@ def sitemap_bills(conn: sqlite3.Connection) -> list[dict]:
 def get_bill_head(conn: sqlite3.Connection, bill_id: str) -> dict | None:
     """What a bill page's ``<head>`` shows: number, title, risk, summary."""
     row = conn.execute(
-        "SELECT dokumentnummer, titel, risk, summary FROM bills WHERE id = ?", (bill_id,)
+        f"SELECT b.dokumentnummer, b.titel, a.risk, a.summary {_BILL_FROM} WHERE b.id = ?",
+        (bill_id,),
     ).fetchone()
     return dict(row) if row else None
 
 
-def get_bill(conn: sqlite3.Connection, bill_id: str) -> dict | None:
+def get_bill(
+    conn: sqlite3.Connection,
+    bill_id: str,
+    analysis_id: int | None = None,
+    redteam_id: int | None = None,
+) -> dict | None:
     """Return a bill with ``findings``, ``exploits`` and ``related_documents``, or ``None``.
 
+    Shows the bill's current run of each pass, or the Lektor run
+    ``analysis_id`` and the red-team run ``redteam_id`` when given; ``None``
+    when a given id is not a run of this bill and pass. The Lektor run's
+    fields keep their names (``risk``, ``summary``, ``analyzed_at``, ...), the
+    red-team run's are ``redteam_*`` (``redteamed_at`` for its time);
+    ``analysis_id`` and ``redteam_analysis_id`` name the runs shown (``None`` =
+    not run). Findings and exploits are those of these runs.
     ``analysis_documents`` and ``redteam_documents`` are parsed into lists
-    (``[]`` when none recorded), and each exploit's ``schritte`` likewise. Each
-    finding carries ``location``: where its quote stands, or ``None``. The
-    ``id`` of a finding or exploit lasts only until its bill's next replace.
+    (``[]`` when none recorded), and each exploit's ``schritte`` likewise.
+    Each finding carries ``location``: where its quote stands, or ``None``.
     """
-    row = conn.execute("SELECT * FROM bills WHERE id = ?", (bill_id,)).fetchone()
+    joins, params = [], []
+    for alias, pointer, run_id, run_pass in (
+        ("a", "analysis_id", analysis_id, "lektor"),
+        ("r", "redteam_analysis_id", redteam_id, "redteam"),
+    ):
+        if run_id is None:
+            joins.append(f"LEFT JOIN analyses {alias} ON {alias}.id = b.{pointer}")
+        else:
+            joins.append(f"JOIN analyses {alias} ON {alias}.id = ? AND {alias}.bill_id = b.id "
+                         f"AND {alias}.pass = '{run_pass}'")
+            params.append(run_id)
+    row = conn.execute(
+        f"{_BILL_SELECT} FROM bills b {' '.join(joins)} WHERE b.id = ?", (*params, bill_id)
+    ).fetchone()
     if row is None:
         return None
     bill = dict(row)
+    if analysis_id is not None:
+        bill["analysis_id"] = analysis_id
+    if redteam_id is not None:
+        bill["redteam_analysis_id"] = redteam_id
     for key in ("analysis_documents", "redteam_documents"):
         bill[key] = json.loads(bill[key]) if bill.get(key) else []
     location_columns = ", ".join(column for column, _ in _LOCATION_COLUMNS.values())
     finding_rows = conn.execute(
         f"SELECT id, severity, category, title, description, quote, {location_columns} "
-        "FROM findings WHERE bill_id = ? ORDER BY id",
-        (bill_id,),
+        "FROM findings WHERE bill_id = ? AND analysis_id IS ? ORDER BY id",
+        (bill_id, bill["analysis_id"]),
     ).fetchall()
     bill["findings"] = [
         {
             **{key: f[key] for key in ("id", "severity", "category", "title", "description", "quote")},
-            "location": (
-                {key: f[column] for key, (column, _) in _LOCATION_COLUMNS.items()}
-                if f["quote_page"] is not None
-                else None
-            ),
+            "location": _location(f),
         }
         for f in finding_rows
     ]
     exploit_rows = conn.execute(
         f"SELECT id, schritte_json, {', '.join(_EXPLOIT_COLUMNS)} "
-        "FROM exploits WHERE bill_id = ? ORDER BY id",
-        (bill_id,),
+        "FROM exploits WHERE bill_id = ? AND analysis_id IS ? ORDER BY id",
+        (bill_id, bill["redteam_analysis_id"]),
     ).fetchall()
     bill["exploits"] = [
         {"id": e["id"], **{col: e[col] for col in _EXPLOIT_COLUMNS},
@@ -529,46 +670,143 @@ def get_bill(conn: sqlite3.Connection, bill_id: str) -> dict | None:
     return bill
 
 
+def current_runs(conn: sqlite3.Connection, bill_id: str) -> dict:
+    """The bill's current run of each pass: ``{"analysis": id, "redteam": id}`` (``None`` = not run)."""
+    row = conn.execute(
+        "SELECT analysis_id, redteam_analysis_id FROM bills WHERE id = ?", (bill_id,)
+    ).fetchone()
+    return {"analysis": row[0] if row else None, "redteam": row[1] if row else None}
+
+
+def bill_analyses(conn: sqlite3.Connection, bill_id: str) -> list[dict]:
+    """A bill's runs of both passes, Lektor first, each pass newest first.
+
+    Each carries ``id``, ``pass``, ``analyzed_at``, ``model``,
+    ``prompt_version``, ``risk`` (``None`` for red-team runs) and
+    ``finding_count``: its findings, or for a red-team run its exploits.
+    """
+    rows = conn.execute(
+        "SELECT a.id, a.pass, a.analyzed_at, a.model, a.prompt_version, a.risk, "
+        "CASE a.pass WHEN 'lektor' "
+        "  THEN (SELECT COUNT(*) FROM findings f WHERE f.analysis_id = a.id) "
+        "  ELSE (SELECT COUNT(*) FROM exploits e WHERE e.analysis_id = a.id) END AS finding_count "
+        "FROM analyses a WHERE a.bill_id = ? "
+        "ORDER BY a.pass = 'redteam', a.analyzed_at DESC, a.id DESC",
+        (bill_id,),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def _location(row: sqlite3.Row) -> dict | None:
+    """Where a finding row's quote stands, or ``None`` when not located."""
+    if row["quote_page"] is None:
+        return None
+    return {key: row[column] for key, (column, _) in _LOCATION_COLUMNS.items()}
+
+
 def get_feedback_target(conn: sqlite3.Connection, kind: str, target_id: int) -> dict | None:
     """What a piece of feedback is about: one finding or exploit plus the run that produced it.
 
     ``kind`` is ``"finding"`` or ``"exploit"``. The result is self-contained,
-    because the row itself is gone after the bill's next analysis; ``trace``
-    names the trace of the call that produced it (relative to
-    ``PIPELINE_RUNS_DIR``), which holds that call's full input.
+    so a record stays readable without the database; ``current`` says whether
+    the run is the bill's current one, and ``trace`` names the trace of the
+    call (relative to ``PIPELINE_RUNS_DIR``), which holds that call's full input.
     """
     if kind == "finding":
         sql = (
-            "SELECT b.id AS bill_id, b.dokumentnummer, f.category, f.severity, f.title, f.quote, "
-            "b.prompt_version, b.model, b.analyzed_at, b.analysis_trace AS trace "
-            "FROM findings f JOIN bills b ON b.id = f.bill_id WHERE f.id = ?"
+            "SELECT b.id AS bill_id, b.dokumentnummer, f.id AS finding_id, f.category, "
+            "f.severity, f.title, f.quote, x.id AS analysis_id, x.prompt_version, x.model, "
+            "x.analyzed_at, x.analysis_trace AS trace, x.id IS b.analysis_id AS current "
+            "FROM findings f JOIN analyses x ON x.id = f.analysis_id "
+            "JOIN bills b ON b.id = f.bill_id WHERE f.id = ?"
         )
     else:
         sql = (
-            "SELECT b.id AS bill_id, b.dokumentnummer, e.muster AS category, e.severity, "
-            "e.titel AS title, e.quote, b.redteam_prompt_version AS prompt_version, "
-            "b.redteam_model AS model, b.redteamed_at AS analyzed_at, "
-            "b.redteam_trace AS trace "
-            "FROM exploits e JOIN bills b ON b.id = e.bill_id WHERE e.id = ?"
+            "SELECT b.id AS bill_id, b.dokumentnummer, e.id AS exploit_id, "
+            "e.muster AS category, e.severity, e.titel AS title, e.quote, "
+            "x.id AS analysis_id, x.prompt_version, x.model, x.analyzed_at, "
+            "x.analysis_trace AS trace, x.id IS b.redteam_analysis_id AS current "
+            "FROM exploits e JOIN analyses x ON x.id = e.analysis_id "
+            "JOIN bills b ON b.id = e.bill_id WHERE e.id = ?"
         )
     row = conn.execute(sql, (target_id,)).fetchone()
-    return dict(row) if row else None
+    if row is None:
+        return None
+    return {**dict(row), "current": bool(row["current"])}
+
+
+def lektor_runs(conn: sqlite3.Connection) -> list[dict]:
+    """Every Lektor run, newest bill first: ``id``, ``bill_id``, ``dokumentnummer``,
+    ``analysis_documents`` (parsed) and ``findings`` (``id``, ``quote``)."""
+    runs = conn.execute(
+        "SELECT a.id, a.bill_id, b.dokumentnummer, a.analysis_documents FROM analyses a "
+        "JOIN bills b ON b.id = a.bill_id WHERE a.pass = 'lektor' "
+        "ORDER BY b.aktualisiert DESC, b.datum DESC, b.id DESC, a.id DESC"
+    ).fetchall()
+    result = []
+    for run in runs:
+        findings = conn.execute(
+            "SELECT id, quote FROM findings WHERE analysis_id = ? ORDER BY id", (run["id"],)
+        ).fetchall()
+        result.append({
+            **dict(run),
+            "analysis_documents": json.loads(run["analysis_documents"] or "[]"),
+            "findings": [dict(f) for f in findings],
+        })
+    return result
+
+
+def find_findings(
+    conn: sqlite3.Connection,
+    bill_id: str,
+    finding_id: int | None,
+    title: str,
+    quote: str | None,
+) -> list[dict]:
+    """A bill's findings, from any Lektor run, with id ``finding_id`` or exactly ``title`` and ``quote``.
+
+    Newest run first. Each carries ``id``, ``title``, ``quote``, ``location``
+    and its run's ``analysis_id``, ``analyzed_at``, ``model``,
+    ``prompt_version``, ``analysis_documents`` (parsed) and ``current``.
+    """
+    location_columns = ", ".join(column for column, _ in _LOCATION_COLUMNS.values())
+    rows = conn.execute(
+        f"SELECT f.id, f.title, f.quote, {location_columns}, a.id AS analysis_id, "
+        "a.analyzed_at, a.model, a.prompt_version, a.analysis_documents, "
+        "a.id IS b.analysis_id AS current "
+        "FROM findings f JOIN analyses a ON a.id = f.analysis_id JOIN bills b ON b.id = f.bill_id "
+        "WHERE f.bill_id = ? AND (f.id IS ? OR (f.title = ? AND f.quote IS ?)) "
+        "ORDER BY a.analyzed_at DESC, a.id DESC, f.id",
+        (bill_id, finding_id, title, quote),
+    ).fetchall()
+    return [
+        {
+            **{key: r[key] for key in ("id", "title", "quote", "analysis_id", "analyzed_at",
+                                       "model", "prompt_version")},
+            "location": _location(r),
+            "analysis_documents": json.loads(r["analysis_documents"] or "[]"),
+            "current": bool(r["current"]),
+        }
+        for r in rows
+    ]
 
 
 def counts(conn: sqlite3.Connection) -> dict:
-    """Aggregate bill counts by risk plus ``unanalysiert`` and ``total``.
+    """Aggregate bill counts by the current run's risk plus ``unanalysiert`` and ``total``.
 
-    ``verfassung`` counts the bills with a finding in the categories excluded
-    from ``risk``; it overlaps the risk counts.
+    ``verfassung`` counts the bills whose current run has a finding in the
+    categories excluded from ``risk``; it overlaps the risk counts.
     """
     result = {"hoch": 0, "mittel": 0, "niedrig": 0, "unanalysiert": 0, "total": 0}
     cats = ", ".join("?" for _ in _NON_RISK_BEARING_CATEGORIES)
     result["verfassung"] = conn.execute(
-        f"SELECT COUNT(DISTINCT bill_id) FROM findings WHERE category IN ({cats})",
+        "SELECT COUNT(DISTINCT b.id) FROM findings f "
+        "JOIN bills b ON b.id = f.bill_id AND f.analysis_id = b.analysis_id "
+        f"WHERE f.category IN ({cats})",
         _NON_RISK_BEARING_CATEGORIES,
     ).fetchone()[0]
     for row in conn.execute(
-        "SELECT risk, COUNT(*) AS n FROM bills GROUP BY risk"
+        f"SELECT a.risk, COUNT(*) AS n {_BILL_FROM} GROUP BY a.risk"
     ).fetchall():
         risk, n = row["risk"], row["n"]
         if risk in ("hoch", "mittel", "niedrig"):

@@ -221,18 +221,19 @@ def summarize(rows: list[dict]) -> dict:
 
 
 def db_runs(conn: sqlite3.Connection, docs: set[str]) -> dict[tuple[str, str], list[dict]]:
-    """The stored analysis of every Lektor document that has one, with the
+    """The current analysis of every Lektor document that has one, with the
     Beschlussempfehlungen it read."""
     runs: dict[tuple[str, str], list[dict]] = {}
     bills = conn.execute(
-        "SELECT id, dokumentnummer, prompt_version, model, analysis_documents FROM bills "
-        "WHERE risk IS NOT NULL ORDER BY analyzed_at").fetchall()
+        "SELECT b.id, b.dokumentnummer, a.id AS analysis_id, a.prompt_version, a.model, "
+        "a.analysis_documents FROM bills b JOIN analyses a ON a.id = b.analysis_id "
+        "ORDER BY a.analyzed_at").fetchall()
     for bill in bills:
         if bill["dokumentnummer"] not in docs:
             continue
         findings = [dict(f) for f in conn.execute(
-            "SELECT category, title, quote FROM findings WHERE bill_id = ? ORDER BY id",
-            (bill["id"],))]
+            "SELECT category, title, quote FROM findings WHERE analysis_id = ? ORDER BY id",
+            (bill["analysis_id"],))]
         # Ordered by analysis time, so a re-analysed Drucksache keeps its latest.
         runs[("lektor", bill["dokumentnummer"])] = [{
             "label": bill["dokumentnummer"], "prompt_version": bill["prompt_version"],
@@ -257,7 +258,9 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
 
     cases = [c for path in FILES["lektor"] for c in load(path)]
-    runs = db_runs(db.connect(), {c["doc"] for c in cases})
+    conn = db.connect()
+    db.init_db(conn)
+    runs = db_runs(conn, {c["doc"] for c in cases})
 
     rows = score(cases, runs, near=args.near, manifest=load_manifest())
     summary = summarize(rows)

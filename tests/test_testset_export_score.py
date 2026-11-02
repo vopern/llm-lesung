@@ -114,7 +114,7 @@ def test_db_runs_lists_the_beschlussempfehlungen_an_analysis_read():
                                ("2", [])):
         db.upsert_bill(conn, {"id": bill_id, "dokumentnummer": f"21/53{6 + int(bill_id)}",
                               "wahlperiode": 21, "titel": "t", "pdf_url": "u"})
-        db.mark_analyzed(conn, bill_id, "niedrig", "s", "v7", "m", documents)
+        db.store_analysis(conn, bill_id, "niedrig", "s", "v7", "m", documents, [])
     runs = score.db_runs(conn, {"21/537", "21/538"})
     assert runs[("lektor", "21/537")][0]["beschlussempfehlungen"] == ["21/900"]
     assert runs[("lektor", "21/538")][0]["beschlussempfehlungen"] == []

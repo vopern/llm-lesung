@@ -60,7 +60,7 @@ start: ``errors.jsonl`` and ``traces/``, one trace per Claude call
 (``21-1234.jsonl``, ``21-1234.attempt-2.jsonl`` for a retry; the Bestandsrecht
 selection as ``21-1234.select.jsonl``), and with the Bestandsrecht context on
 ``bestandsrecht/21-1234.json``: what was selected, resolved, fetched and fed. A
-stored analysis names its trace in ``bills.analysis_trace``.
+stored analysis names its trace in ``analyses.analysis_trace``.
 """
 
 import argparse
@@ -695,8 +695,7 @@ def run(
 
             analysis = outcome["analysis"]
             risk = outcome["risk"]
-            db.replace_findings(conn, bill_id, outcome["findings"])
-            db.mark_analyzed(
+            db.store_analysis(
                 conn,
                 bill_id,
                 risk,
@@ -704,6 +703,7 @@ def run(
                 config.PROMPT_VERSION,
                 config.ANALYSIS_MODEL,
                 outcome["documents"],
+                outcome["findings"],
                 trace=outcome.get("trace"),
             )
             analyzed += 1

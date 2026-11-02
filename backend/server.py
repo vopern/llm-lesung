@@ -10,9 +10,9 @@ hand-picked findings in ``HIGHLIGHTS_FILE``. Its one write is reader feedback, a
 
 Endpoints:
 - ``GET /api/bills``      paginated, filterable list of bills, with the overall counts and statuses
-- ``GET /api/bills/{id}`` full bill incl. findings, exploits, analyzed and related documents (404 if unknown)
+- ``GET /api/bills/{id}`` full bill incl. findings, exploits, analyzed and related documents and its runs (404 if unknown); ``?analysis=``/``?redteam=`` pick a run
 - ``GET /api/operator``   the operator details for the Impressum and the Datenschutzerklärung (or null)
-- ``GET /api/highlights`` the hand-picked findings, each with the id of its stored match (or null)
+- ``GET /api/highlights`` the hand-picked findings, each linked to its current match or the earlier analysis holding it
 - ``GET /api/eval``       the HTML evaluation reports, with title and modification time
 - ``GET /api/eval/reports/{path}``   one of those reports
 - ``POST /api/feedback``  a reader's verdict on one finding or exploit
@@ -149,18 +149,26 @@ def api_bills(
 
 @app.get("/api/bills/{bill_id}")
 def api_bill(
-    bill_id: str, conn: sqlite3.Connection = Depends(get_conn)
+    bill_id: str,
+    analysis: int | None = None,
+    redteam: int | None = None,
+    conn: sqlite3.Connection = Depends(get_conn),
 ) -> dict:
     """Full bill with findings, exploits, ``analysis_documents`` and ``related_documents``; 404 if unknown.
 
+    Shows the current run of each pass, or the Lektor run ``analysis`` and the
+    red-team run ``redteam`` (404 when not a run of this bill and pass).
+    ``current`` names the current runs, ``analyses`` lists every run.
     ``analysis_trace`` and ``redteam_trace`` name files that exist only where
     the passes ran.
     """
-    bill = db.get_bill(conn, bill_id)
+    bill = db.get_bill(conn, bill_id, analysis, redteam)
     if bill is None:
         raise HTTPException(status_code=404, detail="Bill not found")
     bill.pop("analysis_trace", None)
     bill.pop("redteam_trace", None)
+    bill["current"] = db.current_runs(conn, bill_id)
+    bill["analyses"] = db.bill_analyses(conn, bill_id)
     return bill
 
 
@@ -203,8 +211,10 @@ def api_operator() -> dict | None:
 
 
 # --- Highlights ---------------------------------------------------------------
-# Each entry carries its own copy of the finding. It links to the stored finding
-# only while the bill's current analysis has one with exactly that title and quote.
+# Each entry carries its own copy of the finding and may name the stored one by
+# ``finding_id``. It links to the finding in the bill's current analysis (by id,
+# else by exactly that title and quote), else names the earlier analysis that
+# holds it, else only shows the copy.
 
 _SEVERITIES = ("hoch", "mittel", "niedrig")
 
@@ -264,11 +274,7 @@ def _highlights(conn: sqlite3.Connection) -> list[dict]:
             log.warning("Ignoring highlight %r: no headline, no finding or unknown bill",
                         entry.get("bill_id"))
             continue
-        finding_id = next(
-            (f["id"] for f in bill["findings"]
-             if f["title"] == finding["title"] and f["quote"] == finding["quote"]),
-            None,
-        )
+        finding_id, earlier = _highlight_match(conn, bill["id"], entry.get("finding_id"), finding)
         highlights.append({
             "bill_id": bill["id"],
             "dokumentnummer": bill["dokumentnummer"],
@@ -280,13 +286,43 @@ def _highlights(conn: sqlite3.Connection) -> list[dict]:
             "media": _highlight_media(entry.get("media")),
             "finding": finding,
             "finding_id": finding_id,
+            "earlier": earlier,
         })
     return highlights
 
 
+def _highlight_match(
+    conn: sqlite3.Connection, bill_id: str, raw_id, finding: dict
+) -> tuple[int | None, dict | None]:
+    """``(finding_id, earlier)`` for an entry: the current finding it links to, else
+    the earlier run holding it (by id, else the newest by title and quote)."""
+    wanted = raw_id if isinstance(raw_id, int) and not isinstance(raw_id, bool) else None
+    matches = db.find_findings(conn, bill_id, wanted, finding["title"], finding["quote"])
+    current = [m for m in matches if m["current"]]
+    by_id = [m for m in current if m["id"] == wanted] or current
+    if by_id:
+        return by_id[0]["id"], None
+    earlier = next((m for m in matches if m["id"] == wanted), matches[0] if matches else None)
+    if earlier is None:
+        return None, None
+    location = earlier["location"]
+    pdf_url = next(
+        (d.get("pdf_url") for d in earlier["analysis_documents"]
+         if location and d.get("document_id") == location["document_id"]),
+        None,
+    )
+    return None, {
+        "finding_id": earlier["id"],
+        **{key: earlier[key] for key in ("analysis_id", "analyzed_at", "model", "prompt_version")},
+        "location": location,
+        "pdf_url": pdf_url,
+    }
+
+
 @app.get("/api/highlights")
 def api_highlights(conn: sqlite3.Connection = Depends(get_conn)) -> list[dict]:
-    """The hand-picked findings, each with its bill and the id of the stored finding it matches (or null)."""
+    """The hand-picked findings, each with its bill, the id of the current finding it
+    matches (or null) and, failing that, the earlier analysis holding it (or null)."""
     return _highlights(conn)
 
 
@@ -302,7 +338,7 @@ class FeedbackIn(BaseModel):
 
 @app.post("/api/feedback", status_code=201)
 def api_feedback(body: FeedbackIn, conn: sqlite3.Connection = Depends(get_conn)) -> dict:
-    """Record a verdict on one finding or exploit; 404 if it no longer exists.
+    """Record a verdict on one finding or exploit, of any run; 404 if unknown.
 
     The record describes its target from the database, never from the request,
     and holds nothing about the sender.

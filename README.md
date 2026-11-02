@@ -45,7 +45,7 @@ Requires Python 3.13 + [uv](https://docs.astral.sh/uv/) and Node 22 + npm.
 
 The most common operations are wrapped in a `Makefile`: `make setup`, `make test`,
 `make pipeline LIMIT=20`, `make pipeline-all`, `make locate-quotes` (page links for the
-findings already stored, no Claude call), `make redteam LIMIT=20`,
+findings already stored, no Claude call), `make backup-db`, `make redteam LIMIT=20`,
 `make review LIMIT=10 REVIEW_ARGS="--min-severity hoch"`, `make serve` (build + run on :8000),
 `make dev` (hot reload). The sections below show the underlying commands.
 
@@ -78,7 +78,7 @@ SDK): a local `claude login` (claude.ai subscription) works with no configuratio
 | `BESTANDSRECHT_CONTEXT` | No | `off` | `on` feeds the existing law the draft amends or cites after the draft (see below). |
 | `LLM_LESUNG_DB` | No | `./data/llm-lesung.db` | Path to the SQLite database file. |
 | `OPERATOR_FILE` | No | `./data/operator.json` | Operator details as JSON `{"name", "address": [lines], "email"}`, all optional (template: `operator-example.json`): name + address show the Impressum (footer link, Datenschutzerklärung), email the contact links. Missing file: none of these. `make push-operator` copies it to the instance. |
-| `HIGHLIGHTS_FILE` | No | `./data/highlights.json` | Hand-picked findings for the Fundstücke page, a JSON array (template: `highlights-example.json`) of `{"bill_id", "finding", "headline", "why", "added", "media": [{"outlet", "title", "url", "date"}]}`. `finding` is a copy of the finding (`{"severity", "category", "title", "quote", "analyzed_at"}`); the page links to it while the stored analysis has a finding with exactly that title and quote. The tab shows only while the file has entries. `make push-highlights` copies it to the instance. |
+| `HIGHLIGHTS_FILE` | No | `./data/highlights.json` | Hand-picked findings for the Fundstücke page, a JSON array (template: `highlights-example.json`) of `{"bill_id", "finding_id", "finding", "headline", "why", "added", "media": [{"outlet", "title", "url", "date"}]}`. `finding` is a copy of the finding (`{"severity", "category", "title", "quote", "analyzed_at"}`), `finding_id` (optional) the stored finding's id; the page links to the finding in the bill's current analysis (by id, else by exactly that title and quote), else names the earlier analysis that holds it. `make push-highlights` copies it to the instance. |
 
 `.env.example` lists the remaining tuning variables.
 

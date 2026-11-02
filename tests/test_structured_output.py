@@ -471,3 +471,33 @@ def test_an_api_error_without_output_raises_without_a_rescue_call(monkeypatch):
         _run()
     assert caught.value.attempts == [] and "error result: success" in str(caught.value)
     assert prompts == []
+
+
+def test_every_call_runs_without_claude_md_memory_or_settings(monkeypatch):
+    """Main and rescue call: no filesystem settings, auto-memory and CLAUDE.md off."""
+    sent = []
+
+    async def fake(prompt, options):
+        sent.append(options)
+        is_rescue = options.system_prompt == structured.RESCUE_SYSTEM_PROMPT
+        messages, _ = _rescued(FIXED) if is_rescue else _answered(_broken(_analysis()))
+        for message in messages:
+            yield message
+    monkeypatch.setattr(structured, "query", fake)
+    seen = []
+    _run(on_message=seen.append)
+
+    assert len(sent) == 2
+    for options in sent:
+        assert options.setting_sources == []
+        assert options.env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] == "1"
+        assert options.env["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] == "1"
+    for request in (m for m in seen if isinstance(m, structured.Request)):
+        assert request.settings["setting_sources"] == []
+        assert "CLAUDE_CODE_DISABLE_AUTO_MEMORY" in request.settings["env"]
+
+
+def test_isolated_keeps_the_callers_env():
+    options = structured.isolated(structured.ClaudeAgentOptions(env={"X": "1"}))
+    assert options.setting_sources == []
+    assert options.env == {"X": "1", **structured.ISOLATION_ENV}

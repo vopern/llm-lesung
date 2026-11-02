@@ -175,8 +175,7 @@ def test_run_leaves_findings_and_risk_alone(conn, monkeypatch):
     db.upsert_bill(conn, _bill("1"))
     finding = {"severity": "mittel", "category": "referenz", "title": "t", "description": "d",
                "quote": None, "location": None}
-    db.replace_findings(conn, "1", [finding])
-    db.mark_analyzed(conn, "1", "mittel", "Lektor", "v7", "m", [])
+    db.store_analysis(conn, "1", "mittel", "Lektor", "v7", "m", [], [finding])
     _patch_redteam(monkeypatch, _result(_exploit("hoch")))
 
     assert redteam_pipeline.run(conn) == 0

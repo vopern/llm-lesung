@@ -1,6 +1,6 @@
 # LLM-Lesung — common operations. See README.md for details.
 
-.PHONY: setup pipeline pipeline-all redteam redteam-all review serve dev build test \
+.PHONY: setup backup-db pipeline pipeline-all redteam redteam-all review serve dev build test \
         gg-build gg-run gg-score gg-report gg-eval \
         eval-fetch eval-lint eval-export eval-score eval-run eval-report eval-review \
         infra-up infra-ip infra-down deploy push-db push-eval push-operator push-highlights pull-feedback pull-logs ssh-ec2 dockerlogs
@@ -16,16 +16,19 @@ setup:            ## install backend + frontend deps
 	uv sync
 	cd frontend && npm install
 
-pipeline:         ## analyze at most LIMIT due bills (default 5), e.g. make pipeline LIMIT=20
+backup-db:        ## copy the database to data/backups/llm-lesung-<stamp>.db
+	uv run python -c "from backend import db; print(db.backup() or 'No database yet.')"
+
+pipeline: backup-db ## analyze at most LIMIT due bills (default 5), e.g. make pipeline LIMIT=20
 	uv run python -m backend.pipeline --limit $(LIMIT) $(PIPELINE_ARGS)
 
-pipeline-all:     ## analyze the full legislative period (~340 bills, ~$$45)
+pipeline-all: backup-db ## analyze the full legislative period (~340 bills, ~$$45)
 	uv run python -m backend.pipeline $(PIPELINE_ARGS)
 
-redteam:          ## red-team LIMIT stored bills (default 5), one Claude call each
+redteam: backup-db ## red-team LIMIT stored bills (default 5), one Claude call each
 	uv run python -m backend.redteam_pipeline --limit $(LIMIT)
 
-redteam-all:      ## red-team every stored bill whose pass is missing or outdated
+redteam-all: backup-db ## red-team every stored bill whose pass is missing or outdated
 	uv run python -m backend.redteam_pipeline
 
 # REVIEW_ARGS="--min-severity hoch" or "--bill 21/1234" chooses the bills.
@@ -165,6 +168,7 @@ deploy:           ## build the image locally, ship it to the instance, restart (
 	echo "Deployed: http://$$HOST$${TUNNEL_TOKEN:+ (tunnel running)}"
 
 push-db:          ## upload data/llm-lesung.db to the instance (atomic, no restart)
+	uv run python -c "from backend import db; db.init_db(db.connect())"
 	@$(RESOLVE_HOST); \
 	rsync -avz -e "ssh -i $(SSH_KEY)" data/llm-lesung.db ec2-user@$$HOST:/app/data/llm-lesung.db.tmp && \
 	$(SSH) 'mv /app/data/llm-lesung.db.tmp /app/data/llm-lesung.db' && \

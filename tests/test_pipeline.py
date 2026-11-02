@@ -504,7 +504,7 @@ def test_run_limit_caps_due_bills_not_fetched_ones(conn, monkeypatch):
 
     monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _analyze)
     pipeline.run(conn, limit=None, concurrency=1)  # "1"-"4" analyzed
-    conn.execute("UPDATE bills SET risk = NULL WHERE id IN ('2', '3', '4')")
+    conn.execute("UPDATE bills SET analysis_id = NULL WHERE id IN ('2', '3', '4')")
     analyzed.clear()
 
     assert pipeline.run(conn, limit=2, concurrency=1) == 0

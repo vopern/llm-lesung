@@ -57,7 +57,7 @@ def test_upsert_is_idempotent_update(conn):
 
 def test_upsert_preserves_analysis(conn):
     db.upsert_bill(conn, _bill("100"))
-    db.mark_analyzed(conn, "100", "hoch", "Zusammenfassung", "v1-systematisch", "claude-opus-4-8", [])
+    db.store_analysis(conn, "100", "hoch", "Zusammenfassung", "v1-systematisch", "claude-opus-4-8", [], [])
     # re-upsert (e.g. metadata refresh) must not wipe analysis
     db.upsert_bill(conn, _bill("100", titel="Neuer Titel"))
     bill = db.get_bill(conn, "100")
@@ -66,7 +66,13 @@ def test_upsert_preserves_analysis(conn):
     assert bill["titel"] == "Neuer Titel"
 
 
-def test_replace_findings_and_count(conn):
+def _finding(**overrides) -> dict:
+    base = {"severity": "hoch", "category": "referenz", "title": "t", "description": "d", "quote": None}
+    base.update(overrides)
+    return base
+
+
+def test_store_analysis_and_findings(conn):
     db.upsert_bill(conn, _bill("100"))
     findings = [
         {
@@ -84,21 +90,39 @@ def test_replace_findings_and_count(conn):
             "quote": None,
         },
     ]
-    db.replace_findings(conn, "100", findings)
+    db.store_analysis(conn, "100", "hoch", "S", "v", "m", [], findings)
     bill = db.get_bill(conn, "100")
     assert len(bill["findings"]) == 2
     assert bill["findings"][0]["category"] == "referenz"
     assert bill["findings"][1]["quote"] is None
 
-    # replace wholesale
-    db.replace_findings(conn, "100", [findings[0]])
-    assert len(db.get_bill(conn, "100")["findings"]) == 1
 
-
-def test_mark_analyzed(conn):
+def test_reanalysis_keeps_the_earlier_run_and_its_finding_ids(conn):
     db.upsert_bill(conn, _bill("100"))
-    db.mark_analyzed(conn, "100", "mittel", "OK", "v1-systematisch", "claude-opus-4-8", [])
+    first = db.store_analysis(conn, "100", "mittel", "Alt", "v6", "m", _documents(),
+                              [_finding(title="a"), _finding(title="b")])
+    old_ids = [f["id"] for f in db.get_bill(conn, "100")["findings"]]
+    second = db.store_analysis(conn, "100", "hoch", "Neu", "v7", "m", _documents()[:1],
+                               [_finding(title="c")])
+
     bill = db.get_bill(conn, "100")
+    assert bill["analysis_id"] == second != first
+    assert (bill["risk"], bill["summary"], bill["prompt_version"]) == ("hoch", "Neu", "v7")
+    assert bill["analysis_documents"] == _documents()[:1]
+    assert [f["title"] for f in bill["findings"]] == ["c"]
+    kept = conn.execute(
+        "SELECT id FROM findings WHERE analysis_id = ? ORDER BY id", (first,)
+    ).fetchall()
+    assert [r["id"] for r in kept] == old_ids
+    earlier = conn.execute("SELECT * FROM analyses WHERE id = ?", (first,)).fetchone()
+    assert (earlier["risk"], earlier["summary"], earlier["pass"]) == ("mittel", "Alt", "lektor")
+
+
+def test_store_analysis_records_the_run(conn):
+    db.upsert_bill(conn, _bill("100"))
+    analysis_id = db.store_analysis(conn, "100", "mittel", "OK", "v1-systematisch", "claude-opus-4-8", [], [])
+    bill = db.get_bill(conn, "100")
+    assert bill["analysis_id"] == analysis_id
     assert bill["risk"] == "mittel"
     assert bill["summary"] == "OK"
     assert bill["prompt_version"] == "v1-systematisch"
@@ -107,10 +131,10 @@ def test_mark_analyzed(conn):
     assert bill["analysis_trace"] is None
 
 
-def test_mark_analyzed_records_the_trace(conn):
+def test_store_analysis_records_the_trace(conn):
     db.upsert_bill(conn, _bill("100"))
     trace = "20261001-120000/traces/21-100.jsonl"
-    db.mark_analyzed(conn, "100", "mittel", "OK", "v", "m", [], trace=trace)
+    db.store_analysis(conn, "100", "mittel", "OK", "v", "m", [], [], trace=trace)
     assert db.get_bill(conn, "100")["analysis_trace"] == trace
 
 
@@ -141,7 +165,7 @@ def _documents() -> list[dict]:
 
 def test_analysis_documents_round_trip(conn):
     db.upsert_bill(conn, _bill("100"))
-    db.mark_analyzed(conn, "100", "mittel", "OK", "v", "m", _documents())
+    db.store_analysis(conn, "100", "mittel", "OK", "v", "m", _documents(), [])
     assert db.get_bill(conn, "100")["analysis_documents"] == _documents()
 
 
@@ -152,21 +176,14 @@ def test_analysis_documents_empty_when_not_recorded(conn):
 
 def test_upsert_preserves_analysis_documents(conn):
     db.upsert_bill(conn, _bill("100"))
-    db.mark_analyzed(conn, "100", "mittel", "OK", "v", "m", _documents())
+    db.store_analysis(conn, "100", "mittel", "OK", "v", "m", _documents(), [])
     db.upsert_bill(conn, _bill("100", pdf_hash="changed"))
     assert db.get_bill(conn, "100")["analysis_documents"] == _documents()
 
 
-def test_reanalysis_replaces_analysis_documents(conn):
-    db.upsert_bill(conn, _bill("100"))
-    db.mark_analyzed(conn, "100", "mittel", "OK", "v", "m", _documents())
-    db.mark_analyzed(conn, "100", "hoch", "Neu", "v", "m", _documents()[:1])
-    assert db.get_bill(conn, "100")["analysis_documents"] == _documents()[:1]
-
-
-def test_init_db_adds_analysis_documents_to_existing_table():
+def test_init_db_migrates_a_bills_table_from_before_the_later_columns():
     c = db.connect(":memory:")
-    # A bills table without the analysis_documents column.
+    # A bills table without analysis_documents, analysis_trace and the red-team columns.
     c.execute(
         "CREATE TABLE bills (id TEXT PRIMARY KEY, dokumentnummer TEXT NOT NULL, "
         "wahlperiode INTEGER NOT NULL, titel TEXT NOT NULL, urheber TEXT, datum TEXT, "
@@ -175,14 +192,18 @@ def test_init_db_adds_analysis_documents_to_existing_table():
         "prompt_version TEXT, model TEXT, analyzed_at TEXT)"
     )
     c.execute(
-        "INSERT INTO bills (id, dokumentnummer, wahlperiode, titel, pdf_url, risk) "
-        "VALUES ('1', '21/1', 21, 'Alt', 'https://example.org/1.pdf', 'hoch')"
+        "INSERT INTO bills (id, dokumentnummer, wahlperiode, titel, pdf_url, risk, summary, "
+        "prompt_version, model, analyzed_at) VALUES ('1', '21/1', 21, 'Alt', "
+        "'https://example.org/1.pdf', 'hoch', 's', 'v1', 'm', '2026-01-01 10:00:00')"
     )
     db.init_db(c)
     db.init_db(c)  # idempotent
     bill = db.get_bill(c, "1")
-    assert bill["risk"] == "hoch"
+    assert (bill["risk"], bill["prompt_version"], bill["analyzed_at"]) == ("hoch", "v1", "2026-01-01 10:00:00")
     assert bill["analysis_documents"] == []
+    assert bill["redteamed_at"] is None
+    db.store_redteam(c, "1", "s", "v5", "m", [], [_exploit()])
+    assert [{k: v for k, v in e.items() if k != "id"} for e in db.get_bill(c, "1")["exploits"]] == [_exploit()]
     c.close()
 
 
@@ -208,15 +229,29 @@ def _stored_exploits(conn) -> list[dict]:
             for e in db.get_bill(conn, "100")["exploits"]]
 
 
-def test_exploits_round_trip_and_replace(conn):
+def test_exploits_round_trip_and_rerun_keeps_the_earlier_run(conn):
     db.upsert_bill(conn, _bill("100"))
     exploits = [_exploit(), _exploit(muster="zeitfenster", severity="niedrig")]
-    db.replace_exploits(conn, "100", exploits)
+    first = db.store_redteam(conn, "100", "s", "v5", "m", [], exploits)
     assert _stored_exploits(conn) == exploits
+    old_ids = [e["id"] for e in db.get_bill(conn, "100")["exploits"]]
 
-    # replace wholesale
-    db.replace_exploits(conn, "100", exploits[1:])
+    second = db.store_redteam(conn, "100", "s2", "v5", "m", [], exploits[1:])
+    bill = db.get_bill(conn, "100")
+    assert bill["redteam_analysis_id"] == second != first
+    assert bill["redteam_summary"] == "s2"
     assert _stored_exploits(conn) == exploits[1:]
+    kept = conn.execute("SELECT id FROM exploits WHERE analysis_id = ? ORDER BY id", (first,))
+    assert [r["id"] for r in kept] == old_ids
+
+
+def test_redteam_run_without_exploits_counts_as_run(conn):
+    db.upsert_bill(conn, _bill("100"))
+    db.store_redteam(conn, "100", "Nichts gefunden.", "v5", "m", [], [_exploit()])
+    db.store_redteam(conn, "100", "Nichts gefunden.", "v5", "m", [], [])
+    bill = db.get_bill(conn, "100")
+    assert bill["redteamed_at"] is not None
+    assert bill["exploits"] == []
 
 
 def test_exploits_empty_by_default(conn):
@@ -227,26 +262,28 @@ def test_exploits_empty_by_default(conn):
     assert bill["redteam_documents"] == []
 
 
-def test_findings_and_exploits_are_replaced_independently(conn):
+def test_each_pass_moves_only_its_own_pointer(conn):
     db.upsert_bill(conn, _bill("100"))
-    finding = {"severity": "hoch", "category": "referenz", "title": "t", "description": "d",
-               "quote": None, "location": None}
-    db.replace_findings(conn, "100", [finding])
-    db.replace_exploits(conn, "100", [_exploit()])
+    finding = {**_finding(), "location": None}
+    lektor = db.store_analysis(conn, "100", "hoch", "s", "v", "m", [], [finding])
+    redteam = db.store_redteam(conn, "100", "s", "v5", "m", [], [_exploit()])
 
-    db.replace_findings(conn, "100", [])
+    db.store_analysis(conn, "100", "niedrig", "s", "v", "m", [], [])
+    bill = db.get_bill(conn, "100")
+    assert bill["redteam_analysis_id"] == redteam
     assert _stored_exploits(conn) == [_exploit()]
 
-    db.replace_findings(conn, "100", [finding])
-    db.replace_exploits(conn, "100", [])
-    assert [{k: v for k, v in f.items() if k != "id"}
-            for f in db.get_bill(conn, "100")["findings"]] == [finding]
+    newer = db.store_redteam(conn, "100", "s", "v5", "m", [], [])
+    bill = db.get_bill(conn, "100")
+    assert bill["analysis_id"] not in (lektor, newer)
+    assert bill["findings"] == []
+    assert bill["exploits"] == []
 
 
-def test_mark_redteamed(conn):
+def test_store_redteam(conn):
     db.upsert_bill(conn, _bill("100"))
     trace = "20261001-120000-redteam/traces/21-100.jsonl"
-    db.mark_redteamed(conn, "100", "Zwei Angriffe.", "v5", "claude-sonnet-5", _documents()[:1], trace=trace)
+    db.store_redteam(conn, "100", "Zwei Angriffe.", "v5", "claude-sonnet-5", _documents()[:1], [], trace=trace)
     bill = db.get_bill(conn, "100")
     assert bill["redteam_summary"] == "Zwei Angriffe."
     assert bill["redteam_prompt_version"] == "v5"
@@ -254,19 +291,20 @@ def test_mark_redteamed(conn):
     assert bill["redteamed_at"] is not None
     assert bill["redteam_documents"] == _documents()[:1]
     assert bill["redteam_trace"] == trace
+    assert bill["risk"] is None
 
 
 def test_the_two_passes_keep_their_own_columns(conn):
     db.upsert_bill(conn, _bill("100"))
-    db.mark_analyzed(conn, "100", "mittel", "Lektor", "v7", "m-lektor", _documents(), trace="a.jsonl")
-    db.mark_redteamed(conn, "100", "Angreifer", "v5", "m-angreifer", _documents()[:1], trace="r.jsonl")
+    db.store_analysis(conn, "100", "mittel", "Lektor", "v7", "m-lektor", _documents(), [], trace="a.jsonl")
+    db.store_redteam(conn, "100", "Angreifer", "v5", "m-angreifer", _documents()[:1], [], trace="r.jsonl")
     bill = db.get_bill(conn, "100")
     assert (bill["risk"], bill["summary"], bill["prompt_version"], bill["model"]) == (
         "mittel", "Lektor", "v7", "m-lektor")
     assert bill["analysis_documents"] == _documents()
     assert bill["analysis_trace"] == "a.jsonl"
 
-    db.mark_analyzed(conn, "100", "hoch", "Lektor neu", "v8", "m-lektor", _documents())
+    db.store_analysis(conn, "100", "hoch", "Lektor neu", "v8", "m-lektor", _documents(), [])
     bill = db.get_bill(conn, "100")
     assert (bill["redteam_summary"], bill["redteam_prompt_version"], bill["redteam_model"]) == (
         "Angreifer", "v5", "m-angreifer")
@@ -276,8 +314,7 @@ def test_the_two_passes_keep_their_own_columns(conn):
 
 def test_upsert_preserves_the_redteam_pass(conn):
     db.upsert_bill(conn, _bill("100"))
-    db.replace_exploits(conn, "100", [_exploit()])
-    db.mark_redteamed(conn, "100", "s", "v5", "m", _documents()[:1])
+    db.store_redteam(conn, "100", "s", "v5", "m", _documents()[:1], [_exploit()])
     db.upsert_bill(conn, _bill("100", pdf_hash="changed"))
     bill = db.get_bill(conn, "100")
     assert _stored_exploits(conn) == [_exploit()]
@@ -285,38 +322,13 @@ def test_upsert_preserves_the_redteam_pass(conn):
     assert bill["redteamed_at"] is not None
 
 
-def test_init_db_adds_redteam_columns_and_exploits_to_existing_database():
-    c = db.connect(":memory:")
-    # A bills table without the red-team columns, and no exploits table.
-    c.execute(
-        "CREATE TABLE bills (id TEXT PRIMARY KEY, dokumentnummer TEXT NOT NULL, "
-        "wahlperiode INTEGER NOT NULL, titel TEXT NOT NULL, urheber TEXT, datum TEXT, "
-        "aktualisiert TEXT, status TEXT, vorgang_id TEXT, pdf_url TEXT NOT NULL, "
-        "pdf_hash TEXT, text_chars INTEGER, risk TEXT, summary TEXT, "
-        "prompt_version TEXT, model TEXT, analyzed_at TEXT, analysis_documents TEXT, "
-        "analysis_trace TEXT)"
-    )
-    c.execute(
-        "INSERT INTO bills (id, dokumentnummer, wahlperiode, titel, pdf_url, risk) "
-        "VALUES ('1', '21/1', 21, 'Alt', 'https://example.org/1.pdf', 'hoch')"
-    )
-    db.init_db(c)
-    db.init_db(c)  # idempotent
-    db.replace_exploits(c, "1", [_exploit()])
-    db.mark_redteamed(c, "1", "s", "v5", "m", [])
-    bill = db.get_bill(c, "1")
-    assert bill["risk"] == "hoch"
-    assert [{k: v for k, v in e.items() if k != "id"} for e in bill["exploits"]] == [_exploit()]
-    assert bill["redteam_summary"] == "s"
-    c.close()
-
-
 def test_cascade_delete_exploits(conn):
     db.upsert_bill(conn, _bill("100"))
-    db.replace_exploits(conn, "100", [_exploit()])
+    db.store_redteam(conn, "100", "s", "v5", "m", [], [_exploit()])
     conn.execute("DELETE FROM bills WHERE id = ?", ("100",))
     conn.commit()
     assert conn.execute("SELECT COUNT(*) FROM exploits").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM analyses").fetchone()[0] == 0
 
 
 def test_bill_ids_newest_first(conn):
@@ -329,9 +341,7 @@ def test_bill_ids_newest_first(conn):
 
 def test_cascade_delete_findings(conn):
     db.upsert_bill(conn, _bill("100"))
-    db.replace_findings(conn, "100", [
-        {"severity": "hoch", "category": "referenz", "title": "t", "description": "d", "quote": None}
-    ])
+    db.store_analysis(conn, "100", "hoch", "s", "v", "m", [], [_finding()])
     conn.execute("DELETE FROM bills WHERE id = ?", ("100",))
     conn.commit()
     assert conn.execute("SELECT COUNT(*) FROM findings").fetchone()[0] == 0
@@ -341,12 +351,11 @@ def test_list_bills_filters_and_finding_count(conn):
     db.upsert_bill(conn, _bill("1", status="Überwiesen"))
     db.upsert_bill(conn, _bill("2", status="Verabschiedet"))
     db.upsert_bill(conn, _bill("3", status="Überwiesen"))
-    db.mark_analyzed(conn, "1", "hoch", "s", "v1-systematisch", "m", [])
-    db.mark_analyzed(conn, "2", "niedrig", "s", "v1-systematisch", "m", [])
-    db.replace_findings(conn, "1", [
+    db.store_analysis(conn, "1", "hoch", "s", "v1-systematisch", "m", [], [
         {"severity": "hoch", "category": "referenz", "title": "t", "description": "d", "quote": None},
         {"severity": "mittel", "category": "datum", "title": "t", "description": "d", "quote": None},
     ])
+    db.store_analysis(conn, "2", "niedrig", "s", "v1-systematisch", "m", [], [])
 
     rows, total = db.list_bills(conn, risk="hoch")
     assert total == 1
@@ -414,7 +423,7 @@ def test_list_bills_search_escapes_like_wildcards(conn):
 def test_list_bills_search_combines_with_filters(conn):
     db.upsert_bill(conn, _bill("1", titel="Steuergesetz", status="Überwiesen"))
     db.upsert_bill(conn, _bill("2", titel="Steuergesetz II", status="Verabschiedet"))
-    db.mark_analyzed(conn, "1", "hoch", "s", "v", "m", [])
+    db.store_analysis(conn, "1", "hoch", "s", "v", "m", [], [])
 
     rows, total = db.list_bills(conn, q="Steuer", status="Überwiesen")
     assert total == 1
@@ -446,9 +455,9 @@ def test_counts(conn):
     db.upsert_bill(conn, _bill("2"))
     db.upsert_bill(conn, _bill("3"))
     db.upsert_bill(conn, _bill("4"))
-    db.mark_analyzed(conn, "1", "hoch", "s", "v", "m", [])
-    db.mark_analyzed(conn, "2", "mittel", "s", "v", "m", [])
-    db.mark_analyzed(conn, "3", "niedrig", "s", "v", "m", [])
+    db.store_analysis(conn, "1", "hoch", "s", "v", "m", [], [])
+    db.store_analysis(conn, "2", "mittel", "s", "v", "m", [], [])
+    db.store_analysis(conn, "3", "niedrig", "s", "v", "m", [], [])
     c = db.counts(conn)
     assert c == {"hoch": 1, "mittel": 1, "niedrig": 1, "unanalysiert": 1, "total": 4,
                  "verfassung": 0}
@@ -466,9 +475,8 @@ def test_list_bills_severity_counts(conn):
     """Constitutional findings stay out of the severity chips but are counted."""
     db.upsert_bill(conn, _bill("1"))
     db.upsert_bill(conn, _bill("2"))
-    db.mark_analyzed(conn, "1", "mittel", "s", "v1", "m", [])
-    db.mark_analyzed(conn, "2", "niedrig", "s", "v1", "m", [])
-    db.replace_findings(conn, "1", [
+    db.store_analysis(conn, "2", "niedrig", "s", "v1", "m", [], [])
+    db.store_analysis(conn, "1", "mittel", "s", "v1", "m", [], [
         {"severity": "mittel", "category": "referenz", "title": "t", "description": "d", "quote": None},
         {"severity": "mittel", "category": "widerspruch", "title": "t", "description": "d", "quote": None},
         {"severity": "niedrig", "category": "datum", "title": "t", "description": "d", "quote": None},
@@ -571,7 +579,7 @@ def test_finding_location_round_trip(conn):
     db.upsert_bill(conn, _bill("100"))
     location = {"document_id": "100", "page": 14, "before": "davor ", "match": "§ 5 Abs. 9", "after": " danach"}
     base = {"severity": "hoch", "category": "referenz", "title": "t", "description": "d", "quote": "§ 5 Abs. 9"}
-    db.replace_findings(conn, "100", [{**base, "location": location}, base])
+    db.store_analysis(conn, "100", "hoch", "s", "v", "m", [], [{**base, "location": location}, base])
 
     located, unlocated = db.get_bill(conn, "100")["findings"]
     assert located["location"] == location
@@ -595,13 +603,13 @@ def test_verfassung_filter_and_count(conn):
     """Bills with a constitutional finding are counted once and can be filtered."""
     for bill_id in ("1", "2", "3"):
         db.upsert_bill(conn, _bill(bill_id))
-        db.mark_analyzed(conn, bill_id, "niedrig", "s", "v1", "m", [])
     base = {"severity": "mittel", "title": "t", "description": "d", "quote": None}
-    db.replace_findings(conn, "1", [
+    db.store_analysis(conn, "1", "niedrig", "s", "v1", "m", [], [
         {**base, "category": "verfassungsrisiko"},
         {**base, "category": "kompetenz"},
     ])
-    db.replace_findings(conn, "2", [{**base, "category": "referenz"}])
+    db.store_analysis(conn, "2", "niedrig", "s", "v1", "m", [], [{**base, "category": "referenz"}])
+    db.store_analysis(conn, "3", "niedrig", "s", "v1", "m", [], [])
 
     assert db.counts(conn)["verfassung"] == 1
     rows, total = db.list_bills(conn, verfassung=True)
@@ -609,3 +617,249 @@ def test_verfassung_filter_and_count(conn):
     assert [r["id"] for r in rows] == ["1"]
     assert rows[0]["findings_verfassung"] == 2
     assert db.list_bills(conn, verfassung=True, risk="hoch") == ([], 0)
+
+
+def _two_runs_of_each_pass(conn) -> dict:
+    """Bill 1 with an earlier and a current run of each pass, with different results."""
+    db.upsert_bill(conn, _bill("1"))
+    old = db.store_analysis(conn, "1", "hoch", "alt", "v6", "m", [], [
+        _finding(severity="hoch", title="alt"),
+        _finding(category="verfassungsrisiko", title="alt-vf"),
+    ])
+    new = db.store_analysis(conn, "1", "niedrig", "neu", "v7", "m", [], [
+        _finding(severity="niedrig", title="neu"),
+    ])
+    old_r = db.store_redteam(conn, "1", "alt", "v4", "m", [], [_exploit(titel="alt")])
+    new_r = db.store_redteam(conn, "1", "neu", "v5", "m", [], [_exploit(titel="neu")])
+    return {"old": old, "new": new, "old_r": old_r, "new_r": new_r}
+
+
+def test_reads_see_only_the_current_runs(conn):
+    runs = _two_runs_of_each_pass(conn)
+    bill = db.get_bill(conn, "1")
+    assert (bill["analysis_id"], bill["redteam_analysis_id"]) == (runs["new"], runs["new_r"])
+    assert [f["title"] for f in bill["findings"]] == ["neu"]
+    assert [e["titel"] for e in bill["exploits"]] == ["neu"]
+    assert (bill["summary"], bill["redteam_summary"]) == ("neu", "neu")
+
+    (row,), total = db.list_bills(conn)
+    assert (row["risk"], row["finding_count"], row["findings_hoch"], row["findings_niedrig"],
+            row["findings_verfassung"]) == ("niedrig", 1, 0, 1, 0)
+    assert db.list_bills(conn, risk="hoch") == ([], 0)
+    assert db.list_bills(conn, verfassung=True) == ([], 0)
+    assert db.counts(conn) == {"hoch": 0, "mittel": 0, "niedrig": 1, "unanalysiert": 0,
+                               "total": 1, "verfassung": 0}
+    assert db.get_bill_head(conn, "1") == {"dokumentnummer": "21/1", "titel": "Entwurf 1",
+                                           "risk": "niedrig", "summary": "neu"}
+
+
+def test_get_bill_shows_an_earlier_run_of_one_pass_and_the_current_run_of_the_other(conn):
+    runs = _two_runs_of_each_pass(conn)
+    location = {"document_id": "1", "page": 3, "before": "b", "match": "q", "after": "a"}
+    old_finding = conn.execute(
+        "SELECT id FROM findings WHERE analysis_id = ? ORDER BY id", (runs["old"],)
+    ).fetchone()[0]
+    db.update_finding_locations(conn, [(old_finding, location)])
+
+    bill = db.get_bill(conn, "1", analysis_id=runs["old"])
+    assert (bill["analysis_id"], bill["risk"], bill["summary"], bill["prompt_version"]) == (
+        runs["old"], "hoch", "alt", "v6")
+    assert [f["title"] for f in bill["findings"]] == ["alt", "alt-vf"]
+    assert bill["findings"][0]["location"] == location
+    assert (bill["redteam_analysis_id"], bill["redteam_summary"]) == (runs["new_r"], "neu")
+    assert [e["titel"] for e in bill["exploits"]] == ["neu"]
+
+    bill = db.get_bill(conn, "1", redteam_id=runs["old_r"])
+    assert (bill["redteam_analysis_id"], bill["redteam_summary"], bill["redteam_prompt_version"]) == (
+        runs["old_r"], "alt", "v4")
+    assert [e["titel"] for e in bill["exploits"]] == ["alt"]
+    assert (bill["analysis_id"], bill["summary"]) == (runs["new"], "neu")
+    assert [f["title"] for f in bill["findings"]] == ["neu"]
+
+    assert db.get_bill(conn, "1", analysis_id=runs["old"]).keys() == db.get_bill(conn, "1").keys()
+
+
+def test_get_bill_none_for_a_run_of_another_bill_or_pass(conn):
+    runs = _two_runs_of_each_pass(conn)
+    db.upsert_bill(conn, _bill("2"))
+    other = db.store_analysis(conn, "2", "hoch", "s", "v7", "m", [], [])
+    assert db.get_bill(conn, "1", analysis_id=other) is None
+    assert db.get_bill(conn, "1", analysis_id=runs["new_r"]) is None
+    assert db.get_bill(conn, "1", redteam_id=runs["new"]) is None
+    assert db.get_bill(conn, "1", analysis_id=999) is None
+
+
+def test_bill_analyses_lists_both_passes_newest_first_with_counts(conn):
+    runs = _two_runs_of_each_pass(conn)
+    # A run stored later can carry an older time: the order follows analyzed_at, not the id.
+    late = db.store_analysis(conn, "1", "mittel", "nachgetragen", "v5", "m", [], [])
+    conn.execute("UPDATE analyses SET analyzed_at = '2026-01-01T00:00:00+00:00' WHERE id = ?", (late,))
+    listed = db.bill_analyses(conn, "1")
+    assert [(r["id"], r["pass"], r["risk"], r["finding_count"]) for r in listed] == [
+        (runs["new"], "lektor", "niedrig", 1),
+        (runs["old"], "lektor", "hoch", 2),
+        (late, "lektor", "mittel", 0),
+        (runs["new_r"], "redteam", None, 1),
+        (runs["old_r"], "redteam", None, 1),
+    ]
+    assert set(listed[0]) == {"id", "pass", "analyzed_at", "model", "prompt_version", "risk",
+                              "finding_count"}
+    assert db.current_runs(conn, "1") == {"analysis": late, "redteam": runs["new_r"]}
+    db.upsert_bill(conn, _bill("2"))
+    assert db.bill_analyses(conn, "2") == []
+    assert db.current_runs(conn, "2") == {"analysis": None, "redteam": None}
+
+
+def test_sitemap_lists_analyzed_bills_by_their_current_runs(conn):
+    _two_runs_of_each_pass(conn)
+    db.upsert_bill(conn, _bill("2"))  # not analyzed
+    conn.execute("UPDATE analyses SET analyzed_at = '2026-05-01 10:00:00' WHERE summary = 'alt'")
+    conn.execute("UPDATE analyses SET analyzed_at = '2026-03-01 10:00:00' WHERE summary = 'neu'")
+    assert db.sitemap_bills(conn) == [{"id": "1", "lastmod": "2026-03-01"}]
+
+
+_LEGACY_BILLS = (
+    "CREATE TABLE bills (id TEXT PRIMARY KEY, dokumentnummer TEXT NOT NULL, "
+    "wahlperiode INTEGER NOT NULL, titel TEXT NOT NULL, urheber TEXT, datum TEXT, "
+    "aktualisiert TEXT, status TEXT, vorgang_id TEXT, pdf_url TEXT NOT NULL, "
+    "pdf_hash TEXT, text_chars INTEGER, risk TEXT, summary TEXT, prompt_version TEXT, "
+    "model TEXT, analyzed_at TEXT, analysis_documents TEXT, analysis_trace TEXT, "
+    "redteam_summary TEXT, redteam_prompt_version TEXT, redteam_model TEXT, "
+    "redteamed_at TEXT, redteam_documents TEXT, redteam_trace TEXT)"
+)
+
+
+def test_init_db_migrates_results_into_runs_keeping_ids():
+    c = db.connect(":memory:")
+    c.execute(_LEGACY_BILLS)
+    c.execute(
+        "CREATE TABLE findings (id INTEGER PRIMARY KEY AUTOINCREMENT, bill_id TEXT NOT NULL "
+        "REFERENCES bills(id) ON DELETE CASCADE, severity TEXT NOT NULL, category TEXT NOT NULL, "
+        "title TEXT NOT NULL, description TEXT NOT NULL, quote TEXT, quote_document_id TEXT, "
+        "quote_page INTEGER, quote_before TEXT, quote_match TEXT, quote_after TEXT)"
+    )
+    c.execute(
+        "CREATE TABLE exploits (id INTEGER PRIMARY KEY AUTOINCREMENT, bill_id TEXT NOT NULL "
+        "REFERENCES bills(id) ON DELETE CASCADE, muster TEXT NOT NULL, akteur TEXT NOT NULL, "
+        "titel TEXT NOT NULL, schritte_json TEXT NOT NULL, vorteil TEXT NOT NULL, "
+        "aufwand TEXT NOT NULL, quote TEXT NOT NULL, fehlende_absicherung TEXT NOT NULL, "
+        "severity TEXT NOT NULL)"
+    )
+    docs = '[{"document_id": "1", "typ": "gesetzentwurf"}]'
+    c.executemany(
+        "INSERT INTO bills (id, dokumentnummer, wahlperiode, titel, pdf_url, aktualisiert, risk, "
+        "summary, prompt_version, model, analyzed_at, analysis_documents, analysis_trace, "
+        "redteam_summary, redteam_prompt_version, redteam_model, redteamed_at, "
+        "redteam_documents, redteam_trace) VALUES (?, ?, 21, 't', 'u', ?, ?, ?, ?, ?, ?, ?, ?, "
+        "?, ?, ?, ?, ?, ?)",
+        [
+            ("1", "21/1", "2026-01-03", "hoch", "S1", "v7", "m1", "2026-01-01 10:00:00", docs,
+             "a/1.jsonl", "R1", "v5", "r1", "2026-01-02 10:00:00", docs, "r/1.jsonl"),
+            ("2", "21/2", "2026-01-02", "niedrig", "S2", "v6", "m2", "2026-01-01 11:00:00", None,
+             None, None, None, None, None, None, None),
+            ("3", "21/3", "2026-01-01", None, None, None, None, None, None, None,
+             "R3", "v5", "r3", "2026-01-02 12:00:00", "[]", None),
+        ],
+    )
+    c.executemany(
+        "INSERT INTO findings (id, bill_id, severity, category, title, description, quote, "
+        "quote_document_id, quote_page) VALUES (?, ?, 'hoch', 'referenz', ?, 'd', 'q', ?, ?)",
+        [(7, "1", "f7", "1", 3), (9, "1", "f9", None, None), (12, "2", "f12", None, None)],
+    )
+    c.executemany(
+        "INSERT INTO exploits (id, bill_id, muster, akteur, titel, schritte_json, vorteil, "
+        "aufwand, quote, fehlende_absicherung, severity) "
+        "VALUES (?, ?, 'schwellenwert', 'a', ?, '[\"s\"]', 'v', 'mittel', 'q', 'f', 'hoch')",
+        [(4, "1", "e4"), (5, "3", "e5")],
+    )
+    c.commit()
+
+    db.init_db(c)
+    db.init_db(c)  # idempotent
+
+    one, two, three = (db.get_bill(c, b) for b in ("1", "2", "3"))
+    assert (one["risk"], one["summary"], one["prompt_version"], one["model"], one["analyzed_at"],
+            one["analysis_trace"]) == ("hoch", "S1", "v7", "m1", "2026-01-01 10:00:00", "a/1.jsonl")
+    assert one["analysis_documents"] == [{"document_id": "1", "typ": "gesetzentwurf"}]
+    assert (one["redteam_summary"], one["redteam_prompt_version"], one["redteam_model"],
+            one["redteamed_at"], one["redteam_trace"]) == (
+        "R1", "v5", "r1", "2026-01-02 10:00:00", "r/1.jsonl")
+    assert [f["id"] for f in one["findings"]] == [7, 9]
+    assert one["findings"][0]["location"]["page"] == 3
+    assert [e["id"] for e in one["exploits"]] == [4]
+    assert (two["risk"], two["redteamed_at"], two["redteam_analysis_id"]) == ("niedrig", None, None)
+    assert [f["id"] for f in two["findings"]] == [12]
+    assert (three["risk"], three["analysis_id"], three["redteam_summary"]) == (None, None, "R3")
+    assert three["findings"] == [] and [e["id"] for e in three["exploits"]] == [5]
+    assert c.execute("SELECT COUNT(*) FROM analyses").fetchone()[0] == 4
+    columns = {row["name"] for row in c.execute("PRAGMA table_info(bills)")}
+    assert not columns & {"risk", "summary", "analyzed_at", "redteamed_at", "redteam_trace"}
+    assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+    c.close()
+
+
+def test_feedback_target_names_the_run_that_produced_it(conn):
+    runs = _two_runs_of_each_pass(conn)
+    rows = conn.execute("SELECT id, analysis_id FROM findings ORDER BY id").fetchall()
+    old_finding = next(r["id"] for r in rows if r["analysis_id"] == runs["old"])
+    target = db.get_feedback_target(conn, "finding", old_finding)
+    assert (target["finding_id"], target["analysis_id"], target["prompt_version"],
+            target["current"], target["title"]) == (old_finding, runs["old"], "v6", False, "alt")
+
+    new_finding = db.get_bill(conn, "1")["findings"][0]["id"]
+    assert db.get_feedback_target(conn, "finding", new_finding)["current"] is True
+
+    old_exploit = conn.execute(
+        "SELECT id FROM exploits WHERE analysis_id = ?", (runs["old_r"],)
+    ).fetchone()["id"]
+    target = db.get_feedback_target(conn, "exploit", old_exploit)
+    assert (target["exploit_id"], target["analysis_id"], target["prompt_version"],
+            target["current"]) == (old_exploit, runs["old_r"], "v4", False)
+    assert db.get_feedback_target(conn, "exploit", 999) is None
+
+
+def test_find_findings_matches_by_id_or_title_and_quote_newest_run_first(conn):
+    db.upsert_bill(conn, _bill("1"))
+    db.upsert_bill(conn, _bill("2"))
+    old = db.store_analysis(conn, "1", "hoch", "s", "v6", "m", [], [_finding(title="a", quote="q")])
+    new = db.store_analysis(conn, "1", "hoch", "s", "v7", "m", [], [_finding(title="a", quote="q"),
+                                                                 _finding(title="b")])
+    db.store_analysis(conn, "2", "hoch", "s", "v7", "m", [], [_finding(title="a", quote="q")])
+    other_bill = db.get_bill(conn, "2")["findings"][0]["id"]
+
+    matches = db.find_findings(conn, "1", None, "a", "q")
+    assert [(m["analysis_id"], m["current"]) for m in matches] == [(new, True), (old, False)]
+    assert [m["title"] for m in db.find_findings(conn, "1", None, "b", None)] == ["b"]
+    assert db.find_findings(conn, "1", None, "b", "q") == []
+    assert db.find_findings(conn, "1", other_bill, "x", None) == []
+
+
+def test_update_finding_locations_keeps_ids(conn):
+    db.upsert_bill(conn, _bill("1"))
+    db.store_analysis(conn, "1", "hoch", "s", "v", "m", [], [_finding(quote="q"), _finding(quote="r")])
+    first, second = db.get_bill(conn, "1")["findings"]
+    location = {"document_id": "1", "page": 2, "before": "b", "match": "q", "after": "a"}
+    db.update_finding_locations(conn, [(first["id"], location), (second["id"], None)])
+    located, unlocated = db.get_bill(conn, "1")["findings"]
+    assert (located["id"], located["location"]) == (first["id"], location)
+    assert (unlocated["id"], unlocated["location"]) == (second["id"], None)
+
+
+def test_lektor_runs_lists_every_run_with_its_findings(conn):
+    runs = _two_runs_of_each_pass(conn)
+    listed = db.lektor_runs(conn)
+    assert [r["id"] for r in listed] == [runs["new"], runs["old"]]
+    assert [len(r["findings"]) for r in listed] == [1, 2]
+
+
+def test_backup_copies_the_database(tmp_path, monkeypatch):
+    path = tmp_path / "llm-lesung.db"
+    monkeypatch.setattr(db.config, "DB_PATH", str(path))
+    assert db.backup(str(tmp_path / "backups")) is None
+    c = db.connect(str(path))
+    db.init_db(c)
+    db.upsert_bill(c, _bill("1"))
+    c.close()
+    copy = db.backup(str(tmp_path / "backups"))
+    assert db.get_bill(db.connect(copy), "1")["titel"] == "Entwurf 1"
+

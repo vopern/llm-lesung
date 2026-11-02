@@ -52,7 +52,7 @@ export interface QuoteLocation {
 }
 
 export interface Finding {
-  id: number; // changes with every re-analysis
+  id: number; // permanent; names this finding in every later run's feedback
   severity: Severity;
   category: Category;
   title: string;
@@ -64,7 +64,7 @@ export interface Finding {
 // One attack from the adversarial pass: what a bad-faith actor gets out of the
 // draft as written.
 export interface Exploit {
-  id: number; // changes with every re-run of the pass
+  id: number; // permanent
   muster: string;
   akteur: string;
   titel: string;
@@ -103,7 +103,19 @@ export interface RelatedDocument {
   pdf_hash: string | null;
 }
 
-// GET /api/bills/{id} — all bill columns plus findings.
+// One run of either pass, as the detail page's run selectors list them.
+export interface AnalysisRun {
+  id: number;
+  pass: "lektor" | "redteam";
+  analyzed_at: string;
+  model: string;
+  prompt_version: string;
+  risk: Risk | null; // null for red-team runs
+  finding_count: number; // exploits for red-team runs
+}
+
+// GET /api/bills/{id} — all bill columns plus findings, for the runs shown
+// (the current ones unless `?analysis=` / `?redteam=` name others).
 export interface BillDetail {
   id: string;
   dokumentnummer: string;
@@ -122,6 +134,12 @@ export interface BillDetail {
   prompt_version: string | null;
   model: string | null;
   analyzed_at: string | null;
+  analysis_id: number | null; // the Lektor run shown
+  redteam_analysis_id: number | null; // the red-team run shown
+  // The bill's current run of each pass (null: not run) and all its runs,
+  // each pass newest first.
+  current: { analysis: number | null; redteam: number | null };
+  analyses: AnalysisRun[];
   findings: Finding[];
   // Empty for unanalyzed bills and analyses that predate the column.
   analysis_documents: AnalysisDocument[];
@@ -195,8 +213,18 @@ export function fetchBills(query: BillsQuery = {}): Promise<BillsResponse> {
   return getJson<BillsResponse>(`/api/bills?${params.toString()}`);
 }
 
-export function fetchBill(id: string): Promise<BillDetail> {
-  return getJson<BillDetail>(`/api/bills/${encodeURIComponent(id)}`);
+// Run ids pick an earlier run of that pass; absent means the current run.
+export interface BillRuns {
+  analysis?: number | null;
+  redteam?: number | null;
+}
+
+export function fetchBill(id: string, runs: BillRuns = {}): Promise<BillDetail> {
+  const params = new URLSearchParams();
+  if (runs.analysis != null) params.set("analysis", String(runs.analysis));
+  if (runs.redteam != null) params.set("redteam", String(runs.redteam));
+  const query = params.toString();
+  return getJson<BillDetail>(`/api/bills/${encodeURIComponent(id)}${query ? `?${query}` : ""}`);
 }
 
 // Null when the server has no operator file.
@@ -224,8 +252,20 @@ export interface Highlight {
   media: HighlightMedia[];
   // The entry's own copy of the finding.
   finding: HighlightFinding;
-  // The stored finding with exactly that title and quote; null once the analysis was replaced.
+  // The finding in the bill's current analysis (by id, else by exactly that title and quote).
   finding_id: number | null;
+  // Without one: the earlier analysis that holds the finding, or null.
+  earlier: HighlightEarlier | null;
+}
+
+export interface HighlightEarlier {
+  finding_id: number; // the finding within that analysis
+  analysis_id: number;
+  analyzed_at: string;
+  model: string;
+  prompt_version: string;
+  location: QuoteLocation | null;
+  pdf_url: string | null; // the PDF the location refers to
 }
 
 export interface HighlightFinding {

@@ -32,6 +32,28 @@ function HighlightCard({ highlight: h }: { highlight: Highlight }) {
       </div>
       {h.finding_id !== null ? (
         <Link to={`/bill/${h.bill_id}#finding-${h.finding_id}`}>{t("highlightsToFinding")} →</Link>
+      ) : h.earlier ? (
+        <p className="notice">
+          {t("highlightsEarlier")} {formatDate(h.earlier.analyzed_at)} ({h.earlier.model},{" "}
+          {h.earlier.prompt_version}).{" "}
+          <Link
+            to={`/bill/${h.bill_id}?analysis=${h.earlier.analysis_id}#finding-${h.earlier.finding_id}`}
+          >
+            {t("highlightsToFinding")} →
+          </Link>
+          {h.earlier.location && h.earlier.pdf_url && (
+            <>
+              {" "}
+              <a
+                href={`${h.earlier.pdf_url}#page=${h.earlier.location.page}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t("quotePage")} {h.earlier.location.page} ↗
+              </a>
+            </>
+          )}
+        </p>
       ) : (
         <p className="notice">{t("highlightsFindingGone")}</p>
       )}

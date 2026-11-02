@@ -115,7 +115,7 @@ def _trace_fields(bill: dict, attempt: int, documents: list[dict], findings: int
 
 def _analysis_meta(bill: dict) -> dict:
     return {k: bill.get(k) for k in
-            ("prompt_version", "model", "analyzed_at", "risk", "analysis_trace")}
+            ("analysis_id", "prompt_version", "model", "analyzed_at", "risk", "analysis_trace")}
 
 
 def _attempt_bill(bill: dict, run_dir: Path, attempt: int, entries: list | None) -> dict:

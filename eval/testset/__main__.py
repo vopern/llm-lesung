@@ -1,18 +1,20 @@
-"""Entry point: ``python -m eval.testset <fetch|lint|export|score>``.
+"""Entry point: ``python -m eval.testset <fetch|synth|lint|export|pin-archive>``.
 
-``fetch`` downloads the pinned texts; the rest are free and offline. ``score db``
-reads the database, ``score redteam`` the run artefacts under ``data/redteam/out/``.
+``fetch`` downloads the pinned texts and law archive and generates the synthetic
+drafts (``synth``); ``pin-archive`` pins each archive day's laws from GitHub; the
+rest are free and offline.
 """
 
 import sys
 
-from . import export, fetch, lint, score
+from . import export, fetch, lint, pin, synth
 
 _COMMANDS = {
     "fetch": fetch.main,
+    "synth": synth.main,
     "lint": lint.main,
     "export": export.main,
-    "score": score.main,
+    "pin-archive": pin.main,
 }
 
 

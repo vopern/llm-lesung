@@ -11,6 +11,9 @@ from backend import config
 
 _TIMEOUT = 30.0
 
+# The Wahlperiode the pipelines cover.
+WAHLPERIODE = 21
+
 # DIP drucksachetypen the pipeline ingests.
 GESETZENTWURF_TYP = "Gesetzentwurf"
 BESCHLUSSEMPFEHLUNG_TYP = "Beschlussempfehlung und Bericht"
@@ -56,7 +59,7 @@ def _fetch_all(path: str, params: dict) -> list[dict]:
     return documents
 
 
-def _fetch_drucksachen(drucksachetyp: str, wahlperiode: int = 21) -> list[dict]:
+def _fetch_drucksachen(drucksachetyp: str, wahlperiode: int = WAHLPERIODE) -> list[dict]:
     """Fetch all BT Drucksachen of one ``drucksachetyp`` for a Wahlperiode."""
     return _fetch_all(
         "/drucksache",
@@ -68,12 +71,12 @@ def _fetch_drucksachen(drucksachetyp: str, wahlperiode: int = 21) -> list[dict]:
     )
 
 
-def fetch_gesetzentwuerfe(wahlperiode: int = 21) -> list[dict]:
+def fetch_gesetzentwuerfe(wahlperiode: int = WAHLPERIODE) -> list[dict]:
     """Fetch all Gesetzentwurf Drucksachen for a Wahlperiode, newest first."""
     return _fetch_drucksachen(GESETZENTWURF_TYP, wahlperiode=wahlperiode)
 
 
-def fetch_beratungsstaende(wahlperiode: int = 21) -> dict[str, str | None]:
+def fetch_beratungsstaende(wahlperiode: int = WAHLPERIODE) -> dict[str, str | None]:
     """``beratungsstand`` of every Gesetzgebung Vorgang of a Wahlperiode, by Vorgang id.
 
     One list sweep instead of one :func:`fetch_beratungsstand` call per bill.
@@ -94,7 +97,7 @@ def fetch_drucksache(document_id: str) -> dict:
         return _get(client, f"/drucksache/{document_id}")
 
 
-def fetch_beschlussempfehlungen(wahlperiode: int = 21) -> list[dict]:
+def fetch_beschlussempfehlungen(wahlperiode: int = WAHLPERIODE) -> list[dict]:
     """Fetch all Beschlussempfehlungen for a Wahlperiode.
 
     List responses truncate ``vorgangsbezug`` (``vorgangsbezug_anzahl`` gives
@@ -157,6 +160,15 @@ def document_to_bill(doc: dict) -> dict:
         "pdf_url": pdf_url,
         "vorgang_id": vorgang_id,
     }
+
+
+def is_bill(bill: dict) -> bool:
+    """Whether a mapped Gesetzentwurf is a bill: it has a title and a Vorgang.
+
+    DIP occasionally lists other Drucksachen under the Gesetzentwurf type
+    (e.g. a Petitionsausschuss Sammelübersicht), with neither.
+    """
+    return bool((bill.get("titel") or "").strip()) and bool(bill.get("vorgang_id"))
 
 
 def document_to_related(doc: dict, typ: str) -> dict:

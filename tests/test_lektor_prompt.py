@@ -11,9 +11,11 @@ message is pinned too: without Beschlussempfehlungen it must not change, since
 
 from typing import get_args
 
-from backend.analysis import analyzer
+from backend.analysis import global_analysis, lektor_prompt
+from backend.bill_inputs import BillInputs
 from backend.llm import structured
-from backend.analysis.analyzer import SYSTEM_PROMPT, build_message
+from backend.analysis.global_analysis import build_message
+from backend.analysis.lektor_prompt import SYSTEM_PROMPT
 from backend.analysis.schema import Category
 from backend.analysis.style import STYLE_SECTION
 
@@ -63,7 +65,7 @@ def test_user_message_appends_beschlussempfehlungen_verbatim_in_order():
     message = build_message(
         "Titel", "21/1", "Entwurf.", [("21/5", be_text), ("21/9", "Zweite.")]
     )
-    assert message.startswith(_DRAFT_ONLY + "\n\n" + analyzer.BESCHLUSSEMPFEHLUNG_NOTICE)
+    assert message.startswith(_DRAFT_ONLY + "\n\n" + lektor_prompt.BESCHLUSSEMPFEHLUNG_NOTICE)
     first = f'<beschlussempfehlung nummer="21/5">\n{be_text}\n</beschlussempfehlung>'
     second = '<beschlussempfehlung nummer="21/9">\nZweite.\n</beschlussempfehlung>'
     assert first in message and second in message
@@ -80,22 +82,22 @@ def test_user_message_appends_bestandsrecht_after_beschlussempfehlungen():
     first = ('<geltende-fassung gesetz="AufenthG" paragraph="§ 44a" stand="2025-06-23">\n'
              "§ 44a Titel\n(1) Satz.\n</geltende-fassung>")
     second = '<geltende-fassung gesetz="StAG" paragraph="§ 10" stand="2025-06-23">\n§ 10 Titel\n</geltende-fassung>'
-    assert message.index(be) < message.index(analyzer.BESTANDSRECHT_NOTICE) < message.index(first)
+    assert message.index(be) < message.index(lektor_prompt.BESTANDSRECHT_NOTICE) < message.index(first)
     assert message.index(first) < message.index(second) and message.endswith(second)
     alone = build_message("Titel", "21/1", "Entwurf.", bestandsrecht=excerpts)
-    assert alone.startswith(_DRAFT_ONLY + "\n\n" + analyzer.BESTANDSRECHT_NOTICE)
-    assert analyzer.BESCHLUSSEMPFEHLUNG_NOTICE not in alone
+    assert alone.startswith(_DRAFT_ONLY + "\n\n" + lektor_prompt.BESTANDSRECHT_NOTICE)
+    assert lektor_prompt.BESCHLUSSEMPFEHLUNG_NOTICE not in alone
 
 
-def test_analyzer_never_truncates(monkeypatch):
+def test_global_analysis_never_truncates(monkeypatch):
     sent = []
 
-    async def _fake(user_message, on_message=None):
+    async def _fake(user_message, on_message=None, **_):
         sent.append(user_message)
         return structured.StructuredRun(None, None, [], None, None)
 
-    monkeypatch.setattr(analyzer, "run_query", _fake)
-    text = "x" * (analyzer.MAX_INPUT_CHARS + 10)
-    analyzer.analyze_bill("Titel", "21/1", text)
+    monkeypatch.setattr(global_analysis, "run_query", _fake)
+    text = "x" * (global_analysis.MAX_INPUT_CHARS + 10)
+    global_analysis.analyse(BillInputs("Titel", "21/1", text))
     assert text in sent[0]
-    assert not hasattr(analyzer, "TRUNCATION_NOTICE")
+    assert not hasattr(global_analysis, "TRUNCATION_NOTICE")

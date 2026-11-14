@@ -1,11 +1,15 @@
 """Analysis pipeline CLI — the composition root (D6).
 
-Wires the DIP client, PDF text extraction, the Claude analyzer and the SQLite
-store into one batch job:
+Wires the DIP client, PDF text extraction, the analysis pipelines and the
+SQLite store into one batch job:
 
-    uv run python -m backend.pipeline [--limit N] [--force] [--skip-analysis]
+    uv run python -m backend.pipeline [--limit N] [--force] [--outdated-prompt]
+                                      [--skip-analysis]
                                       [--concurrency N] [--max-attempts N]
                                       [--bestandsrecht | --no-bestandsrecht]
+                                      [--pipeline auto|global|batched]
+                                      [--batched | --no-batched]
+                                      [--bill 21/1234 ...]
 
 Only this module imports all three detail layers; none of them import it. The
 web server (``backend/server.py``) is untouched — serving and data production
@@ -24,23 +28,36 @@ Per bill the job is:
    input set is the Gesetzentwurf plus its Beschlussempfehlungen; the decision
    compares its document versions against the ones the stored analysis read
    (``analysis_documents``), not against the bill's metadata columns, which
-   every upsert overwrites — even after a failed analysis.
-3. When needed: download the PDFs, extract text, skip the bill if the summed
-   text exceeds ``analyzer.MAX_INPUT_CHARS``, otherwise analyze with Claude,
-   derive the overall risk and persist findings + analysis metadata, including
-   the list of documents the analysis read.
+   every upsert overwrites — even after a failed analysis. A changed
+   ``config.PROMPT_VERSION`` makes a bill due only with ``--outdated-prompt``.
+3. When needed: download the PDFs, extract text and let
+   ``pipeline_selection.select`` pick the pipeline (``selection_settings``): up
+   to ``global_analysis.MAX_INPUT_CHARS`` of summed text the global pipeline
+   analyzes the bill in one Claude call; above it, up to
+   ``config.BATCHED_MAX_CHARS``, the batched pipeline in logical batches plus
+   a combining call; anything else is skipped (``too_long``). Then derive the
+   overall risk and persist findings + analysis metadata, including the list of
+   documents the analysis read.
 
 ``--limit N`` caps the bills that reach the Claude call: a worker claims one of
-N slots after the oversize check, so a bill skipped as unchanged or oversize
+N slots after the size check, so a bill skipped as unchanged or too long
 never counts. Bills are submitted newest first and claim in the order they get
 there; a due bill that finds no slot left is not written and stays due.
+
+``--bill`` (shared with the other passes, see :func:`add_bill_argument`)
+keeps only the named Drucksachen: the others are neither stored nor analyzed,
+the due check still applies (``--force`` overrides it), and a number DIP does
+not list stops the run before anything is done.
 
 With the Bestandsrecht context on (``config.BESTANDSRECHT_CONTEXT``,
 ``--bestandsrecht``), step 3 also selects, resolves and fetches the existing §§
 the draft amends or cites (``backend.bestandsrecht.provide``) and feeds them
-after the draft and the Beschlussempfehlungen. They get the characters
-``analyzer.MAX_INPUT_CHARS`` leaves: over that, only the amended §§ are fed, and
-if those do not fit either, none — the bill is analyzed without them. The fed §§
+after the draft and the Beschlussempfehlungen. In the global pipeline they get
+the characters ``global_analysis.MAX_INPUT_CHARS`` leaves
+(``global_analysis.fit``): over that, only the amended §§ are fed, and if those
+do not fit either, none — the bill is analyzed without them. In the batched
+pipeline each batch carries the §§ its part amends or cites, in the room its
+text leaves. The fed §§
 enter ``analysis_documents`` as ``bestandsrecht`` entries but never decide
 whether a bill is re-analyzed; neither does the switch (``--force`` does).
 
@@ -58,9 +75,13 @@ and every one of them failed.
 Every run gets a folder under ``config.PIPELINE_RUNS_DIR``, named by its UTC
 start: ``errors.jsonl`` and ``traces/``, one trace per Claude call
 (``21-1234.jsonl``, ``21-1234.attempt-2.jsonl`` for a retry; the Bestandsrecht
-selection as ``21-1234.select.jsonl``), and with the Bestandsrecht context on
+selection as ``21-1234.select.jsonl``; a batched bill's calls as
+``21-1234.batch-<key>.jsonl`` and ``21-1234.combining.jsonl``), a batched bill's
+manifest as ``batches/21-1234.json`` with its diagram ``21-1234.html`` (written
+after every step, also when one fails), and with the Bestandsrecht context on
 ``bestandsrecht/21-1234.json``: what was selected, resolved, fetched and fed. A
-stored analysis names its trace in ``analyses.analysis_trace``.
+stored analysis names its trace — for a batched one its manifest — in
+``analyses.analysis_trace``.
 """
 
 import argparse
@@ -69,11 +90,15 @@ import sqlite3
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import asdict, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
-from backend import bestandsrecht, config, db, errorlog
-from backend.analysis import analyzer, quotes
+from backend import bestandsrecht, config, db, errorlog, tracelog
+from backend.analysis import batched_analysis, global_analysis, pipeline_selection, quotes
+from backend.analysis.batched_analysis import combining
+from backend.analysis.output import derive_risk
+from backend.bill_inputs import BillInputs
 from backend.dip import client as dip_client
 from backend.dip import pdf_text
 from backend.gii import index as gii_index
@@ -85,6 +110,12 @@ BESCHLUSSEMPFEHLUNG = "beschlussempfehlung"
 
 # ``analysis_documents.typ`` of the existing §§ an analysis read.
 BESTANDSRECHT = "bestandsrecht"
+
+# Failed steps that fail the same way again: recorded once, never retried.
+DETERMINISTIC_PHASES = frozenset({"parsing", "batch_preparation"})
+
+# Exit code of a run asked for a Drucksache it does not know.
+EXIT_UNKNOWN_BILL = 2
 
 
 def document_versions(documents: list[dict]) -> set[tuple]:
@@ -101,7 +132,8 @@ def document_versions(documents: list[dict]) -> set[tuple]:
     }
 
 
-def needs_analysis(existing_row: dict | None, inputs: list[dict], force: bool) -> bool:
+def needs_analysis(existing_row: dict | None, inputs: list[dict], force: bool,
+                   outdated_prompt: bool = False) -> bool:
     """Decide whether a bill must be (re-)analyzed.
 
     Pure and side-effect free so it can be unit-tested in isolation. Analysis is
@@ -114,16 +146,18 @@ def needs_analysis(existing_row: dict | None, inputs: list[dict], force: bool) -
       from ``inputs`` — a document added, removed, or with a new ``pdf_hash``
       (``aktualisiert`` when it has none) — including an analysis with no
       documents recorded;
-    - the stored ``prompt_version`` no longer matches ``config.PROMPT_VERSION``.
+    - ``outdated_prompt`` is set and the stored ``prompt_version`` no longer
+      matches ``config.PROMPT_VERSION``.
 
     ``existing_row`` is the stored row (with ``analysis_documents`` parsed);
     ``inputs`` is the fresh input set, Gesetzentwurf first (see
     :func:`_input_documents`).
     """
-    return _decision_reason(existing_row, inputs, force) != "unverändert"
+    return _decision_reason(existing_row, inputs, force, outdated_prompt) != "unverändert"
 
 
-def _decision_reason(existing_row: dict | None, inputs: list[dict], force: bool) -> str:
+def _decision_reason(existing_row: dict | None, inputs: list[dict], force: bool,
+                     outdated_prompt: bool = False) -> str:
     """Reason for the (re-)analysis decision; ``"unverändert"`` means skip."""
     if force:
         return "force"
@@ -136,7 +170,7 @@ def _decision_reason(existing_row: dict | None, inputs: list[dict], force: bool)
         return "Dokumente nicht erfasst"
     if document_versions(stored) != document_versions(inputs):
         return _documents_change(stored, inputs)
-    if existing_row.get("prompt_version") != config.PROMPT_VERSION:
+    if outdated_prompt and existing_row.get("prompt_version") != config.PROMPT_VERSION:
         return "prompt_version geändert"
     return "unverändert"
 
@@ -191,13 +225,16 @@ def _input_documents(bill: dict, related: list[dict]) -> list[dict]:
     ]
 
 
-def locate_findings(findings: list[dict], documents: list[dict]) -> list[dict]:
+def locate_findings(findings: list[dict], documents: list[dict],
+                    ranges: list[list[tuple[str, int, int]]] | None = None) -> list[dict]:
     """``findings`` with a ``location`` each: where its quote stands in ``documents``.
 
     ``documents`` are ``analysis_documents`` entries, searched in order; the
-    existing §§ are not, since quotes come from the Drucksachen. ``location``
-    is ``None`` for a finding without a quote or whose quote is not found.
-    Never raises: a document whose pages cannot be read is left out.
+    existing §§ are not, since quotes come from the Drucksachen. ``ranges``
+    (a batched run's, per finding: ``(Drucksache, start, end)`` of the text its
+    batch read, see ``batched_analysis.quote_ranges``) are searched first.
+    ``location`` is ``None`` for a finding without a quote or whose quote is not
+    found. Never raises: a document whose pages cannot be read is left out.
     """
     prepared = []
     if any(f.get("quote") for f in findings):
@@ -213,7 +250,15 @@ def locate_findings(findings: list[dict], documents: list[dict]) -> list[dict]:
                 log.warning("%s: no page texts (%s)", _document_label(doc), exc)
                 continue
             prepared.append(quotes.Document(doc.get("document_id"), pages))
-    return [{**f, "location": quotes.locate(f.get("quote"), prepared)} for f in findings]
+    ids = {doc.get("dokumentnummer"): doc.get("document_id") for doc in documents
+           if doc.get("typ") != BESTANDSRECHT}
+    if ranges is not None and len(ranges) != len(findings):
+        log.warning("quote ranges for %d of %d findings: ignored", len(ranges), len(findings))
+        ranges = None
+    return [{**f, "location": quotes.locate(
+                f.get("quote"), prepared,
+                [(ids[d], a, b) for d, a, b in ranges[i] if d in ids] if ranges else ())}
+            for i, f in enumerate(findings)]
 
 
 def new_run_dir(suffix: str = "") -> Path:
@@ -230,25 +275,115 @@ def bill_stem(dokumentnummer: str) -> str:
     return dokumentnummer.replace("/", "-")
 
 
+def drucksachen(value: str) -> list[str]:
+    """``["21/1234", "21/5"]`` for ``"21/1234,5"``: argparse type of ``--bill``.
+
+    Accepts ``21/1234``, ``21-1234`` (as in file names) and ``1234`` (the
+    current Wahlperiode), comma-separated.
+    """
+    numbers = []
+    for item in value.split(","):
+        number = item.strip().replace("-", "/")
+        if number.isdigit():
+            number = f"{dip_client.WAHLPERIODE}/{number}"
+        wahlperiode, _, nummer = number.partition("/")
+        if not (wahlperiode.isdigit() and nummer.isdigit()):
+            raise argparse.ArgumentTypeError(f"not a Drucksachennummer: {item.strip()!r}")
+        numbers.append(number)
+    return numbers
+
+
+def add_bill_argument(parser: argparse.ArgumentParser, verb: str) -> None:
+    """Add ``--bill`` (repeatable, comma-separated; ``None`` when not given)."""
+    parser.add_argument(
+        "--bill",
+        action="extend",
+        type=drucksachen,
+        default=None,
+        metavar="21/1234",
+        help=(f"{verb} only this Drucksache (21/1234, 21-1234 or 1234); "
+              "repeatable or comma-separated"),
+    )
+
+
+def unknown_bills(wanted: list[str] | None, known) -> list[str]:
+    """The ``wanted`` Drucksachen not among ``known``, logged as an error."""
+    missing = sorted(set(wanted or ()) - set(known))
+    if missing:
+        log.error("Unknown Drucksache(n) %s — nothing done", ", ".join(missing))
+    return missing
+
+
+def attempt_suffix(attempt: int) -> str:
+    """``""`` for the first attempt, ``.attempt-2`` for the second, …"""
+    return "" if attempt == 1 else f".attempt-{attempt}"
+
+
 def trace_file(run_dir: Path, dokumentnummer: str, attempt: int, kind: str = "") -> Path:
     """``traces/21-1234.jsonl``, from the second attempt on ``21-1234.attempt-2.jsonl``;
     a ``kind`` such as ``select`` gives ``21-1234.select.jsonl``."""
-    suffix = (f".{kind}" if kind else "") + ("" if attempt == 1 else f".attempt-{attempt}")
+    suffix = (f".{kind}" if kind else "") + attempt_suffix(attempt)
     return run_dir / "traces" / f"{bill_stem(dokumentnummer)}{suffix}.jsonl"
+
+
+def trace_set(run_dir: Path | None, dokumentnummer: str, attempt: int) -> tracelog.TraceSet:
+    """The traces of one attempt's calls: ``traces/21-1234.jsonl``, from the second
+    attempt on ``21-1234.attempt-2.jsonl``; untraced without ``run_dir``."""
+    stem = bill_stem(dokumentnummer) + attempt_suffix(attempt)
+    return tracelog.TraceSet(run_dir / "traces" if run_dir is not None else None, stem)
+
+
+def runs_relative(path: Path | None) -> str | None:
+    """``path`` relative to ``config.PIPELINE_RUNS_DIR``, as ``analysis_trace`` stores it."""
+    return path.relative_to(Path(config.PIPELINE_RUNS_DIR)).as_posix() if path else None
+
+
+def selection_settings(mode: str | None = None,
+                       batched: bool | None = None) -> pipeline_selection.Settings:
+    """The pipeline selection as configured; ``mode`` and ``batched`` override
+    ``config.LEKTOR_PIPELINE`` and ``config.BATCHED_ANALYSIS``."""
+    mode = mode or config.LEKTOR_PIPELINE
+    if mode not in ("auto", "global", "batched"):
+        raise ValueError(f"Lektor pipeline {mode!r}: one of auto, global, batched")
+    return pipeline_selection.Settings(
+        max_input_chars=global_analysis.MAX_INPUT_CHARS,
+        mode=mode,
+        batched=config.BATCHED_ANALYSIS if batched is None else batched,
+        batched_above=config.BATCHED_ABOVE_CHARS,
+        batched_max=config.BATCHED_MAX_CHARS)
+
+
+def batched_settings() -> batched_analysis.BatchedSettings:
+    """The batched pipeline's settings as configured."""
+    return batched_analysis.BatchedSettings.from_config()
+
+
+def too_long_limit(settings: pipeline_selection.Settings, chars: int) -> int:
+    """The limit a bill of ``chars`` that ``select`` found ``too_long`` exceeds."""
+    above = (settings.max_input_chars if settings.batched_above is None
+             else settings.batched_above)
+    batched = settings.mode == "auto" and settings.batched and chars > above
+    return settings.batched_max if batched and settings.batched_max else settings.max_input_chars
+
+
+def manifest_file(run_dir: Path, dokumentnummer: str, attempt: int) -> Path:
+    """``batches/21-1234.json``, from the second attempt on ``21-1234.attempt-2.json``:
+    a batched bill's manifest."""
+    return run_dir / "batches" / f"{bill_stem(dokumentnummer)}{attempt_suffix(attempt)}.json"
 
 
 def bestandsrecht_log(run_dir: Path, dokumentnummer: str, attempt: int) -> Path:
     """``bestandsrecht/21-1234.json``: what the selection found and what was fed."""
-    suffix = "" if attempt == 1 else f".attempt-{attempt}"
-    return run_dir / "bestandsrecht" / f"{bill_stem(dokumentnummer)}{suffix}.json"
+    return run_dir / "bestandsrecht" / f"{bill_stem(dokumentnummer)}{attempt_suffix(attempt)}.json"
 
 
 def _trace_fields(bill: dict, attempt: int, inputs: list[dict], context_on: bool = False,
-                  context: bestandsrecht.Context | None = None) -> dict:
+                  context: bestandsrecht.Context | None = None,
+                  fitted: global_analysis.Fitted | None = None) -> dict:
     """The header of a pipeline trace: the call's settings and its input set.
 
     ``inputs`` include the fed existing §§ with their ``rolle``; ``bestandsrecht``
-    holds the size decision behind them.
+    holds the size decision behind them and the selection.
     """
     fields = {
         "pass": "lektor",
@@ -258,12 +393,13 @@ def _trace_fields(bill: dict, attempt: int, inputs: list[dict], context_on: bool
         "prompt_version": config.PROMPT_VERSION,
         "model": config.ANALYSIS_MODEL,
         "effort": config.ANALYSIS_EFFORT,
-        "max_turns": analyzer.MAX_TURNS,
+        "max_turns": global_analysis.MAX_TURNS,
         "bestandsrecht_context": context_on,
         "inputs": [trace_input(doc) for doc in inputs],
     }
     if context is not None:
-        fields["bestandsrecht"] = context.summary()
+        fields["bestandsrecht"] = (fitted.fit.summary() if fitted is not None else {}) | (
+            context.summary())
     return fields
 
 
@@ -274,7 +410,7 @@ def trace_input(doc: dict) -> dict:
     return {k: doc.get(k) for k in keys}
 
 
-def _log_fit(bill: dict, fit: bestandsrecht.Fit) -> None:
+def _log_fit(bill: dict, fit: global_analysis.Fit) -> None:
     """One line per bill on what of the existing law the analysis reads."""
     prefix = f"[{bill.get('dokumentnummer')}] {short(bill.get('titel'))} — Bestandsrecht"
     if fit.decision == "keine":
@@ -290,7 +426,7 @@ def _log_fit(bill: dict, fit: bestandsrecht.Fit) -> None:
                     "analyzing without it", prefix, fit.chars_geaendert, fit.budget)
 
 
-def provide_bestandsrecht(bill: dict, text: str, budget: int, run_dir: Path | None,
+def provide_bestandsrecht(bill: dict, text: str, run_dir: Path | None,
                           attempt: int, entries: list | None) -> bestandsrecht.Context:
     """The existing §§ for one bill, frozen under ``GII_DIR/frozen/<21-1234>/``."""
     dnr = bill.get("dokumentnummer")
@@ -299,7 +435,15 @@ def provide_bestandsrecht(bill: dict, text: str, budget: int, run_dir: Path | No
         freeze_dir=Path(config.GII_DIR) / "frozen" / bill_stem(dnr),
         log=bestandsrecht_log(run_dir, dnr, attempt) if run_dir is not None else None,
         trace=trace_file(run_dir, dnr, attempt, "select") if run_dir is not None else None,
-        entries=entries, budget=budget)
+        entries=entries)
+
+
+def log_fit(bill: dict, fit: global_analysis.Fit, run_dir: Path | None, attempt: int) -> None:
+    """Add the fit to the bill's ``bestandsrecht/21-1234.json`` and log one line on it."""
+    _log_fit(bill, fit)
+    if run_dir is not None:
+        bestandsrecht.log_fit(bestandsrecht_log(run_dir, bill.get("dokumentnummer"), attempt),
+                              asdict(fit))
 
 
 def short(text: str | None, length: int = 60) -> str:
@@ -342,6 +486,8 @@ def _attempt_bill(
     context_on: bool = False,
     entries: list | None = None,
     slots: _Slots | None = None,
+    outdated_prompt: bool = False,
+    settings: pipeline_selection.Settings | None = None,
 ) -> dict:
     """One attempt of the slow, thread-safe work for one bill.
 
@@ -356,13 +502,18 @@ def _attempt_bill(
     ``"attempted"``, ``"deferred"`` — no slot left in ``slots`` — or
     ``"metadata"``), ``reason``, and on success
     ``analysis`` + ``findings`` (located, see ``locate_findings``) + ``risk`` +
-    ``documents`` + ``trace``, on failure ``error``.
-    An input set over ``analyzer.MAX_INPUT_CHARS`` returns ``"skipped"`` with an
-    ``oversize`` reason. With ``run_dir`` set, the Claude call is traced to
-    ``trace_file(run_dir, …, attempt)``; ``trace`` is that path relative to
-    ``config.PIPELINE_RUNS_DIR``. With ``context_on`` the existing §§ are fed
-    within the budget the documents leave (``entries`` is GII's list of laws);
-    a failed selection call fails the attempt.
+    ``documents`` + ``trace`` + ``pipeline``, on failure ``error`` (and
+    ``error_phase`` when a step of the batched pipeline failed).
+    ``settings`` (default ``selection_settings()``) picks the pipeline; an input
+    set it finds ``too_long`` returns ``"skipped"`` with a ``too_long`` reason.
+    A bill for the batched pipeline (``batched_settings()``) is parsed and its
+    batches checked on draft and Bempfs before it claims a slot, so one that
+    cannot be batched fails without one. With ``run_dir`` set, the Claude calls are traced to
+    ``trace_set(run_dir, …, attempt)`` and a batched bill's manifest is written
+    to ``manifest_file``; ``trace`` is the global call's trace or the manifest,
+    relative to ``config.PIPELINE_RUNS_DIR``. With ``context_on`` the existing
+    §§ are fed (``entries`` is GII's list of laws); a failed selection call fails
+    the attempt.
     """
     outcome: dict = {"bill": bill, "phase": "metadata"}
     try:
@@ -375,7 +526,7 @@ def _attempt_bill(
             bill["text_chars"] = existing.get("text_chars")
 
         inputs = _input_documents(bill, related)
-        outcome["reason"] = _decision_reason(existing, inputs, force)
+        outcome["reason"] = _decision_reason(existing, inputs, force, outdated_prompt)
         do_analyze = (not skip_analysis) and outcome["reason"] != "unverändert"
 
         if not do_analyze:
@@ -393,66 +544,116 @@ def _attempt_bill(
             texts.append(text)
         bill["text_chars"] = inputs[0]["text_chars"]
 
-        total = sum(len(t) for t in texts)
-        if total > analyzer.MAX_INPUT_CHARS:
+        bill_inputs = BillInputs(
+            bill.get("titel"), bill.get("dokumentnummer"), texts[0],
+            tuple((doc.get("dokumentnummer"), text) for doc, text in zip(inputs[1:], texts[1:])))
+        settings = settings or selection_settings()
+        selected = pipeline_selection.select(bill_inputs, "lektor", settings)
+        if selected == "too_long":
+            chars = bill_inputs.document_chars()
             outcome["phase"] = "skipped"
             outcome["reason"] = (
-                f"oversize: {total} chars vs {analyzer.MAX_INPUT_CHARS} ("
+                f"too_long: {chars} chars vs {too_long_limit(settings, chars)} ("
                 + ", ".join(
                     f"{_document_label(d)} {d['text_chars']}" for d in inputs
                 )
                 + ")"
             )
             return outcome
+        if selected == "batched":
+            _check_batches(bill, bill_inputs, run_dir, attempt)
         if slots is not None and not slots.claim(bill.get("id")):
             outcome["phase"] = "deferred"
             return outcome
 
         log.info(
-            "[%s] %s — analyze (%s)",
+            "[%s] %s — analyze (%s), %s",
             bill.get("dokumentnummer"),
             short(bill.get("titel")),
             outcome["reason"],
+            selected,
         )
         context = None
-        documents = inputs
         if context_on:
-            context = provide_bestandsrecht(
-                bill, texts[0], analyzer.MAX_INPUT_CHARS - total, run_dir, attempt, entries)
-            _log_fit(bill, context.fit)
-            documents = inputs + context.documents()
-        trace = (
-            trace_file(run_dir, bill.get("dokumentnummer"), attempt)
-            if run_dir is not None
-            else None
-        )
-        analysis = analyzer.analyze_bill(
-            bill.get("titel"),
-            bill.get("dokumentnummer"),
-            texts[0],
-            context_docs=[
-                (doc.get("dokumentnummer"), text)
-                for doc, text in zip(inputs[1:], texts[1:])
-            ],
-            trace=trace,
-            trace_fields=_trace_fields(bill, attempt, documents, context_on, context),
-            bestandsrecht=context.fed() if context is not None else None,
-        )
+            context = provide_bestandsrecht(bill, texts[0], run_dir, attempt, entries)
+            bill_inputs = replace(bill_inputs, existing=tuple(context.existing_sections()))
+
+        traces = trace_set(run_dir, bill.get("dokumentnummer"), attempt)
+        if selected == "batched":
+            result, trace = _analyse_batched(bill, bill_inputs, inputs, traces, run_dir, attempt,
+                                             context_on, context, batched_settings())
+        else:
+            def header(fitted: global_analysis.Fitted | None) -> dict:
+                if fitted is not None:
+                    log_fit(bill, fitted.fit, run_dir, attempt)
+                fed = [b.document() for b in fitted.fed] if fitted is not None else []
+                return _trace_fields(bill, attempt, inputs + fed, context_on, context, fitted)
+
+            result = global_analysis.analyse(bill_inputs, traces=traces, header=header)
+            trace = result.trace
+        analysis = result.analysis
         outcome["analysis"] = analysis
         outcome["findings"] = locate_findings(
-            [f.model_dump() for f in analysis.findings], inputs
+            [f.model_dump() for f in analysis.findings], inputs,
+            batched_analysis.quote_ranges(result.record) if result.pipeline == "batched" else None,
         )
-        outcome["risk"] = analyzer.derive_risk(analysis.findings)
-        outcome["documents"] = documents
-        outcome["trace"] = (
-            trace.relative_to(Path(config.PIPELINE_RUNS_DIR)).as_posix()
-            if trace is not None
-            else None
-        )
+        outcome["risk"] = derive_risk(analysis.findings)
+        outcome["documents"] = inputs + [b.document() for b in result.existing]
+        outcome["trace"] = runs_relative(trace)
+        outcome["pipeline"] = result.pipeline
         return outcome
     except Exception as exc:  # noqa: BLE001 — per-bill isolation is intentional
         outcome["error"] = exc
+        if isinstance(exc, batched_analysis.BatchedAnalysisFailed):
+            outcome["error_phase"] = exc.phase
         return outcome
+
+
+def _check_batches(bill: dict, bill_inputs: BillInputs, run_dir: Path | None,
+                   attempt: int) -> None:
+    """Parse the draft and Bempfs and prepare their batches, without existing §§
+    and without a call; a failure raises after writing its manifest."""
+    try:
+        batched_analysis.prepare(bill_inputs, batched_settings())
+    except batched_analysis.BatchedAnalysisFailed as exc:
+        if exc.manifest is not None:
+            log.warning("[%s] %s — %s", bill.get("dokumentnummer"), short(bill.get("titel")),
+                        batched_analysis.summary_line(exc.manifest))
+            if run_dir is not None:
+                batched_analysis.write_manifest(
+                    manifest_file(run_dir, bill.get("dokumentnummer"), attempt),
+                    exc.manifest | {"status": f"{exc.phase} failed", "cost_usd": 0,
+                                    "check": exc.manifest["check"] | {"before_slot": True}})
+        raise
+
+
+def _analyse_batched(bill: dict, bill_inputs: BillInputs, inputs: list[dict],
+                     traces: tracelog.TraceSet, run_dir: Path | None, attempt: int,
+                     context_on: bool, context: bestandsrecht.Context | None,
+                     settings: batched_analysis.BatchedSettings):
+    """Run the batched pipeline; its manifest goes to ``manifest_file`` after every
+    step. Returns the result and the manifest's path."""
+    dnr = bill.get("dokumentnummer")
+    path = manifest_file(run_dir, dnr, attempt) if run_dir is not None else None
+    logged = []
+
+    def on_manifest(manifest: dict) -> None:
+        if not logged:
+            logged.append(True)
+            log.info("[%s] %s — %s", dnr, short(bill.get("titel")),
+                     batched_analysis.summary_line(manifest))
+        if path is not None:
+            batched_analysis.write_manifest(path, manifest)
+
+    header = _trace_fields(bill, attempt, inputs, context_on, context) | {
+        "manifest": runs_relative(path)}
+    result = batched_analysis.analyse(bill_inputs, settings=settings, traces=traces,
+                                      header=header, on_manifest=on_manifest)
+    combination = result.record["combination"]
+    log.info("[%s] %s — %d batch(es), combining: %s, $%.2f",
+             dnr, short(bill.get("titel")), len(result.record["batches"]),
+             combining.describe(combination), result.record["cost_usd"])
+    return result, path
 
 
 def _fetch_related(errors: errorlog.ErrorLog) -> dict[str, list[dict]] | None:
@@ -522,23 +723,32 @@ def _process_bill(
     context_on: bool = False,
     entries: list | None = None,
     slots: _Slots | None = None,
+    outdated_prompt: bool = False,
+    settings: pipeline_selection.Settings | None = None,
 ) -> dict:
     """Process one bill with up to ``max_attempts`` attempts — worker thread.
 
     Every failed attempt is appended to the run's error log; non-final
     failures are retried from the top (the PDF cache makes the repeat cheap —
-    only the DIP calls and the Claude analysis actually run again). Returns
-    the last attempt's outcome; never raises.
+    only the DIP calls and the Claude analysis actually run again), except a
+    failed step in ``DETERMINISTIC_PHASES``, which is recorded once. Returns the
+    last attempt's outcome; never raises.
     """
     for attempt in range(1, max_attempts + 1):
         outcome = _attempt_bill(
             existing, bill, related, force, skip_analysis, run_dir, attempt,
             context_on=context_on, entries=entries, slots=slots,
+            outdated_prompt=outdated_prompt, settings=settings,
         )
         error = outcome.get("error")
         if error is None:
             return outcome
-        errors.record(bill, outcome["phase"], attempt, max_attempts, error)
+        phase = outcome.get("error_phase", outcome["phase"])
+        deterministic = phase in DETERMINISTIC_PHASES
+        errors.record(bill, phase, attempt, max_attempts, error,
+                      final=True if deterministic else None)
+        if deterministic:
+            return outcome
         if attempt < max_attempts:
             log.warning(
                 "[%s] %s — attempt %d/%d failed (%s: %s); retrying",
@@ -560,6 +770,10 @@ def run(
     concurrency: int | None = None,
     max_attempts: int | None = None,
     bestandsrecht_context: bool | None = None,
+    outdated_prompt: bool = False,
+    lektor_pipeline: str | None = None,
+    batched: bool | None = None,
+    bills: list[str] | None = None,
 ) -> int:
     """Run the pipeline against an open DB connection; return an exit code.
 
@@ -572,7 +786,12 @@ def run(
     ``traces/`` (see the module docstring). ``bestandsrecht_context`` feeds
     the existing §§ (default ``config.BESTANDSRECHT_CONTEXT``); GII's list of
     laws is then loaded once, and the run aborts if it cannot be. ``limit``
-    caps how many bills reach the Claude call.
+    caps how many bills reach the Claude call. ``outdated_prompt`` also makes
+    bills analyzed under another ``config.PROMPT_VERSION`` due.
+    ``lektor_pipeline`` (``auto``/``global``/``batched``) and ``batched`` override
+    ``config.LEKTOR_PIPELINE`` and ``config.BATCHED_ANALYSIS``; neither makes a
+    bill due by itself. ``bills`` keeps only these Drucksachennummern; one DIP
+    does not list returns ``EXIT_UNKNOWN_BILL`` before anything is stored.
     """
     if concurrency is None:
         concurrency = config.PIPELINE_CONCURRENCY
@@ -583,29 +802,44 @@ def run(
     if bestandsrecht_context is None:
         bestandsrecht_context = config.BESTANDSRECHT_CONTEXT
     context_on = bestandsrecht_context and not skip_analysis
+    settings = selection_settings(lektor_pipeline, batched)
     run_dir = new_run_dir()
     errors = errorlog.ErrorLog(run_dir)
 
     log.info(
-        "Pipeline run (analyses: %s, force=%s, skip_analysis=%s, "
-        "concurrency=%d, max_attempts=%d, bestandsrecht=%s)",
+        "Pipeline run (analyses: %s, force=%s, outdated_prompt=%s, skip_analysis=%s, "
+        "concurrency=%d, max_attempts=%d, bestandsrecht=%s, pipeline=%s, batched=%s, "
+        "batched_above=%s, batched_max=%s, batched_version=%s, bills=%s)",
         "all due" if limit is None else f"at most {limit}",
         force,
+        outdated_prompt,
         skip_analysis,
         concurrency,
         max_attempts,
         context_on,
+        settings.mode,
+        settings.batched,
+        settings.batched_above or settings.max_input_chars,
+        settings.batched_max,
+        config.BATCHED_VERSION,
+        ",".join(bills) if bills is not None else "all",
     )
-    entries = gii_index.load() if context_on else None
     documents = dip_client.fetch_gesetzentwuerfe()
     log.info("Fetched metadata of %d Gesetzentwurf/-entwürfe (no PDFs)", len(documents))
+    if bills is not None:
+        if unknown_bills(bills, (d.get("dokumentnummer") for d in documents)):
+            return EXIT_UNKNOWN_BILL
+        documents = [d for d in documents if d.get("dokumentnummer") in bills]
+    entries = gii_index.load() if context_on else None
     related = _fetch_related(errors)
     statuses = _fetch_statuses(errors)
 
     fetched = 0
     analyzed = 0
+    by_pipeline = {"global": 0, "batched": 0}
     skipped = 0  # unchanged, or --skip-analysis
-    oversize = 0
+    too_long = 0
+    not_a_bill = 0  # DIP entries without title or Vorgang, never stored
     failed = 0
     attempted = 0  # bills for which analysis was actually attempted
     deferred = 0  # due bills over the limit, left for a later run
@@ -616,6 +850,13 @@ def run(
         for doc in documents:
             fetched += 1
             bill = dip_client.document_to_bill(doc)
+            if not dip_client.is_bill(bill):
+                not_a_bill += 1
+                log.warning(
+                    "[%s] skip (not a bill: titel %r, vorgang %r)",
+                    bill.get("dokumentnummer"), bill.get("titel"), bill.get("vorgang_id"),
+                )
+                continue
             # Read the stored row BEFORE the (later) upsert, which overwrites
             # its metadata. All SQLite access stays on this thread; workers
             # only get plain dicts.
@@ -636,6 +877,8 @@ def run(
                     context_on,
                     entries,
                     slots,
+                    outdated_prompt,
+                    settings,
                 )
             )
 
@@ -678,8 +921,8 @@ def run(
             _store_related(conn, bill, related)
 
             if phase == "skipped":
-                if outcome["reason"].startswith("oversize"):
-                    oversize += 1
+                if outcome["reason"].startswith("too_long"):
+                    too_long += 1
                     log.warning(
                         "[%s] %s — skip (%s)", dokumentnummer, title, outcome["reason"]
                     )
@@ -707,21 +950,25 @@ def run(
                 trace=outcome.get("trace"),
             )
             analyzed += 1
+            by_pipeline[outcome["pipeline"]] = by_pipeline.get(outcome["pipeline"], 0) + 1
             log.info(
-                "[%s] %s — done: %d finding(s), risk=%s",
+                "[%s] %s — done (%s): %d finding(s), risk=%s",
                 dokumentnummer,
                 title,
+                outcome["pipeline"],
                 len(analysis.findings),
                 risk,
             )
 
     log.info(
-        "Summary: fetched=%d analyzed=%d %s=%d oversize=%d deferred=%d failed=%d",
+        "Summary: fetched=%d analyzed=%d (%s) %s=%d too_long=%d not_a_bill=%d deferred=%d failed=%d",
         fetched,
         analyzed,
+        ", ".join(f"{name}={n}" for name, n in by_pipeline.items()),
         "not analyzed (--skip-analysis)" if skip_analysis else "unchanged",
         skipped,
-        oversize,
+        too_long,
+        not_a_bill,
         deferred,
         failed,
     )
@@ -764,6 +1011,14 @@ def main(argv: list[str] | None = None) -> int:
         help="re-analyze every bill even if it appears unchanged",
     )
     parser.add_argument(
+        "--outdated-prompt",
+        action="store_true",
+        help=(
+            "also re-analyze bills analyzed with an older PROMPT_VERSION "
+            "(newest first, within --limit)"
+        ),
+    )
+    parser.add_argument(
         "--skip-analysis",
         action="store_true",
         help="stop after metadata + status refresh (no PDF download, no Claude)",
@@ -799,6 +1054,27 @@ def main(argv: list[str] | None = None) -> int:
             "never re-analyzes an analyzed bill by itself, use --force"
         ),
     )
+    parser.add_argument(
+        "--pipeline",
+        choices=["auto", "global", "batched"],
+        default=None,
+        help=(
+            "the Lektor pipeline: auto picks by size, global or batched force one "
+            f"(default: LEKTOR_PIPELINE, currently {config.LEKTOR_PIPELINE})"
+        ),
+    )
+    parser.add_argument(
+        "--batched",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help=(
+            "whether auto analyzes bills over the one-call limit in batches "
+            f"(default: BATCHED_ANALYSIS, currently "
+            f"{'on' if config.BATCHED_ANALYSIS else 'off'}); "
+            "never re-analyzes an analyzed bill by itself"
+        ),
+    )
+    add_bill_argument(parser, "process")
     args = parser.parse_args(argv)
 
     logging.basicConfig(
@@ -818,6 +1094,10 @@ def main(argv: list[str] | None = None) -> int:
             concurrency=args.concurrency,
             max_attempts=args.max_attempts,
             bestandsrecht_context=args.bestandsrecht,
+            outdated_prompt=args.outdated_prompt,
+            lektor_pipeline=args.pipeline,
+            batched=args.batched,
+            bills=args.bill,
         )
     finally:
         conn.close()

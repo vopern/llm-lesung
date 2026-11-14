@@ -3,14 +3,18 @@
 The pipeline locates quotes as it analyzes. This CLI does the same for the
 findings already stored, of every Lektor run: it reads the documents each run
 recorded from the PDF cache, keyed by their ``pdf_hash`` (downloading a missing
-one), and updates the findings' locations in place, so their ids stay. No
-Claude call, no DIP call, idempotent.
+one), and updates the findings' locations in place, so their ids stay. A
+batched run's findings are located in the text their batch read first, from the
+manifest its ``analysis_trace`` names. No Claude call, no DIP call, idempotent.
 """
 
+import json
 import logging
 import sys
+from pathlib import Path
 
-from backend import db, pipeline
+from backend import config, db, pipeline
+from backend.analysis import batched_analysis
 
 log = logging.getLogger("llm_lesung.locate_quotes")
 
@@ -21,7 +25,8 @@ def run(conn) -> int:
     for run in db.lektor_runs(conn):
         if not run["findings"] or not run["analysis_documents"]:
             continue
-        findings = pipeline.locate_findings(run["findings"], run["analysis_documents"])
+        findings = pipeline.locate_findings(run["findings"], run["analysis_documents"],
+                                            _ranges(run))
         db.update_finding_locations(conn, [(f["id"], f["location"]) for f in findings])
         with_quote = [f for f in findings if f.get("quote")]
         found = sum(1 for f in with_quote if f["location"])
@@ -31,6 +36,20 @@ def run(conn) -> int:
                  run["dokumentnummer"], run["id"], found, len(with_quote))
     log.info("Summary: %d of %d quote(s) located", located, quoted)
     return 0
+
+
+def _ranges(run: dict) -> list[list[tuple[str, int, int]]] | None:
+    """A batched run's quote ranges from its manifest; None for a one-call run or
+    a manifest no longer on disk."""
+    trace = run.get("analysis_trace")
+    if not trace or not trace.endswith(".json"):
+        return None
+    path = Path(config.PIPELINE_RUNS_DIR) / trace
+    try:
+        return batched_analysis.quote_ranges(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError, KeyError) as exc:
+        log.warning("[%s] run %d: manifest %s unreadable (%s)", run["dokumentnummer"], run["id"], trace, exc)
+        return None
 
 
 def main() -> int:

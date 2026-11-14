@@ -33,8 +33,10 @@ class ErrorLog:
         attempt: int,
         max_attempts: int,
         error: BaseException,
+        final: bool | None = None,
     ) -> None:
-        """Append one failed attempt. ``attempt`` is 1-based."""
+        """Append one failed attempt. ``attempt`` is 1-based; ``final`` marks an
+        attempt that is not retried (default: the last of ``max_attempts``)."""
         entry = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "bill_id": bill.get("id"),
@@ -43,7 +45,7 @@ class ErrorLog:
             "phase": phase,
             "attempt": attempt,
             "max_attempts": max_attempts,
-            "final": attempt >= max_attempts,
+            "final": attempt >= max_attempts if final is None else final,
             "error_type": type(error).__name__,
             "error": str(error),
             "traceback": "".join(
@@ -51,8 +53,9 @@ class ErrorLog:
             ),
         }
         # A failed Claude call (``StructuredOutputError``) carries what each
-        # turn sent and why it was rejected.
-        for key in ("session_id", "attempts"):
+        # turn sent and why it was rejected; a failed batched step carries it
+        # per call under ``calls``.
+        for key in ("session_id", "attempts", "calls"):
             if getattr(error, key, None) is not None:
                 entry[key] = getattr(error, key)
         line = json.dumps(entry, ensure_ascii=False)

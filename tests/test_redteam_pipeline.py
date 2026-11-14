@@ -9,6 +9,7 @@ import json
 import pytest
 
 from backend import config, db, pipeline, redteam_pipeline
+from backend.analysis.output import AnalysisOutput
 from backend.analysis.schema import Exploit, RedTeamAnalysis
 
 
@@ -77,13 +78,14 @@ def _patch_redteam(monkeypatch, result=None, fail_on=()):
     """Stand in for the Claude call; returns the list of red-teamed dokumentnummern."""
     calls = []
 
-    def _redteam_bill(titel, dokumentnummer, text, trace=None, trace_fields=None):
-        calls.append(dokumentnummer)
-        if dokumentnummer in fail_on:
-            raise RuntimeError(f"boom {dokumentnummer}")
-        return result if result is not None else _result(_exploit())
+    def _analyse(inputs, **_):
+        calls.append(inputs.dokumentnummer)
+        if inputs.dokumentnummer in fail_on:
+            raise RuntimeError(f"boom {inputs.dokumentnummer}")
+        return AnalysisOutput(result if result is not None else _result(_exploit()),
+                              "red_team", [], None, None)
 
-    monkeypatch.setattr(redteam_pipeline.redteam, "redteam_bill", _redteam_bill)
+    monkeypatch.setattr(redteam_pipeline.red_team, "analyse", _analyse)
     return calls
 
 
@@ -140,9 +142,15 @@ def test_needs_redteam_without_hash_keys_on_aktualisiert():
     assert redteam_pipeline.needs_redteam(row, force=False) is True
 
 
-def test_needs_redteam_changed_prompt_version():
+def test_needs_redteam_changed_prompt_version_only_with_outdated_prompt():
     row = _stored(redteam_prompt_version="v0")
-    assert redteam_pipeline.needs_redteam(row, force=False) is True
+    assert redteam_pipeline.needs_redteam(row, force=False) is False
+    assert redteam_pipeline.needs_redteam(row, force=False, outdated_prompt=True) is True
+
+
+def test_needs_redteam_changed_entwurf_under_an_old_prompt():
+    row = _stored(redteam_prompt_version="v0", pdf_hash="changed")
+    assert redteam_pipeline._decision_reason(row, force=False) == "Entwurf geändert"
 
 
 def test_needs_redteam_ignores_the_lektor_analysis():
@@ -222,12 +230,14 @@ def test_run_force_reruns_and_replaces(conn, monkeypatch):
     assert len(db.get_bill(conn, "1")["exploits"]) == 1
 
 
-def test_run_reruns_after_a_prompt_version_change(conn, monkeypatch):
+def test_run_reruns_after_a_prompt_version_change_only_when_asked(conn, monkeypatch):
     db.upsert_bill(conn, _bill("1"))
     calls = _patch_redteam(monkeypatch)
     assert redteam_pipeline.run(conn) == 0
     monkeypatch.setattr(config, "REDTEAM_PROMPT_VERSION", "v-next")
     assert redteam_pipeline.run(conn) == 0
+    assert calls == ["21/1"]
+    assert redteam_pipeline.run(conn, outdated_prompt=True) == 0
     assert calls == ["21/1", "21/1"]
     assert db.get_bill(conn, "1")["redteam_prompt_version"] == "v-next"
 
@@ -254,6 +264,22 @@ def test_run_limit_caps_the_due_bills_newest_first(conn, monkeypatch):
     assert sorted(calls[2:]) == ["21/1", "21/2"]
     assert redteam_pipeline.run(conn, limit=2) == 0
     assert len(calls) == 4
+
+
+def test_run_bill_red_teams_only_the_named_bills(conn, monkeypatch):
+    for bill_id in ("1", "2", "3"):
+        db.upsert_bill(conn, _bill(bill_id))
+    calls = _patch_redteam(monkeypatch)
+    assert redteam_pipeline.run(conn, bills=["21/1", "21/3"], concurrency=1) == 0
+    assert sorted(calls) == ["21/1", "21/3"]
+    assert db.get_bill(conn, "2")["redteamed_at"] is None
+
+
+def test_run_unknown_bill_stops_before_any_call(conn, monkeypatch):
+    db.upsert_bill(conn, _bill("1"))
+    calls = _patch_redteam(monkeypatch)
+    assert redteam_pipeline.run(conn, bills=["21/1", "21/9"]) == pipeline.EXIT_UNKNOWN_BILL
+    assert calls == []
 
 
 def test_run_limit_zero_calls_nothing(conn, monkeypatch):
@@ -301,7 +327,7 @@ def test_run_exit_0_when_nothing_is_due(conn, monkeypatch):
 
 def test_run_skips_an_oversize_entwurf(conn, monkeypatch):
     db.upsert_bill(conn, _bill("1"))
-    monkeypatch.setattr(redteam_pipeline.analyzer, "MAX_INPUT_CHARS", 5)
+    monkeypatch.setattr(redteam_pipeline.global_analysis, "MAX_INPUT_CHARS", 5)
     calls = _patch_redteam(monkeypatch)
 
     assert redteam_pipeline.run(conn) == 0
@@ -335,14 +361,14 @@ def test_run_traces_the_call_into_its_own_run_folder(conn, monkeypatch, runs_dir
         return structured.StructuredRun(_result(_exploit()), None, [], None, None)
 
     db.upsert_bill(conn, _bill("1"))
-    monkeypatch.setattr(redteam_pipeline.redteam, "run_query", _run_query)
+    monkeypatch.setattr(redteam_pipeline.red_team, "run_query", _run_query)
 
     assert redteam_pipeline.run(conn) == 0
     trace = db.get_bill(conn, "1")["redteam_trace"]
     folder, rest = trace.split("/", 1)
     assert folder.endswith("-redteam") and rest == "traces/21-1.jsonl"
     header, messages, footer = tracelog.read(runs_dir / trace)
-    assert header["pass"] == "angreifer"
+    assert header["pass"] == "angreifer" and header["pipeline"] == "red_team"
     assert header["doc"] == "21/1" and header["attempt"] == 1
     assert header["prompt_version"] == config.REDTEAM_PROMPT_VERSION
     assert header["inputs"] == [
@@ -351,3 +377,10 @@ def test_run_traces_the_call_into_its_own_run_folder(conn, monkeypatch, runs_dir
     ]
     assert "Ein Gesetzestext." not in (runs_dir / trace).read_text(encoding="utf-8")
     assert len(messages) == 1 and footer["ok"] is True
+
+
+def test_the_red_team_ignores_the_lektor_pipeline_setting(conn, monkeypatch):
+    monkeypatch.setattr(config, "LEKTOR_PIPELINE", "no-such-pipeline")
+    db.upsert_bill(conn, _bill("1"))
+    calls = _patch_redteam(monkeypatch, _result())
+    assert redteam_pipeline.run(conn) == 0 and calls == ["21/1"]

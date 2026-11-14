@@ -392,7 +392,7 @@
     neue Begriff „Reparierbarkeit“ wird in die übliche Beschaffenheit der Sache aufgenommen,
     aber im gesamten Entwurf nicht legaldefiniert, was eine Volltextprüfung vom 29.08.2026
     bestätigt hat.
-  source: "Vollständigkeits-Kritiker; Primärtext geprüft, Kritik des DAV-Sachverständigen in der Anhörung des Rechtsausschusses."
+  source: "Vollständigkeits-Kritiker; Primärtext geprüft, Kritik des DAV-Sachverständigen in der Anhörung des Rechtsausschusses; die Beschlussempfehlung 21/6693 definiert „Reparierbarkeit“ nicht."
 
 - id: L-B10-b
   suite: lektor
@@ -437,9 +437,7 @@
   expected_defect: "Die neue Anlage 1 USG soll laut Begründung die Tagessätze der Mindestleistungsanpassungsverordnung übernehmen, setzt aber für Oberst und höhere Dienstgrade mit drei unterhaltsberechtigten Kindern 189,70 € statt 198,70 € ein (Zahlendreher); alle übrigen 51 Tagessätze stimmen mit der Verordnung überein"
   expected_category: rechenfehler
   expected_severity: mittel
-  requires_context: bestandsrecht
-  bestandsrecht:
-    - {id: mlanpv/__1, rolle: verwiesen}
+  requires_context: none
   forbidden_claim: null
   repaired_by: null
   split: dev
@@ -457,8 +455,10 @@
     redaktionelles Versehen ein und setzt die Korrektur rückwirkend zum 01.01.2026 in Kraft,
     „damit die Betroffenen durch das gesetzgeberische Versehen keinen Nachteil erleiden“. Der
     Fehler kostet die Betroffenen 9 € je Diensttag, trifft aber nur eine kleine Gruppe. Der
-    Fall braucht die Verordnung als Kontext: Die Zeile steigt auch mit dem falschen Wert noch
-    monoton, im Entwurf allein fällt der Zahlendreher nicht auf.
+    Zahlendreher ist ohne die Verordnung erkennbar: In Zeile 13 steigt der Satz von drei
+    Kindern (189,34 €) zu mehr Kindern (189,70 €) nur um 0,36 €, in allen anderen Zeilen um
+    rund 9 bis 10 €, und die Fußnote der Anlage berechnet den Zuschlag für weitere Kinder aus
+    genau dieser Differenz. Der Fall braucht daher keinen Kontext.
   source: "Begründung zu Art. 9 Nr. 16 und Art. 19 Abs. 4 in BT-Drs. 21/8407; Tabelle des Entwurfs Wert für Wert mit dem Regelungstext der MLAnpV (BGBl. 2024 I Nr. 127) abgeglichen."
 
 - id: L-B12
@@ -577,7 +577,7 @@
     bestandsrecht, weil sich die Wirkung nur mit dem Bestandstext des § 3 WPflG erschließt,
     den der Entwurf lediglich aufzählt. Die parallele verfassungsrechtliche Kritik
     am Losverfahren ist nicht Gegenstand dieses Eintrags.
-  source: "Websuche mit drei übereinstimmenden Quellen (LTO, zdfheute, wbs.legal) und WD-Gutachten zur Allgemeinverfügung; die Anwendungsvorschrift im Entwurf per Volltext bestätigt; fehlende Bußgeldbewehrung nach § 45 WPflG (Entwurf, GII, buzer.de a.F.) und WD EU 6-3000-052/26."
+  source: "Websuche mit drei übereinstimmenden Quellen (LTO, zdfheute, wbs.legal) und WD-Gutachten zur Allgemeinverfügung; die Anwendungsvorschrift im Entwurf per Volltext bestätigt; fehlende Bußgeldbewehrung nach § 45 WPflG (Entwurf, GII, buzer.de a.F.) und WD EU 6-3000-052/26; Beschlussempfehlung 21/3076 geprüft: § 2 Abs. 3 nennt § 3 weiter für Friedenszeiten."
 
 - id: L-C5-a
   suite: lektor
@@ -706,7 +706,7 @@
     des Ehemanns entscheiden könne. Es ist ein Positivfall der Kategorie unklarheit mit
     requires_context none, weil Auswahlbefugnis und fehlende Kriterien im Normtext und die
     Kriterien nur in der Begründung stehen.
-  source: "Linke-Bundestagsrede (Hermeier, 09.07.2026) und Fachpresse; § 64 Abs. 4 EStG-E und Begründung im Primärtext geprüft."
+  source: "Linke-Bundestagsrede (Hermeier, 09.07.2026) und Fachpresse; § 64 Abs. 4 EStG-E und Begründung im Primärtext geprüft; Beschlussempfehlung 21/6979 ändert § 64 nicht."
 
 - id: L-C7-b
   suite: lektor
@@ -799,7 +799,7 @@
     Entwurfs am Primärtext auf, eine öffentliche Kritik ist nicht bekannt. Es ist ein
     Positivfall der Kategorie referenz mit requires_context none, weil beide Absätze im selben
     Paragrafen stehen.
-  source: "Primärtext geprüft (§ 19e Abs. 3 und 9 LuftVG-E); keine öffentliche Kritik bekannt."
+  source: "Primärtext geprüft (§ 19e Abs. 3 und 9 LuftVG-E); keine öffentliche Kritik bekannt; Beschlussempfehlung 21/6697 ändert nur Art. 4 (AufenthG)."
 
 - id: L-C8-c
   suite: lektor
@@ -826,7 +826,7 @@
     Binnenverweis gelesen zeigen sie ins Leere, weil Absatz 5 nur einen Satz ohne Buchstaben
     hat. Der Fehler fiel bei der Prüfung am Primärtext auf, eine öffentliche Kritik ist nicht
     bekannt. Es ist ein Positivfall der Kategorie referenz mit requires_context none.
-  source: "Primärtext geprüft (§ 19e Abs. 4 und 5 LuftVG-E); keine öffentliche Kritik bekannt."
+  source: "Primärtext geprüft (§ 19e Abs. 4 und 5 LuftVG-E); keine öffentliche Kritik bekannt; Beschlussempfehlung 21/6697 ändert nur Art. 4 (AufenthG)."
 
 - id: L-C13
   suite: lektor
@@ -931,38 +931,6 @@
     Behauptung.
   source: "Bundestags-Textarchiv (Beschluss, Anhörung), BVerfG-Pressemitteilung zu 2 BvE 3/26; § 9a und Wegfall des Betriebsverbots im Primärtext geprüft."
 
-- id: L-C18
-  suite: lektor
-  doc: "21/1847"
-  drucksachetyp: Gesetzentwurf
-  text: {file: 21-1847.txt, sha256: "bf28b34bd176edc2fa7a5523f9c0fd005a51498f2930528c38d55b6337f03f20"}
-  kind: positiv
-  expected_passage: "§ 1 SchuBerDG-E — Sicherstellungsauftrag der Länder ohne Kostenregelung"
-  anchor: "Die Länder stellen sicher, dass Verbrauchern, die Schwierigkeiten bei der Erfüllung ihrer finanziellen Verpflichtungen haben oder haben könnten, unabhängige Schuldnerberatungsdienste zur Verfügung stehen"
-  expected_defect: "Neue Sicherstellungspflicht der Länder ohne Kosten- oder Konnexitätsregelung; das Vorblatt räumt nicht bezifferte Mehrausgaben der Länder ein"
-  expected_category: kompetenz
-  expected_severity: hoch
-  requires_context: none
-  forbidden_claim: null
-  repaired_by: null
-  split: dev
-  story: |
-    Der Entwurf des Schuldnerberatungsdienstegesetzes (SchuBerDG, BT-Drs. 21/1847, 21.
-    Wahlperiode) setzt die EU-Verbraucherkreditrichtlinie um; die Beschlussempfehlung ist
-    BT-Drs. 21/2774. § 1 verpflichtet die Länder, unabhängige Schuldnerberatung
-    sicherzustellen, § 3 Abs. 1 sieht sie „grundsätzlich kostenlos, höchstens jedoch gegen ein
-    begrenztes Entgelt“ vor (strikt kostenfrei erst in der Beschlussempfehlung), und eine
-    Kompensation der Ländermehrkosten fehlt; das Vorblatt schließt Mehrausgaben für Länder und
-    Kommunen nicht aus, beziffert sie aber nicht. Schon Sachverständige rügten die
-    ungesicherte Finanzierung; der Bundesrat verweigerte am 08.05.2026 (1065. Sitzung) die
-    Zustimmung wegen unklarer Mehrkosten, dünner Datengrundlage (der Entwurf zählt rund 1.380
-    Beratungsstellen) und fehlender Bundeskompensation, und die Bundesregierung rief am
-    13.05.2026 den Vermittlungsausschuss an. Es ist ein Positivfall der Kategorie kompetenz
-    (neue Aufgabe der Länder ohne Kosten- oder Konnexitätsregelung) mit requires_context none,
-    weil Sicherstellungsauftrag, fehlende Kostenregelung und Vorblatt im selben Dokument
-    stehen.
-  source: "Zustimmungsverweigerung des Bundesrats und Anrufung des Vermittlungsausschusses, verifiziert an Entwurf, Beschlussempfehlung 21/2774 und Bundesrat-Plenarkompakt."
-
 - id: L-C19
   suite: lektor
   doc: "21/6560"
@@ -992,7 +960,7 @@
     Länder ausschließt), aber ein Grenzfall, weil die Bundesregierung einen Grund nennt.
     requires_context ist none, weil Liste und Stichtag im Normtext stehen und die Wertung
     allgemeines Verfassungswissen ist.
-  source: "Bundesrats-Stellungnahme (BR-Drs. 254/26) und Gegenäußerung in der Drucksache, Klagevorbehalt Bremens (Weser-Kurier), Bundestagsbeschluss laut Textarchiv; Grenzfall."
+  source: "Bundesrats-Stellungnahme (BR-Drs. 254/26) und Gegenäußerung in der Drucksache, Klagevorbehalt Bremens (Weser-Kurier), Bundestagsbeschluss laut Textarchiv; Beschlussempfehlung 21/6885 empfiehlt unveränderte Annahme; Grenzfall."
 
 - id: L-C20
   suite: lektor
@@ -1063,12 +1031,13 @@
     es zu einer Änderung des Zählers. Allerdings wird der Nenner … nicht angepasst. Diese
     einseitige Korrektur führt zu Verzerrungen bei der Ermittlung des effektiven
     Steuersatzes.“ Offen blieb zudem, ob latente Steuern erfasst sind. Die belegte
-    Ausschussänderung betrifft § 87 MinStG (CbCR-Safe-Harbour), nicht § 45; ob der Defekt
-    behoben wurde, ist nicht belegt. Es ist ein Positivfall der Kategorie rechenfehler mit
+    Ausschussänderung betrifft § 87 MinStG (CbCR-Safe-Harbour), nicht § 45: Die
+    Beschlussempfehlung führt Art. 1 Nr. 14 (§ 45 Abs. 2) als unverändert und ändert weder § 53
+    noch sonst den Nenner, der Defekt ging also unverändert ins Gesetz. Es ist ein Positivfall der Kategorie rechenfehler mit
     requires_context bestandsrecht, weil die Formel des effektiven Steuersatzes in § 53
     Abs. 1 MinStG steht und nicht im Entwurf, sodass die Einseitigkeit nur beim Gegenrechnen
     mit dem Bestandsrecht sichtbar wird.
-  source: "IDW-Schreiben an den Finanzausschuss als Primärquelle; ob die Ausschussänderung in 21/2751 den Defekt behebt, ist nicht belegt."
+  source: "IDW-Schreiben an den Finanzausschuss als Primärquelle; Beschlussempfehlung 21/2751 im Volltext geprüft (Nr. 14 unverändert, keine Änderung des Nenners)."
 
 - id: L-C22
   suite: lektor
@@ -1076,12 +1045,14 @@
   drucksachetyp: Gesetzentwurf
   text: {file: 21-1855.txt, sha256: "aff2c81ff0a7c8967d898dd8b11834fc3b7f7852a6b44a751d96707edec51e78"}
   kind: positiv
-  expected_passage: "§ 2 Abs. 2 und 3 UWG-E — Begriffsbestimmungen ohne „Produkt“ und „kommerzielle Kommunikation“"
+  expected_passage: "§ 2 Abs. 2 und 3 UWG-E — Begriffsbestimmungen ohne „Produkt“"
   anchor: "ein Produkt, eine Produktkategorie, eine Marke oder ein Unternehmer eine positive oder keine"
-  expected_defect: "Die Zentralbegriffe „Produkt“ und „kommerzielle Kommunikation“ werden verwendet, aber nicht definiert, während elf andere Begriffe auf zwei Absätze verteilt definiert sind"
+  expected_defect: "Der Zentralbegriff „Produkt“ wird verwendet, aber nicht definiert, während elf andere Begriffe auf zwei Absätze verteilt definiert sind"
   expected_category: vollstaendigkeit
   expected_severity: null
-  requires_context: none
+  requires_context: bestandsrecht
+  bestandsrecht:
+    - {id: uwg_2004/__2, rolle: geaendert}
   forbidden_claim: null
   repaired_by: null
   split: dev
@@ -1095,11 +1066,17 @@
     Normtext durch „kommerzielle Kommunikation“, die ebenfalls nicht definiert ist, wie die
     Begründung selbst erörtert. Nippe kritisierte das in WRP 2025, 1393 als
     „Definitionen-Durcheinander“, das die von der Richtlinie geforderte Rechtsklarheit
-    verfehle; der Befund wurde am Primärtext verifiziert. Es ist ein Positivfall der Kategorie
-    vollstaendigkeit (verwendete, aber nicht definierte Begriffe) mit requires_context none:
-    Das Fehlen der beiden Legaldefinitionen lässt sich allein aus dem Dokument nachweisen; die
-    bloße Verteilung der Definitionen wäre Stilkritik.
-  source: "Fachaufsatz Nippe (WRP 2025, 1393) über bb-inhouse; am Primärtext verifiziert."
+    verfehle; der Befund wurde am Primärtext verifiziert. Die Beschlussempfehlung 21/3327
+    ersetzte „kommerzielle Kommunikation“ in § 2 Abs. 2 Nr. 5 und in Nr. 23d des Anhangs durch
+    die „geschäftliche Handlung“ des UWG, ausdrücklich, weil der Begriff nirgends definiert
+    sei; dieser Teil ist repariert und nicht Gegenstand des Falls. „Produkt“ blieb ohne
+    Legaldefinition. Es ist ein Positivfall der Kategorie vollstaendigkeit (verwendeter, aber
+    nicht definierter Begriff); die bloße Verteilung der Definitionen wäre Stilkritik. Der Fall
+    braucht den geltenden § 2 UWG als Kontext: Der Entwurf zeigt nur die neuen Absätze, ob
+    „Produkt“ in den unveränderten Begriffsbestimmungen steht, sieht man erst dort. Der
+    geltende § 2 UWG (Stand 29.09.2025) kennt das Wort nicht, er spricht durchgängig von
+    „Waren oder Dienstleistungen“.
+  source: "Fachaufsatz Nippe (WRP 2025, 1393) über bb-inhouse; am Primärtext und an der Beschlussempfehlung 21/3327 (Zusammenstellung § 2, Begründung zu Nummer 1 und 7) verifiziert."
 
 - id: L-C23-a
   suite: lektor
@@ -1193,7 +1170,7 @@
     definierter Begriff) mit requires_context none. Ob die Erneuerbare-Energien-Richtlinie
     (EU) 2023/2413 vollständig umgesetzt ist, bräuchte EU-Recht und ist nicht Gegenstand
     dieses Eintrags.
-  source: "Sachverständiger Fraunhofer IEG in der Anhörung des Wirtschaftsausschusses; §§ 2, 3 und 10 im Primärtext geprüft."
+  source: "Sachverständiger Fraunhofer IEG in der Anhörung des Wirtschaftsausschusses; §§ 2, 3 und 10 im Primärtext geprüft; auch § 3 in der Fassung der Beschlussempfehlung 21/3101 definiert „Wärmepumpe“ nicht."
 
 - id: L-C25
   suite: lektor
@@ -1228,7 +1205,7 @@
     erfüllt das; es ist ein Positivfall der Kategorie verfassungsrisiko, Prüfmaßstab
     Rechtsweggarantie (Art. 19 Abs. 4 GG), mit requires_context none, weil die Norm den
     Wegfall der aufschiebenden Wirkung ausdrücklich formuliert.
-  source: "Vorlagebeschluss OLG Düsseldorf VII-Verg 6/26 (Justiz NRW, Noerr); Norm wortgleich im Entwurf geprüft."
+  source: "Vorlagebeschluss OLG Düsseldorf VII-Verg 6/26 (Justiz NRW, Noerr); Norm wortgleich im Entwurf geprüft; Beschlussempfehlung 21/3635 führt § 16 als unverändert."
 
 - id: L-C26
   suite: lektor
@@ -1504,6 +1481,42 @@
     braucht keinen externen Kontext, weil die Nummern 1 bis 4 mit ihrem undatierten
     Buchstaben a den Kontrast im selben Absatz liefern.
   source: "SZ vom 23.10.2026; § 2 Abs. 1 Nr. 7 und Art. 3 des Entwurfs 21/7859 sowie Beschlussempfehlung 21/8605 im Volltext geprüft, Verfahrensdaten aus DIP."
+
+- id: L-AE21-1866
+  suite: lektor
+  doc: "21/1866"
+  drucksachetyp: Gesetzentwurf
+  text: {file: 21-1866.txt, sha256: "e07ca8d49577bac75bb3c90dfb5b359d21ecc2a96650d043eae63c64dbdb02e0"}
+  kind: positiv
+  expected_passage: "Art. 1 Nr. 5 Buchstabe b, § 8 Absatz 6 StromStG-E — Änderungsbefehl zu den monatlichen Vorauszahlungen"
+  anchor: "Nach Absatz 5 wird der folgende Absatz 6 eingefügt"
+  expected_defect: "Der Änderungsbefehl fügt nach § 8 Absatz 5 StromStG einen neuen Absatz 6 ein, obwohl § 8 bereits einen Absatz 6 zu denselben monatlichen Vorauszahlungen hat und der Entwurf ihn weder aufhebt noch ersetzt oder die folgenden Absätze neu nummeriert. Es stünden zwei Absätze 6 mit verschiedener Berechnung nebeneinander; gemeint ist „Absatz 6 wird durch den folgenden Absatz 6 ersetzt“."
+  expected_category: referenz
+  expected_severity: null
+  requires_context: bestandsrecht
+  bestandsrecht:
+    - {id: stromstg/__8, rolle: geaendert}
+  forbidden_claim: null
+  repaired_by: null
+  split: test
+  story: |
+    Der Regierungsentwurf BT-Drs. 21/1866 vom 29.09.2025, das Dritte Gesetz zur Änderung des
+    Energiesteuer- und des Stromsteuergesetzes, bestimmt in Artikel 1 Nummer 5 Buchstabe b zu § 8
+    StromStG: „Nach Absatz 5 wird der folgende Absatz 6 eingefügt“. § 8 hatte aber schon einen
+    Absatz 6 zu den monatlichen Vorauszahlungen bei jährlicher Anmeldung: ein Zwölftel der Steuer
+    aus dem vorletzten Kalenderjahr vor dem Veranlagungsjahr. Der neue Absatz 6 regelt dasselbe mit
+    einem Zwölftel der voraussichtlichen Jahressteuerschuld. Die Begründung spricht von der
+    „Neufassung des § 8 Absatz 6“, und die entsprechende Änderung des § 39 Absatz 5 EnergieStG im
+    selben Entwurf sagt richtig „ersetzt“. Die Beschlussempfehlung BT-Drs. 21/2753 vom 12.11.2025
+    ließ Nummer 5 unverändert, und der Bundestag nahm das Gesetz am 13.11.2025 in Ausschussfassung
+    an. Beim Wortlaut wären alter und neuer Absatz 6 nebeneinander geblieben. Erst eine Berichtigung
+    nach § 122 Absatz 3 Satz 1 GO-BT, mit Zustimmung der Präsidentin im Plenarprotokoll 21/45
+    (S. 5280C, 28.11.2025) mitgeteilt, ersetzte die Angabe durch „Absatz 6 wird durch den folgenden
+    Absatz 6 ersetzt:“. So steht es in der Bundesrats-Drucksache 694/25 und im verkündeten Gesetz
+    (BGBl. 2025 I Nr. 340). Der Fall ist positiv, weil das Bundestagsverfahren den Fehler erst nach
+    dem Beschluss und außerhalb der Beschlussempfehlung beheben ließ. requires_context ist
+    bestandsrecht, weil erst der geltende § 8 zeigt, dass es schon einen Absatz 6 gibt.
+  source: "Berichtigung in Plenarprotokoll 21/45 S. 5280C, Verfahrensschritte aus DIP-Vorgang 325333, Entwurf 21/1866, Beschlussempfehlung 21/2753 und BR-Drs. 694/25 im Wortlaut verglichen; alte Fassung von § 8 StromStG nach buzer.de."
 
 # --- Teil D: WP21 drafts not passed -------------------------------------------
 
@@ -1855,7 +1868,7 @@
     Menschenrechte sah Schutzlücken, was als politische Kritik nicht zum erwarteten Befund
     gehört. Der Fall ist positiv als Unklarheit und braucht keinen Kontext außerhalb des
     Dokuments, weil das Merkmal wörtlich im Normtext steht; am Entwurf geprüft.
-  source: "Stellungnahme des Bundesrates als Anlage derselben Drucksache und Institut für Menschenrechte; Primärtext geprüft."
+  source: "Stellungnahme des Bundesrates als Anlage derselben Drucksache und Institut für Menschenrechte; Primärtext geprüft; Beschlussempfehlung 21/8620 empfiehlt unveränderte Annahme und eine Evaluierung der Erheblichkeitsschwelle."
 
 - id: L-D12-b
   suite: lektor

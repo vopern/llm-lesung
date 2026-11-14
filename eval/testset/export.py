@@ -28,7 +28,7 @@ def sample(suite: str, file: str, cases: list[dict], text: str) -> dict:
     """One document with every expectation on it."""
     first = cases[0]
     return {
-        "id": PREFIX[suite] + file.removesuffix(".txt"),
+        "id": PREFIX[suite] + str(first["doc"]).replace("/", "-"),
         "input": text,
         # What a grader compares against. Negative and inverse cases have no
         # target: what they score is the ``forbidden_claim`` in the metadata.

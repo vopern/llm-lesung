@@ -1,6 +1,6 @@
 """Unit tests for the pipeline composition root (Story S5).
 
-Fully offline: the DIP client, PDF functions and the Claude analyzer are all
+Fully offline: the DIP client, PDF functions and the Claude call are all
 patched, so no network call and no Claude credentials are ever needed.
 """
 
@@ -126,6 +126,19 @@ def pages(monkeypatch):
     )
 
 
+def _patch_analyze(monkeypatch, analyze):
+    """Stand in for the global pipeline: ``analyze(titel, dnr, text, context_docs=…)``
+    returns the bill's ``BillAnalysis``."""
+    from backend.analysis.output import AnalysisOutput
+
+    def analyse(inputs, **_):
+        analysis = analyze(inputs.titel, inputs.dokumentnummer, inputs.draft,
+                           context_docs=list(inputs.bempfs))
+        return AnalysisOutput(analysis, "global", [], None, None)
+
+    monkeypatch.setattr(pipeline.global_analysis, "analyse", analyse)
+
+
 def _patch_dip(monkeypatch, documents):
     monkeypatch.setattr(
         pipeline.dip_client, "fetch_gesetzentwuerfe", lambda: documents
@@ -191,9 +204,23 @@ def test_needs_analysis_changed_pdf_hash():
     )
 
 
-def test_needs_analysis_changed_prompt_version():
+def test_needs_analysis_changed_prompt_version_only_with_outdated_prompt():
     existing = _stored(prompt_version="v0-alt")
-    assert pipeline.needs_analysis(existing, _inputs(), force=False) is True
+    assert pipeline.needs_analysis(existing, _inputs(), force=False) is False
+    assert pipeline.needs_analysis(existing, _inputs(), force=False, outdated_prompt=True) is True
+    assert (
+        pipeline._decision_reason(existing, _inputs(), force=False, outdated_prompt=True)
+        == "prompt_version geändert"
+    )
+
+
+def test_needs_analysis_changed_documents_under_an_old_prompt():
+    existing = _stored(prompt_version="v0-alt")
+    inputs = _inputs(pdf_hash="new-hash")
+    assert (
+        pipeline._decision_reason(existing, inputs, force=False)
+        == "geändert: Entwurf 21/1"
+    )
 
 
 def test_needs_analysis_force_overrides_unchanged():
@@ -262,8 +289,8 @@ def test_needs_analysis_vanished_beschlussempfehlung():
 def test_run_end_to_end_persists_bill_findings_risk_status(conn, monkeypatch):
     _patch_dip(monkeypatch, [_doc("1")])
     _patch_pdf(monkeypatch, text="Text mit 20 Zeichen!!")
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
+    _patch_analyze(
+        monkeypatch,
         lambda titel, dnr, text, context_docs=None, **_: _analysis(_finding("hoch")),
     )
 
@@ -297,8 +324,8 @@ def test_run_end_to_end_persists_bill_findings_risk_status(conn, monkeypatch):
 def test_run_derive_risk_hoch_beats_mittel(conn, monkeypatch):
     _patch_dip(monkeypatch, [_doc("1")])
     _patch_pdf(monkeypatch)
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
+    _patch_analyze(
+        monkeypatch,
         lambda titel, dnr, text, context_docs=None, **_: _analysis(
             _finding("mittel"), _finding("hoch"), _finding("niedrig")
         ),
@@ -306,6 +333,25 @@ def test_run_derive_risk_hoch_beats_mittel(conn, monkeypatch):
 
     pipeline.run(conn)
     assert db.get_bill(conn, "1")["risk"] == "hoch"
+
+
+def test_run_skips_dip_entries_that_are_not_bills(conn, monkeypatch):
+    # DIP listed a Petitionsausschuss Sammelübersicht as a Gesetzentwurf: no
+    # title, no Vorgang. It is never stored nor analyzed.
+    calls = {"n": 0}
+
+    def _analyze(titel, dnr, text, context_docs=None, **_):
+        calls["n"] += 1
+        return _analysis()
+
+    _patch_dip(monkeypatch, [_doc("1", titel="", vorgangsbezug=None), _doc("2")])
+    _patch_pdf(monkeypatch)
+    _patch_analyze(monkeypatch, _analyze)
+
+    pipeline.run(conn)
+    assert db.get_bill(conn, "1") is None
+    assert db.get_bill(conn, "2") is not None
+    assert calls["n"] == 1
 
 
 def test_run_idempotent_second_run_skips(conn, monkeypatch):
@@ -317,7 +363,7 @@ def test_run_idempotent_second_run_skips(conn, monkeypatch):
 
     _patch_dip(monkeypatch, [_doc("1")])
     _patch_pdf(monkeypatch)
-    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _analyze)
+    _patch_analyze(monkeypatch, _analyze)
 
     pipeline.run(conn)  # first run analyzes
     pipeline.run(conn)  # second run: unchanged -> skip
@@ -333,10 +379,32 @@ def test_run_force_reanalyzes(conn, monkeypatch):
 
     _patch_dip(monkeypatch, [_doc("1")])
     _patch_pdf(monkeypatch)
-    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _analyze)
+    _patch_analyze(monkeypatch, _analyze)
 
     pipeline.run(conn)
     pipeline.run(conn, force=True)
+    assert calls["n"] == 2
+
+
+def test_run_reanalyzes_an_outdated_prompt_only_when_asked(conn, monkeypatch):
+    calls = {"n": 0}
+
+    def _analyze(titel, dnr, text, context_docs=None, **_):
+        calls["n"] += 1
+        return _analysis(_finding("mittel"))
+
+    _patch_dip(monkeypatch, [_doc("1")])
+    _patch_pdf(monkeypatch)
+    _patch_analyze(monkeypatch, _analyze)
+
+    pipeline.run(conn)
+    monkeypatch.setattr(config, "PROMPT_VERSION", "v-next")
+    pipeline.run(conn)
+    assert calls["n"] == 1
+    pipeline.run(conn, outdated_prompt=True)
+    assert calls["n"] == 2
+    assert db.get_bill(conn, "1")["prompt_version"] == "v-next"
+    pipeline.run(conn, outdated_prompt=True)
     assert calls["n"] == 2
 
 
@@ -352,7 +420,7 @@ def test_run_error_isolation_one_bad_bill_does_not_stop_others(conn, monkeypatch
             raise RuntimeError("boom")
         return _analysis(_finding("mittel"))
 
-    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _analyze)
+    _patch_analyze(monkeypatch, _analyze)
 
     code = pipeline.run(conn)
     # Not everything failed -> exit 0.
@@ -370,8 +438,8 @@ def test_run_error_isolation_one_bad_bill_does_not_stop_others(conn, monkeypatch
 def test_run_failed_reanalysis_is_retried_next_run(conn, monkeypatch):
     _patch_pdf(monkeypatch)
     _patch_dip(monkeypatch, [_doc("1")])
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
+    _patch_analyze(
+        monkeypatch,
         lambda titel, dnr, text, context_docs=None, **_: _analysis(_finding("mittel")),
     )
     pipeline.run(conn)
@@ -381,7 +449,7 @@ def test_run_failed_reanalysis_is_retried_next_run(conn, monkeypatch):
         raise RuntimeError("boom")
 
     _patch_dip(monkeypatch, [_doc("1", pdf_hash="hash-neu")])
-    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _boom)
+    _patch_analyze(monkeypatch, _boom)
     pipeline.run(conn)
 
     bill = db.get_bill(conn, "1")
@@ -396,7 +464,7 @@ def test_run_failed_reanalysis_is_retried_next_run(conn, monkeypatch):
         calls["n"] += 1
         return _analysis(_finding("hoch"))
 
-    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _analyze)
+    _patch_analyze(monkeypatch, _analyze)
     pipeline.run(conn)
 
     assert calls["n"] == 1
@@ -412,7 +480,7 @@ def test_run_exit_1_when_all_attempts_fail(conn, monkeypatch):
     def _analyze(titel, dnr, text, context_docs=None, **_):
         raise RuntimeError("always boom")
 
-    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _analyze)
+    _patch_analyze(monkeypatch, _analyze)
 
     code = pipeline.run(conn)
     assert code == 1
@@ -426,7 +494,7 @@ def test_run_no_attempts_exits_0(conn, monkeypatch):
 
 
 # --------------------------------------------------------------------------- #
-# --skip-analysis touches neither the PDF nor the analyzer
+# --skip-analysis touches neither the PDF nor the Claude call
 # --------------------------------------------------------------------------- #
 def test_skip_analysis_does_not_analyze_or_touch_pdf(conn, monkeypatch):
     _patch_dip(monkeypatch, [_doc("1")])
@@ -435,7 +503,7 @@ def test_skip_analysis_does_not_analyze_or_touch_pdf(conn, monkeypatch):
         raise AssertionError("must not be called under --skip-analysis")
 
     monkeypatch.setattr(pipeline.pdf_text, "get_text", _boom)
-    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _boom)
+    _patch_analyze(monkeypatch, _boom)
 
     code = pipeline.run(conn, skip_analysis=True)
     assert code == 0
@@ -469,7 +537,7 @@ def test_run_concurrent_analyzes_all_bills(conn, monkeypatch):
             active["now"] -= 1
         return _analysis(_finding("mittel"))
 
-    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _analyze)
+    _patch_analyze(monkeypatch, _analyze)
 
     code = pipeline.run(conn, concurrency=4)
     assert code == 0
@@ -481,12 +549,64 @@ def test_run_concurrent_analyzes_all_bills(conn, monkeypatch):
 def test_run_concurrency_floor_is_one(conn, monkeypatch):
     _patch_dip(monkeypatch, [_doc("1")])
     _patch_pdf(monkeypatch)
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
+    _patch_analyze(
+        monkeypatch,
         lambda titel, dnr, text, context_docs=None, **_: _analysis(_finding("niedrig")),
     )
     assert pipeline.run(conn, concurrency=0) == 0
     assert db.get_bill(conn, "1")["risk"] == "niedrig"
+
+
+# --------------------------------------------------------------------------- #
+# --bill keeps only the named Drucksachen (shared by every pass)
+# --------------------------------------------------------------------------- #
+def test_drucksachen_accepts_slash_dash_bare_and_commas():
+    assert pipeline.drucksachen("21/1234") == ["21/1234"]
+    assert pipeline.drucksachen("21-1234, 5") == ["21/1234", "21/5"]
+    with pytest.raises(pipeline.argparse.ArgumentTypeError):
+        pipeline.drucksachen("21/12a")
+    with pytest.raises(pipeline.argparse.ArgumentTypeError):
+        pipeline.drucksachen("")
+
+
+def test_bill_argument_is_repeatable_and_none_when_absent():
+    parser = pipeline.argparse.ArgumentParser()
+    pipeline.add_bill_argument(parser, "process")
+    assert parser.parse_args([]).bill is None
+    assert parser.parse_args(["--bill", "21/1,2", "--bill", "21-3"]).bill == ["21/1", "21/2", "21/3"]
+
+
+def test_run_bill_processes_only_the_named_bills(conn, monkeypatch):
+    analyzed = []
+
+    def _analyze(titel, dnr, text, context_docs=None, **_):
+        analyzed.append(dnr)
+        return _analysis(_finding("niedrig"))
+
+    _patch_dip(monkeypatch, [_doc("1"), _doc("2"), _doc("3")])
+    _patch_pdf(monkeypatch)
+    _patch_analyze(monkeypatch, _analyze)
+
+    assert pipeline.run(conn, bills=["21/2"]) == 0
+    assert analyzed == ["21/2"]
+    assert db.get_bill(conn, "1") is None  # not named: not even stored
+    assert db.get_bill(conn, "3") is None
+    # The due check still applies; --force overrides it.
+    pipeline.run(conn, bills=["21/2"])
+    assert analyzed == ["21/2"]
+    pipeline.run(conn, bills=["21/2"], force=True)
+    assert analyzed == ["21/2", "21/2"]
+
+
+def test_run_unknown_bill_stops_before_anything_is_done(conn, monkeypatch):
+    analyzed = []
+    _patch_dip(monkeypatch, [_doc("1")])
+    _patch_pdf(monkeypatch)
+    _patch_analyze(monkeypatch, lambda *a, **k: analyzed.append(a) or _analysis())
+
+    assert pipeline.run(conn, bills=["21/1", "21/9"]) == pipeline.EXIT_UNKNOWN_BILL
+    assert analyzed == []
+    assert db.get_bill(conn, "1") is None
 
 
 # --------------------------------------------------------------------------- #
@@ -502,7 +622,7 @@ def test_run_limit_caps_due_bills_not_fetched_ones(conn, monkeypatch):
         analyzed.append(dnr)
         return _analysis(_finding("niedrig"))
 
-    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _analyze)
+    _patch_analyze(monkeypatch, _analyze)
     pipeline.run(conn, limit=None, concurrency=1)  # "1"-"4" analyzed
     conn.execute("UPDATE bills SET analysis_id = NULL WHERE id IN ('2', '3', '4')")
     analyzed.clear()
@@ -514,15 +634,16 @@ def test_run_limit_caps_due_bills_not_fetched_ones(conn, monkeypatch):
 
 
 def test_run_limit_does_not_count_oversize_bills(conn, monkeypatch):
+    monkeypatch.setattr(config, "BATCHED_ANALYSIS", False)  # over the limit is too long
     _patch_dip(monkeypatch, [_doc("1"), _doc("2")])
     monkeypatch.setattr(
         pipeline.pdf_text, "get_text",
         lambda url, cache_key=None: (
-            "x" * (pipeline.analyzer.MAX_INPUT_CHARS + 1) if url.endswith("/1.pdf") else "Text."
+            "x" * (pipeline.global_analysis.MAX_INPUT_CHARS + 1) if url.endswith("/1.pdf") else "Text."
         ),
     )
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
+    _patch_analyze(
+        monkeypatch,
         lambda titel, dnr, text, context_docs=None, **_: _analysis(_finding("niedrig")),
     )
     pipeline.run(conn, limit=1, concurrency=1)
@@ -541,7 +662,7 @@ def test_run_limit_keeps_slot_across_retries(conn, monkeypatch):
             raise RuntimeError("transient")
         return _analysis(_finding("niedrig"))
 
-    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _analyze)
+    _patch_analyze(monkeypatch, _analyze)
     pipeline.run(conn, limit=1, concurrency=1, max_attempts=2)
     assert calls == ["21/1", "21/1"]
     assert db.get_bill(conn, "1")["risk"] == "niedrig"
@@ -551,8 +672,8 @@ def test_run_limit_keeps_slot_across_retries(conn, monkeypatch):
 def test_run_limit_leaves_due_bill_over_limit_untouched(conn, monkeypatch):
     _patch_dip(monkeypatch, [_doc("1"), _doc("2")])
     _patch_pdf(monkeypatch)
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
+    _patch_analyze(
+        monkeypatch,
         lambda titel, dnr, text, context_docs=None, **_: _analysis(_finding("niedrig")),
     )
     pipeline.run(conn, limit=1, concurrency=1)
@@ -574,7 +695,7 @@ def test_run_retries_failed_bill_and_logs_the_attempt(conn, monkeypatch, runs_di
             raise RuntimeError("transient boom")
         return _analysis(_finding("mittel"))
 
-    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _analyze)
+    _patch_analyze(monkeypatch, _analyze)
 
     code = pipeline.run(conn)  # default max_attempts = 2
     assert code == 0
@@ -617,7 +738,7 @@ def test_run_traces_the_call_and_links_it_from_the_bill(conn, monkeypatch, runs_
 
     _patch_dip(monkeypatch, [_doc("1")])
     _patch_pdf(monkeypatch)
-    monkeypatch.setattr(pipeline.analyzer, "run_query", _traced_run_query(False))
+    monkeypatch.setattr(pipeline.global_analysis, "run_query", _traced_run_query(False))
 
     assert pipeline.run(conn) == 0
     trace = db.get_bill(conn, "1")["analysis_trace"]
@@ -634,7 +755,7 @@ def test_run_keeps_the_failed_attempts_trace_beside_the_retry(conn, monkeypatch,
 
     _patch_dip(monkeypatch, [_doc("1")])
     _patch_pdf(monkeypatch)
-    monkeypatch.setattr(pipeline.analyzer, "run_query", _traced_run_query(True))
+    monkeypatch.setattr(pipeline.global_analysis, "run_query", _traced_run_query(True))
 
     assert pipeline.run(conn) == 0
     (run_dir,) = runs_dir.iterdir()
@@ -653,7 +774,7 @@ def test_run_logs_every_attempt_up_to_final_threshold(conn, monkeypatch, runs_di
     def _analyze(titel, dnr, text, context_docs=None, **_):
         raise RuntimeError("always boom")
 
-    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _analyze)
+    _patch_analyze(monkeypatch, _analyze)
 
     code = pipeline.run(conn)  # default max_attempts = 2
     assert code == 1
@@ -675,7 +796,7 @@ def test_run_max_attempts_one_disables_retry(conn, monkeypatch, runs_dir):
         calls["n"] += 1
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _analyze)
+    _patch_analyze(monkeypatch, _analyze)
 
     pipeline.run(conn, max_attempts=1)
     assert calls["n"] == 1
@@ -716,8 +837,8 @@ def test_run_takes_status_from_vorgang_sweep(conn, monkeypatch):
         return "Überwiesen"
 
     monkeypatch.setattr(pipeline.dip_client, "fetch_beratungsstand", _status)
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
+    _patch_analyze(
+        monkeypatch,
         lambda titel, dnr, text, context_docs=None, **_: _analysis(_finding("niedrig")),
     )
 
@@ -735,8 +856,8 @@ def test_run_vorgang_sweep_failure_falls_back_per_bill(conn, monkeypatch, runs_d
         raise RuntimeError("DIP down")
 
     monkeypatch.setattr(pipeline.dip_client, "fetch_beratungsstaende", _boom)
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
+    _patch_analyze(
+        monkeypatch,
         lambda titel, dnr, text, context_docs=None, **_: _analysis(_finding("niedrig")),
     )
 
@@ -749,8 +870,8 @@ def test_run_vorgang_sweep_failure_falls_back_per_bill(conn, monkeypatch, runs_d
 def test_run_without_errors_writes_no_error_file(conn, monkeypatch, runs_dir):
     _patch_dip(monkeypatch, [_doc("1")])
     _patch_pdf(monkeypatch)
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
+    _patch_analyze(
+        monkeypatch,
         lambda titel, dnr, text, context_docs=None, **_: _analysis(_finding("niedrig")),
     )
 
@@ -814,7 +935,7 @@ def test_run_new_beschlussempfehlung_triggers_reanalysis_with_its_text(conn, mon
         calls.append((dnr, text, context_docs))
         return _analysis()
 
-    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _analyze)
+    _patch_analyze(monkeypatch, _analyze)
     pipeline.run(conn)
     _patch_be(monkeypatch, [_be_doc("900", "v1")])
     pipeline.run(conn)
@@ -839,8 +960,8 @@ def test_run_beschlussempfehlungen_are_sent_in_date_order(conn, monkeypatch):
         _be_doc("901", "v1", datum="2026-04-01"),
     ])
     seen = []
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
+    _patch_analyze(
+        monkeypatch,
         lambda titel, dnr, text, context_docs=None, **_: seen.append(
             [n for n, _ in context_docs]
         ) or _analysis(),
@@ -853,8 +974,8 @@ def test_run_one_beschlussempfehlung_covering_two_bills(conn, monkeypatch):
     _patch_dip(monkeypatch, [_doc("1"), _doc("2")])
     _patch_pdf(monkeypatch)
     _patch_be(monkeypatch, [_be_doc("900", "v1", "v2")])
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
+    _patch_analyze(
+        monkeypatch,
         lambda titel, dnr, text, context_docs=None, **_: _analysis(),
     )
     pipeline.run(conn)
@@ -868,8 +989,8 @@ def test_run_vanished_beschlussempfehlung_reanalyzes(conn, monkeypatch):
     _patch_pdf(monkeypatch)
     _patch_be(monkeypatch, [_be_doc("900", "v1")])
     calls = []
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
+    _patch_analyze(
+        monkeypatch,
         lambda titel, dnr, text, context_docs=None, **_: calls.append(context_docs) or _analysis(),
     )
     pipeline.run(conn)
@@ -884,8 +1005,8 @@ def test_run_failed_sweep_uses_stored_catalog_and_does_not_reanalyze(conn, monke
     _patch_pdf(monkeypatch)
     _patch_be(monkeypatch, [_be_doc("900", "v1")])
     calls = []
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
+    _patch_analyze(
+        monkeypatch,
         lambda titel, dnr, text, context_docs=None, **_: calls.append(dnr) or _analysis(),
     )
     pipeline.run(conn)
@@ -899,8 +1020,8 @@ def test_run_failed_sweep_uses_stored_catalog_and_does_not_reanalyze(conn, monke
 
     # Forced, the stored catalog row is still an input.
     seen = []
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
+    _patch_analyze(
+        monkeypatch,
         lambda titel, dnr, text, context_docs=None, **_: seen.append(context_docs) or _analysis(),
     )
     pipeline.run(conn, force=True)
@@ -918,15 +1039,16 @@ def _patch_sizes(monkeypatch, sizes: dict[str, int]):
 
 def _count_calls(monkeypatch) -> list:
     calls = []
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
+    _patch_analyze(
+        monkeypatch,
         lambda titel, dnr, text, context_docs=None, **_: calls.append(dnr) or _analysis(),
     )
     return calls
 
 
 def test_run_oversize_entwurf_is_skipped(conn, monkeypatch):
-    monkeypatch.setattr(pipeline.analyzer, "MAX_INPUT_CHARS", 100)
+    monkeypatch.setattr(config, "BATCHED_ANALYSIS", False)
+    monkeypatch.setattr(pipeline.global_analysis, "MAX_INPUT_CHARS", 100)
     _patch_dip(monkeypatch, [_doc("1")])
     _patch_sizes(monkeypatch, {"https://example.org/1.pdf": 101})
     calls = _count_calls(monkeypatch)
@@ -939,7 +1061,8 @@ def test_run_oversize_entwurf_is_skipped(conn, monkeypatch):
 
 
 def test_run_oversize_sum_keeps_previous_analysis(conn, monkeypatch, runs_dir):
-    monkeypatch.setattr(pipeline.analyzer, "MAX_INPUT_CHARS", 100)
+    monkeypatch.setattr(config, "BATCHED_ANALYSIS", False)
+    monkeypatch.setattr(pipeline.global_analysis, "MAX_INPUT_CHARS", 100)
     _patch_dip(monkeypatch, [_doc("1")])
     _patch_sizes(monkeypatch, {
         "https://example.org/1.pdf": 60, "https://example.org/900.pdf": 41,
@@ -957,7 +1080,7 @@ def test_run_oversize_sum_keeps_previous_analysis(conn, monkeypatch, runs_dir):
 
 
 def test_run_input_exactly_at_limit_is_analyzed(conn, monkeypatch):
-    monkeypatch.setattr(pipeline.analyzer, "MAX_INPUT_CHARS", 100)
+    monkeypatch.setattr(pipeline.global_analysis, "MAX_INPUT_CHARS", 100)
     _patch_dip(monkeypatch, [_doc("1")])
     _patch_be(monkeypatch, [_be_doc("900", "v1")])
     _patch_sizes(monkeypatch, {
@@ -1002,7 +1125,7 @@ def test_run_failed_analysis_still_catalogues(conn, monkeypatch):
     def _boom(titel, dnr, text, context_docs=None, **_):
         raise RuntimeError("Claude down")
 
-    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", _boom)
+    _patch_analyze(monkeypatch, _boom)
     pipeline.run(conn, max_attempts=1)
     assert _related_ids(conn, "1") == ["900"]
 
@@ -1019,8 +1142,8 @@ def test_run_stores_where_a_quote_stands(conn, monkeypatch):
     )
     finding = _finding()
     finding.quote = "Die Frist beträgt drei Monate."
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
+    _patch_analyze(
+        monkeypatch,
         lambda *a, **k: BillAnalysis(summary="S", findings=[finding, _finding()]),
     )
 
@@ -1045,8 +1168,8 @@ def test_unreadable_pages_do_not_cost_the_analysis(conn, monkeypatch):
         raise RuntimeError("no pages")
 
     monkeypatch.setattr(pipeline.pdf_text, "get_pages", _boom)
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
+    _patch_analyze(
+        monkeypatch,
         lambda *a, **k: BillAnalysis(summary="S", findings=[_finding()]),
     )
 
@@ -1078,20 +1201,34 @@ def _bestandsrecht_context(*units):
 
 
 def _patch_provide(monkeypatch, *units, seen=None):
-    """Serve ``units`` as every bill's existing law, fitted into the given budget."""
-    from dataclasses import replace
-
-    from backend import bestandsrecht
+    """Serve ``units`` as every bill's existing law."""
+    import json
 
     monkeypatch.setattr(pipeline.gii_index, "load", lambda: [])
 
-    def provide(titel, text, *, budget, **kwargs):
+    def provide(titel, text, **kwargs):
         if seen is not None:
-            seen.append({"budget": budget, **kwargs})
-        context = _bestandsrecht_context(*units)
-        return replace(context, fit=bestandsrecht.fit(context, budget))
+            seen.append(kwargs)
+        if kwargs.get("log") is not None:
+            kwargs["log"].parent.mkdir(parents=True, exist_ok=True)
+            kwargs["log"].write_text(json.dumps({"ids": [u[0] for u in units]}), encoding="utf-8")
+        return _bestandsrecht_context(*units)
 
     monkeypatch.setattr(pipeline.bestandsrecht, "provide", provide)
+
+
+def _messages(monkeypatch) -> list[str]:
+    """Stand in for the Claude call; returns the list of messages sent."""
+    from backend.llm import structured
+
+    messages = []
+
+    async def run_query(user_message, on_message=None, **_):
+        messages.append(user_message)
+        return structured.StructuredRun(_analysis(_finding()), None, [], None, None)
+
+    monkeypatch.setattr(pipeline.global_analysis, "run_query", run_query)
+    return messages
 
 
 UNITS = (("wehrpflg/__2", "geaendert", "Alter Text von § 2."),
@@ -1099,20 +1236,16 @@ UNITS = (("wehrpflg/__2", "geaendert", "Alter Text von § 2."),
 
 
 def test_run_feeds_the_existing_law_records_and_traces_it(conn, monkeypatch, runs_dir, tmp_path):
+    import json
+
     from backend import tracelog
-    from backend.llm import structured
 
     _patch_dip(monkeypatch, [_doc("1")])
     _patch_pdf(monkeypatch)
     monkeypatch.setattr(config, "GII_DIR", str(tmp_path / "gii"))
-    seen, messages = [], []
+    seen = []
     _patch_provide(monkeypatch, *UNITS, seen=seen)
-
-    async def run_query(user_message, on_message=None, **_):
-        messages.append(user_message)
-        return structured.StructuredRun(_analysis(_finding()), None, [], None, None)
-
-    monkeypatch.setattr(pipeline.analyzer, "run_query", run_query)
+    messages = _messages(monkeypatch)
 
     assert pipeline.run(conn, bestandsrecht_context=True) == 0
     (message,) = messages
@@ -1120,10 +1253,14 @@ def test_run_feeds_the_existing_law_records_and_traces_it(conn, monkeypatch, run
     assert "Alter Text von § 3." in message
 
     (call,) = seen
-    assert call["budget"] == pipeline.analyzer.MAX_INPUT_CHARS - len("Ein Gesetzestext.")
     assert call["freeze_dir"] == tmp_path / "gii" / "frozen" / "21-1"
     assert call["trace"].name == "21-1.select.jsonl"
     assert call["log"].parent.name == "bestandsrecht"
+    logged = json.loads(call["log"].read_text(encoding="utf-8"))
+    assert logged["ids"] == ["wehrpflg/__2", "wehrpflg/__3"]  # provide's log, kept
+    assert logged["fit"]["decision"] == "vollstaendig"
+    assert logged["fit"]["budget"] == (
+        pipeline.global_analysis.MAX_INPUT_CHARS - len("Ein Gesetzestext."))
 
     stored = db.get_bill(conn, "1")
     documents = stored["analysis_documents"]
@@ -1133,7 +1270,9 @@ def test_run_feeds_the_existing_law_records_and_traces_it(conn, monkeypatch, run
 
     header, _, _ = tracelog.read(runs_dir / stored["analysis_trace"])
     assert header["bestandsrecht_context"] is True
+    assert header["pipeline"] == "global"
     assert header["bestandsrecht"]["decision"] == "vollstaendig"
+    assert header["bestandsrecht"]["selection"]["model"] == "haiku"
     assert header["bestandsrecht"]["fed_count"] == 2
     assert header["inputs"][2] == {"typ": "bestandsrecht", "dokumentnummer": "§ 3 WPflG",
                                    "document_id": "wehrpflg/__3", "pdf_hash": "sha-wehrpflg/__3",
@@ -1146,22 +1285,17 @@ def test_run_over_budget_feeds_the_amended_paragraphs_or_none_but_still_analyzes
     _patch_dip(monkeypatch, [_doc("1")])
     _patch_pdf(monkeypatch, text="x" * 100)
     _patch_provide(monkeypatch, *UNITS)
-    sent = []
-    monkeypatch.setattr(
-        pipeline.analyzer, "analyze_bill",
-        lambda titel, dnr, text, context_docs=None, bestandsrecht=None, **_:
-        sent.append(bestandsrecht) or _analysis(),
-    )
+    sent = _messages(monkeypatch)
     block = len("§ 2\nAlter Text von § 2.")
-    monkeypatch.setattr(pipeline.analyzer, "MAX_INPUT_CHARS", 100 + block)
+    monkeypatch.setattr(pipeline.global_analysis, "MAX_INPUT_CHARS", 100 + block)
 
     assert pipeline.run(conn, bestandsrecht_context=True) == 0
-    assert [b[1] for b in sent[0]] == ["§ 2"]
+    assert 'paragraph="§ 2"' in sent[0] and 'paragraph="§ 3"' not in sent[0]
     assert "only the 1 amended § fed" in caplog.text
 
-    monkeypatch.setattr(pipeline.analyzer, "MAX_INPUT_CHARS", 100 + block - 1)
+    monkeypatch.setattr(pipeline.global_analysis, "MAX_INPUT_CHARS", 100 + block - 1)
     assert pipeline.run(conn, force=True, bestandsrecht_context=True) == 0
-    assert sent[1] == []
+    assert "<geltende-fassung" not in sent[1]
     assert "analyzing without it" in caplog.text
     stored = db.get_bill(conn, "1")
     assert stored["risk"] is not None
@@ -1173,7 +1307,7 @@ def test_switching_the_context_on_reanalyzes_only_with_force(conn, monkeypatch):
     _patch_pdf(monkeypatch)
     seen = []
     _patch_provide(monkeypatch, *UNITS, seen=seen)
-    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", lambda *a, **k: _analysis())
+    _messages(monkeypatch)
 
     pipeline.run(conn, bestandsrecht_context=False)
     pipeline.run(conn, bestandsrecht_context=True)
@@ -1219,7 +1353,7 @@ def test_a_failed_selection_fails_the_attempt(conn, monkeypatch, runs_dir):
         raise RuntimeError("selection failed")
 
     monkeypatch.setattr(pipeline.bestandsrecht, "provide", provide)
-    monkeypatch.setattr(pipeline.analyzer, "analyze_bill", lambda *a, **k: _analysis())
+    _patch_analyze(monkeypatch, lambda *a, **k: _analysis())
 
     assert pipeline.run(conn, bestandsrecht_context=True) == 1
     assert db.get_bill(conn, "1")["risk"] is None
@@ -1236,3 +1370,245 @@ def test_the_list_of_laws_is_loaded_only_with_the_context_on(conn, monkeypatch):
     assert pipeline.run(conn, bestandsrecht_context=False) == 0
     with pytest.raises(RuntimeError, match="GII down"):
         pipeline.run(conn, bestandsrecht_context=True)
+
+
+# --------------------------------------------------------------------------- #
+# The batched pipeline
+# --------------------------------------------------------------------------- #
+from backend.analysis.batched_analysis.combining import Combination  # noqa: E402
+from backend.llm import structured  # noqa: E402
+
+from . import batched_fixtures as fx  # noqa: E402
+
+
+def _batched_calls(monkeypatch, fail_batch: str | None = None, fail_combining: bool = False):
+    """``structured.run`` for the batch and combining calls: one ``hoch`` finding per
+    batch; the first call of the batch reading ``fail_batch`` fails."""
+    calls = []
+    failed = []
+
+    async def run(message, options, model, schema, on_message=None):
+        if model is Combination:
+            calls.append("combining")
+            if fail_combining:
+                raise structured.StructuredOutputError("no answer", [], None)
+            return structured.StructuredRun(Combination(withdrawn=[], summary="Gesamt."),
+                                            None, [], None, None)
+        calls.append("batch")
+        if fail_batch and fail_batch in message and not failed:
+            failed.append(True)
+            raise structured.StructuredOutputError("boom", [], None)
+        return structured.StructuredRun(_analysis(_finding("hoch")), None, [], None, None)
+
+    monkeypatch.setattr(structured, "run", run)
+    return calls
+
+
+def _texts(monkeypatch, texts: dict[str, str]):
+    monkeypatch.setattr(pipeline.pdf_text, "get_text", lambda url, cache_key=None: texts[url])
+
+
+def _one_run_dir(runs_dir):
+    (run_dir,) = [p for p in runs_dir.iterdir() if p.is_dir()]
+    return run_dir
+
+
+def test_run_batches_a_bill_over_the_one_call_limit(conn, monkeypatch, runs_dir):
+    import json
+
+    monkeypatch.setattr(pipeline.global_analysis, "MAX_INPUT_CHARS", 100)
+    _patch_dip(monkeypatch, [_doc("1")])
+    _patch_pdf(monkeypatch, fx.DRAFT)
+    global_calls = _count_calls(monkeypatch)
+    calls = _batched_calls(monkeypatch)
+
+    assert pipeline.run(conn) == 0
+    assert global_calls == [] and calls.count("combining") == 1 and calls.count("batch") >= 2
+    bill = db.get_bill(conn, "1")
+    assert bill["risk"] == "hoch" and bill["summary"] == "Gesamt."
+    run_dir = _one_run_dir(runs_dir)
+    assert bill["analysis_trace"] == f"{run_dir.name}/batches/21-1.json"
+    manifest = json.loads((run_dir / "batches" / "21-1.json").read_text())
+    assert manifest["status"] == "ok" and manifest["batched_version"] == config.BATCHED_VERSION
+    assert (run_dir / "batches" / "21-1.html").is_file()
+    traces = sorted(p.name for p in (run_dir / "traces").iterdir())
+    assert traces == sorted([f"21-1.batch-{b['key']}.jsonl" for b in manifest["batches"]]
+                            + ["21-1.combining.jsonl"])
+    header = json.loads((run_dir / "traces" / "21-1.combining.jsonl").read_text().splitlines()[0])
+    assert header["pass"] == "lektor" and header["pipeline"] == "batched"
+    assert header["manifest"] == bill["analysis_trace"]
+
+
+def test_run_counts_analyses_per_pipeline(conn, monkeypatch, caplog):
+    import logging
+
+    monkeypatch.setattr(pipeline.global_analysis, "MAX_INPUT_CHARS", 100)
+    monkeypatch.setattr(config, "BATCHED_MAX_CHARS", 5_000)
+    _patch_dip(monkeypatch, [_doc("1"), _doc("2"), _doc("3")])
+    _texts(monkeypatch, {"https://example.org/1.pdf": fx.DRAFT,
+                         "https://example.org/2.pdf": "Kurz.",
+                         "https://example.org/3.pdf": "x" * 5_001})
+    _count_calls(monkeypatch)
+    _batched_calls(monkeypatch)
+
+    with caplog.at_level(logging.INFO, logger="llm_lesung.pipeline"):
+        pipeline.run(conn, concurrency=1)
+    summary = next(r.getMessage() for r in caplog.records if r.getMessage().startswith("Summary"))
+    assert "analyzed=2 (global=1, batched=1)" in summary and "too_long=1" in summary
+    assert db.get_bill(conn, "3")["risk"] is None
+    assert any("too_long: 5001 chars vs 5000" in r.getMessage() for r in caplog.records)
+
+
+def test_run_forced_pipelines(conn, monkeypatch):
+    monkeypatch.setattr(pipeline.global_analysis, "MAX_INPUT_CHARS", 100)
+    _patch_dip(monkeypatch, [_doc("1")])
+    _patch_pdf(monkeypatch, fx.DRAFT)
+    global_calls = _count_calls(monkeypatch)
+    calls = _batched_calls(monkeypatch)
+
+    pipeline.run(conn, lektor_pipeline="global")  # over the one-call limit: too long
+    assert db.get_bill(conn, "1")["risk"] is None and not calls and not global_calls
+
+    monkeypatch.setattr(pipeline.global_analysis, "MAX_INPUT_CHARS", 1_000_000)
+    pipeline.run(conn, lektor_pipeline="batched")  # within it, batched all the same
+    assert "combining" in calls and not global_calls
+
+
+def test_run_batched_off_leaves_long_bills_too_long(conn, monkeypatch):
+    monkeypatch.setattr(pipeline.global_analysis, "MAX_INPUT_CHARS", 100)
+    _patch_dip(monkeypatch, [_doc("1")])
+    _patch_pdf(monkeypatch, fx.DRAFT)
+    calls = _batched_calls(monkeypatch)
+    pipeline.run(conn, batched=False)
+    assert not calls and db.get_bill(conn, "1")["risk"] is None
+
+
+def test_changing_the_threshold_or_switch_reanalyzes_nothing(conn, monkeypatch):
+    _patch_dip(monkeypatch, [_doc("1")])
+    _patch_pdf(monkeypatch, fx.DRAFT)
+    global_calls = _count_calls(monkeypatch)
+    calls = _batched_calls(monkeypatch)
+    pipeline.run(conn)  # within the one-call limit: global
+    assert global_calls == ["21/1"]
+
+    monkeypatch.setattr(config, "BATCHED_ABOVE_CHARS", 100)
+    pipeline.run(conn)
+    pipeline.run(conn, lektor_pipeline="batched")
+    assert global_calls == ["21/1"] and calls == []
+
+
+def test_failed_coverage_keeps_the_previous_analysis(conn, monkeypatch, runs_dir):
+    import json
+
+    from backend.analysis import batched_analysis
+    from backend.analysis.batched_analysis.batch_preparation import (
+        IncompleteCoverage,
+        build_batches,
+    )
+
+    _patch_dip(monkeypatch, [_doc("1")])
+    _texts(monkeypatch, {"https://example.org/1.pdf": fx.DRAFT,
+                         "https://example.org/900.pdf": fx.BEMPF})
+    _count_calls(monkeypatch)
+    pipeline.run(conn)
+    before = db.get_bill(conn, "1")
+
+    def incomplete(draft, bempfs, existing, limits):
+        raise IncompleteCoverage(build_batches(draft, bempfs, existing, limits))
+
+    monkeypatch.setattr(batched_analysis, "prepare_batches", incomplete)
+    monkeypatch.setattr(pipeline.global_analysis, "MAX_INPUT_CHARS", 100)
+    calls = _batched_calls(monkeypatch)
+    _patch_be(monkeypatch, [_be_doc("900", "v1")])  # a new input: due again
+    assert pipeline.run(conn) == 1
+
+    after = db.get_bill(conn, "1")
+    assert not calls
+    assert after["analysis_id"] == before["analysis_id"] and after["risk"] == before["risk"]
+    records = _error_records(runs_dir)  # deterministic: recorded once, never retried
+    assert [(r["phase"], r["final"]) for r in records] == [("batch_preparation", True)]
+    (manifest,) = runs_dir.glob("*/batches/*.json")
+    assert manifest.name == "21-1.json"
+    manifest = json.loads(manifest.read_text())
+    assert manifest["status"] == "batch_preparation failed" and manifest["check"]["before_slot"]
+
+
+def test_a_bill_that_cannot_be_batched_claims_no_slot(conn, monkeypatch, runs_dir):
+    from backend.analysis import batched_analysis
+
+    def unparsable(text, drucksache=""):
+        raise ValueError("no structure")
+
+    monkeypatch.setattr(pipeline.global_analysis, "MAX_INPUT_CHARS", 100)
+    monkeypatch.setattr(batched_analysis.get_parser().__class__, "parse_draft",
+                        lambda self, text, drucksache="": unparsable(text))
+    _patch_dip(monkeypatch, [_doc("2"), _doc("1")])
+    _texts(monkeypatch, {"https://example.org/2.pdf": fx.DRAFT, "https://example.org/1.pdf": "Kurz."})
+    global_calls = _count_calls(monkeypatch)
+    calls = _batched_calls(monkeypatch)
+
+    pipeline.run(conn, limit=1, concurrency=1)
+    assert global_calls == ["21/1"] and not calls  # 21/2 failed parsing without a slot
+    assert [(r["phase"], r["final"]) for r in _error_records(runs_dir)] == [("parsing", True)]
+
+
+def test_a_failed_batch_is_logged_as_phase_batch_and_retried(conn, monkeypatch, runs_dir):
+    import json
+
+    monkeypatch.setattr(pipeline.global_analysis, "MAX_INPUT_CHARS", 100)
+    _patch_dip(monkeypatch, [_doc("1")])
+    _patch_pdf(monkeypatch, fx.DRAFT)
+    _batched_calls(monkeypatch, fail_batch="Inkrafttreten")
+
+    assert pipeline.run(conn) == 0
+    assert [r["phase"] for r in _error_records(runs_dir)] == ["batch"]
+    run_dir = _one_run_dir(runs_dir)
+    first = json.loads((run_dir / "batches" / "21-1.json").read_text())
+    assert first["status"] == "batch failed"
+    assert [b["outcome"]["ok"] for b in first["batches"]].count(False) == 1
+    assert db.get_bill(conn, "1")["analysis_trace"] == f"{run_dir.name}/batches/21-1.attempt-2.json"
+    assert (run_dir / "traces" / "21-1.attempt-2.combining.jsonl").is_file()
+
+
+def test_a_failed_combining_call_is_logged_as_phase_combining(conn, monkeypatch, runs_dir):
+    monkeypatch.setattr(pipeline.global_analysis, "MAX_INPUT_CHARS", 100)
+    _patch_dip(monkeypatch, [_doc("1")])
+    _patch_pdf(monkeypatch, fx.DRAFT)
+    _batched_calls(monkeypatch, fail_combining=True)
+
+    assert pipeline.run(conn, max_attempts=1) == 1
+    assert [r["phase"] for r in _error_records(runs_dir)] == ["combining"]
+    assert db.get_bill(conn, "1")["risk"] is None
+
+
+def test_the_batched_pipeline_reads_the_existing_law_unfitted(conn, monkeypatch, runs_dir):
+    from types import SimpleNamespace
+
+    from backend.analysis import batched_analysis
+    from backend.analysis.output import AnalysisOutput
+
+    monkeypatch.setattr(pipeline.global_analysis, "MAX_INPUT_CHARS", 100)
+    monkeypatch.setattr(pipeline.gii_index, "load", lambda: [])
+    context = SimpleNamespace(existing_sections=lambda: list(fx.existing()),
+                              summary=lambda: {"selected": 2})
+    monkeypatch.setattr(pipeline, "provide_bestandsrecht", lambda *a, **k: context)
+    _patch_dip(monkeypatch, [_doc("1")])
+    _patch_pdf(monkeypatch, fx.DRAFT)
+    seen = {}
+
+    def analyse(inputs, **kwargs):
+        seen["existing"] = inputs.existing
+        seen["header"] = kwargs["header"]
+        fed = batched_analysis._fed(batched_analysis.prepare(inputs, kwargs["settings"]))
+        record = {"batches": [], "combination": {"withdrawn": [], "findings_in": 0},
+                  "cost_usd": 0}
+        return AnalysisOutput(_analysis(), "batched", [], record, None, fed)
+
+    monkeypatch.setattr(batched_analysis, "analyse", analyse)
+    pipeline.run(conn, bestandsrecht_context=True)
+
+    assert seen["existing"] == fx.existing()  # every §, no fit
+    assert seen["header"]["bestandsrecht"] == {"selected": 2}
+    documents = db.get_bill(conn, "1")["analysis_documents"]
+    assert [d["document_id"] for d in documents] == ["1", "bspg/__2", "bspg/__3"]
+    assert not list(runs_dir.glob("*/bestandsrecht/*.json"))  # the fit log is the global's

@@ -14,7 +14,8 @@ Per bill the reviewer reads the documents the stored analysis read — its
 analysis was fed existing §§, the existing law as the current selection
 settings provide it; plus the bill's Urheber and Beratungsstand. There is no due check:
 ``--bill`` and ``--min-severity`` choose the bills, ``--limit`` caps the
-number of Claude calls.
+number of Claude calls; a ``--bill`` that is not stored stops the run before
+anything is done.
 
 Every run gets a folder ``<UTC start>-review`` under
 ``config.PIPELINE_RUNS_DIR``: ``reviews/21-1234.json`` per bill, ``errors.jsonl``,
@@ -31,7 +32,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from backend import config, db, errorlog, pipeline
-from backend.analysis import analyzer, reviewer
+from backend.analysis import global_analysis, reviewer
+from backend.bill_inputs import BillInputs
 from backend.dip import pdf_text
 from backend.gii import index as gii_index
 
@@ -51,15 +53,12 @@ def select_bills(conn: sqlite3.Connection, limit: int | None = None,
     one of these Drucksachennummern, ``min_severity`` those with a finding at
     least that severe. ``limit`` caps the result.
     """
-    wanted = set(bills or ())
     selected = []
-    for bill_id in db.bill_ids(conn):
+    for bill_id in db.bill_ids(conn, bills):
         if limit is not None and len(selected) >= limit:
             break
         bill = db.get_bill(conn, bill_id)
         if bill.get("risk") is None or not bill["findings"]:
-            continue
-        if wanted and bill.get("dokumentnummer") not in wanted:
             continue
         if min_severity is not None and not any(
                 _RANK[f["severity"]] >= _RANK[min_severity] for f in bill["findings"]):
@@ -93,7 +92,7 @@ def _notes(bill: dict, documents: list[dict]) -> list[str]:
 
 
 def _trace_fields(bill: dict, attempt: int, documents: list[dict], findings: int,
-                  context=None) -> dict:
+                  law: dict | None = None) -> dict:
     """The header of a review trace: settings, inputs and the reviewed analysis."""
     fields = {
         "pass": "reviewer",
@@ -108,8 +107,8 @@ def _trace_fields(bill: dict, attempt: int, documents: list[dict], findings: int
         "findings": findings,
         "reviewed_analysis": _analysis_meta(bill),
     }
-    if context is not None:
-        fields["bestandsrecht"] = context.summary()
+    if law is not None:
+        fields["bestandsrecht"] = law
     return fields
 
 
@@ -125,7 +124,9 @@ def _attempt_bill(bill: dict, run_dir: Path, attempt: int, entries: list | None)
     and, on success, ``reviewed`` + ``documents`` + ``notes`` + ``trace``
     (relative to ``config.PIPELINE_RUNS_DIR``) and ``bestandsrecht`` (the fit
     summary, or ``None``); ``oversize`` (the input length) when the documents
-    and findings exceed ``analyzer.MAX_INPUT_CHARS``; ``error`` on failure.
+    and findings exceed ``global_analysis.MAX_INPUT_CHARS``; ``error`` on failure.
+    The existing §§ are fitted like the global pipeline fits them, into what
+    documents and findings leave.
     """
     items = reviewer.candidates(bill["findings"])
     outcome: dict = {"bill": bill, "candidates": items}
@@ -139,41 +140,46 @@ def _attempt_bill(bill: dict, run_dir: Path, attempt: int, entries: list | None)
             )
             doc["text_chars"] = len(text)
             texts.append(text)
-        total = sum(len(t) for t in texts) + len(reviewer.findings_block(items))
-        if total > analyzer.MAX_INPUT_CHARS:
+        inputs = BillInputs(bill.get("titel"), bill.get("dokumentnummer"), texts[0],
+                            tuple((d.get("dokumentnummer"), t)
+                                  for d, t in zip(documents[1:], texts[1:])))
+        total = inputs.document_chars() + len(reviewer.findings_block(items))
+        if total > global_analysis.MAX_INPUT_CHARS:
             outcome["oversize"] = total
             return outcome
 
         notes = _notes(bill, documents)
         recorded = [d for d in bill.get("analysis_documents") or []
                     if d.get("typ") == pipeline.BESTANDSRECHT]
-        context = None
-        fed = documents
+        fed, law, blocks = documents, None, None
         if recorded:
-            context = pipeline.provide_bestandsrecht(
-                bill, texts[0], analyzer.MAX_INPUT_CHARS - total, run_dir, attempt, entries)
-            fed = documents + context.documents()
-            if _versions(context.documents()) != _versions(recorded):
+            context = pipeline.provide_bestandsrecht(bill, texts[0], run_dir, attempt, entries)
+            fitted = global_analysis.fit_existing(context.existing_sections(),
+                                                  global_analysis.MAX_INPUT_CHARS - total)
+            pipeline.log_fit(bill, fitted.fit, run_dir, attempt)
+            blocks = [b.message() for b in fitted.fed]
+            law = fitted.fit.summary() | context.summary()
+            fed = documents + [b.document() for b in fitted.fed]
+            if _versions(fed[len(documents):]) != _versions(recorded):
                 notes.append("Bestandsrecht weicht von dem der Analyse ab")
 
         trace = pipeline.trace_file(run_dir, bill.get("dokumentnummer"), attempt)
         outcome["reviewed"] = reviewer.review_bill(
-            bill.get("titel"),
-            bill.get("dokumentnummer"),
-            texts[0],
+            inputs.titel,
+            inputs.dokumentnummer,
+            inputs.draft,
             items,
-            context_docs=[(d.get("dokumentnummer"), t)
-                          for d, t in zip(documents[1:], texts[1:])],
-            bestandsrecht=context.fed() if context is not None else None,
+            context_docs=list(inputs.bempfs),
+            bestandsrecht=blocks,
             urheber=bill.get("urheber"),
             status=bill.get("status"),
             trace=trace,
-            trace_fields=_trace_fields(bill, attempt, fed, len(items), context),
+            trace_fields=_trace_fields(bill, attempt, fed, len(items), law),
         )
         outcome["documents"] = fed
         outcome["notes"] = notes
-        outcome["bestandsrecht"] = context.summary() if context is not None else None
-        outcome["trace"] = trace.relative_to(Path(config.PIPELINE_RUNS_DIR)).as_posix()
+        outcome["bestandsrecht"] = law
+        outcome["trace"] = pipeline.runs_relative(trace)
         return outcome
     except Exception as exc:  # noqa: BLE001 — per-bill isolation is intentional
         outcome["error"] = exc
@@ -243,8 +249,11 @@ def run(
 ) -> int:
     """Review the selected bills; return an exit code.
 
-    Returns ``1`` only when at least one call was attempted and all failed.
+    Returns ``1`` only when at least one call was attempted and all failed,
+    ``pipeline.EXIT_UNKNOWN_BILL`` when a wanted Drucksache is not stored.
     """
+    if pipeline.unknown_bills(bills, db.dokumentnummern(conn)):
+        return pipeline.EXIT_UNKNOWN_BILL
     concurrency = max(1, concurrency or config.PIPELINE_CONCURRENCY)
     max_attempts = max(1, max_attempts or config.PIPELINE_MAX_ATTEMPTS)
     run_dir = pipeline.new_run_dir(RUN_DIR_SUFFIX)
@@ -252,7 +261,7 @@ def run(
 
     selected = select_bills(conn, limit, bills, min_severity)
     log.info("Reviewing %d bill(s) (limit=%s, bills=%s, min_severity=%s, concurrency=%d, "
-             "max_attempts=%d)", len(selected), limit, bills or "-", min_severity or "-",
+             "max_attempts=%d)", len(selected), limit, ",".join(bills) if bills is not None else "all", min_severity or "-",
              concurrency, max_attempts)
     needs_law = any(d.get("typ") == pipeline.BESTANDSRECHT
                     for b in selected for d in b.get("analysis_documents") or [])
@@ -279,7 +288,7 @@ def run(
             if "oversize" in outcome:
                 oversize += 1
                 log.warning("[%s] %s — skip (oversize: %d chars vs %d)", dokumentnummer, title,
-                            outcome["oversize"], analyzer.MAX_INPUT_CHARS)
+                            outcome["oversize"], global_analysis.MAX_INPUT_CHARS)
                 continue
             record = review_record(outcome)
             path = run_dir / "reviews" / f"{pipeline.bill_stem(dokumentnummer)}.json"
@@ -310,8 +319,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--limit", type=int, default=None, metavar="N",
                         help="review at most N bills, newest first (default: all selected)")
-    parser.add_argument("--bill", action="append", default=None, metavar="21/1234",
-                        help="review this Drucksache only; repeatable")
+    pipeline.add_bill_argument(parser, "review")
     parser.add_argument("--min-severity", choices=["hoch", "mittel"], default=None,
                         help="only bills with a finding at least this severe")
     parser.add_argument(

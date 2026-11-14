@@ -5,7 +5,7 @@ from typing import get_args
 import pytest
 from pydantic import ValidationError
 
-from backend.analysis.analyzer import derive_risk
+from backend.analysis.output import derive_risk
 from backend.analysis.schema import (
     RISK_BEARING_CATEGORIES,
     BillAnalysis,

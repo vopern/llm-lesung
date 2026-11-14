@@ -56,6 +56,20 @@ FILES = {
             "left out. Positives only; most need the existing paragraph to be seen."
         ),
     },
+    "cases-synthetic.yaml": {
+        "title": "Synthetic long inputs",
+        "measure": "errors found",
+        "mined": (
+            "Three real drafts read whole — draft, committee report and the existing law the "
+            "pipeline retrieves for them, as it read on the draft's date — under made-up "
+            "Drucksache numbers, each with at least 20 defects to find. The defects are the "
+            "drafts' real cases, findings of earlier analysis runs checked by hand against the "
+            "texts, defects found during that check, and defects planted by small edits to the "
+            "draft or the committee report (a wrong reference, date or sum, a dropped term), "
+            "each reviewed independently. Built to measure recall on long inputs, where one "
+            "case per draft says too little."
+        ),
+    },
     "cases-exploit.yaml": {
         "title": "Exploits",
         "mined": (

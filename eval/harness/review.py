@@ -28,7 +28,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from backend import config as backend_config, tracelog
-from backend.analysis import analyzer, reviewer
+from backend.analysis import global_analysis, reviewer
 from backend.analysis.schema import ReviewedFinding
 from backend.llm import structured
 from eval.testset import config as testset_config
@@ -92,7 +92,7 @@ def review_one(record: dict, source: str, model: str, effort: str,
     meta = {"source": source, "prompt_version": backend_config.REVIEW_PROMPT_VERSION,
             "model": model, "effort": effort}
     total = sum(i["chars"] for i in record["inputs"]) + len(reviewer.findings_block(items))
-    if total > analyzer.MAX_INPUT_CHARS:
+    if total > global_analysis.MAX_INPUT_CHARS:
         return record | {"status": "oversize", "review": meta}
 
     message = reviewer.build_message(record["titel"], record["doc"], text, findings=items,

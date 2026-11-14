@@ -2,8 +2,10 @@
 
 For every document with a ``requires_context: bestandsrecht`` case, the
 shipped selection runs on the pinned draft (``bestandsrecht.select``, one cheap
-Claude call) and its references are resolved in GII (``resolve``, candidate zips
-downloaded, their texts read from them for the sizes). Each case lists the GII ids it needs under
+Claude call) and its references are resolved (``resolve``) in the pinned archive
+of the document's ``gii_archiv`` day alone, the texts read from it for the sizes;
+a document without a day is not run (live GII holds today's text) and its cases
+are ``not_run``. Each case lists the GII ids it needs under
 ``bestandsrecht``; a needed id is a ``hit`` when the selection holds it,
 ``paragraph missed`` when the selection holds other paragraphs of its law, and
 ``law missed`` when it holds none; a hit is fed as ``wortlaut`` or, inside a long
@@ -31,10 +33,10 @@ from pathlib import Path
 from backend import bestandsrecht
 from backend import config as backend_config
 from backend.bestandsrecht.resolve import resolve
-from backend.gii import index
 from backend.gii.law import unit_id
 from backend.llm import structured
 from eval import page as p
+from eval.testset import archive
 from eval.testset.lint import load_manifest
 
 from . import config, report, run, tasks
@@ -50,14 +52,16 @@ def default_tag(model: str, effort: str) -> str:
 
 
 def select_one(document: dict, text: str, model: str, effort: str, trace: Path,
-               entries: list[index.Entry]) -> dict:
+               day: archive.Day) -> dict:
+    """Select and resolve for one document against its archive ``day`` (recorded
+    under ``archiv``)."""
     started = time.time()
     selected = bestandsrecht.select(document["titel"], text, trace, model, effort)
-    resolution = resolve(selected.references, entries)
+    resolution = resolve(selected.references, day.entries, day.load_law, archive.NOT_IN_ARCHIVE)
     fetched = [bestandsrecht.fetch(pid, resolution) for pid in resolution.ids]
     return {"doc": document["doc"], "titel": document["titel"], "split": document["split"],
             "file": document["file"], "sha256": document["sha256"], "status": "ok",
-            "seconds": round(time.time() - started, 1),
+            "seconds": round(time.time() - started, 1), "archiv": day.meta(),
             **bestandsrecht.record(selected, resolution, fetched)}
 
 
@@ -228,16 +232,21 @@ def main(argv: list[str]) -> int:
     print(f"selection tag={tag} cases={case_set} split={args.split} "
           f"documents={len(documents)} -> {out}")
 
+    without = [d["doc"] for d in documents if not d.get("gii_archiv")]
+    if without:
+        print(f"{run.NO_ARCHIVE_DAY}, not run: " + ", ".join(without))
     jobs = [] if args.rescore else [
-        d for d in documents if args.force or not run.sample_path(out, d).exists()]
+        d for d in documents if d.get("gii_archiv")
+        and (args.force or not run.sample_path(out, d).exists())]
     failed = 0
     if jobs:
         print(f"running {len(jobs)}: " + ", ".join(d["doc"] for d in jobs))
-        entries = index.load()
+        days = run.archive_days(jobs)
         with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
             futures = {pool.submit(select_one, d, run.read_pinned(d["file"], d["sha256"]),
                                    args.model, args.effort,
-                                   out / "traces" / f"{run.stem(d)}.select.jsonl", entries): d
+                                   out / "traces" / f"{run.stem(d)}.select.jsonl",
+                                   days[d["gii_archiv"]]): d
                        for d in jobs}
             for fut in as_completed(futures):
                 d = futures[fut]
@@ -263,6 +272,8 @@ def main(argv: list[str]) -> int:
 
     samples = report.load_samples(out)
     docs = {d["doc"] for d in documents}
+    for doc in without:  # a sample from live GII does not count
+        samples.pop(doc, None)
     rows = [row for c in cases if c["doc"] in docs
             and (args.split == "all" or c["split"] == args.split)
             and (only is None or c["doc"] in only or c["id"] in only)

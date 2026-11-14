@@ -10,7 +10,7 @@ per bill.
 
 from typing import get_args
 
-from backend.analysis.redteam import REDTEAM_SYSTEM_PROMPT
+from backend.analysis.red_team import REDTEAM_SYSTEM_PROMPT
 from backend.analysis.schema import Muster
 from backend.analysis.style import STYLE_SECTION
 
@@ -113,7 +113,7 @@ import json
 import jsonschema
 import pytest
 
-from backend.analysis.redteam import _output_schema
+from backend.analysis.red_team import _output_schema
 from backend.llm.structured import flatten_schema
 from backend.analysis.schema import Exploit, RedTeamAnalysis
 

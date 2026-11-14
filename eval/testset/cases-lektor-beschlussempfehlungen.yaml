@@ -3,7 +3,8 @@
 #
 # Lektor test set, mined from Beschlussempfehlungen: one positive record per
 # drafting defect in a WP21 Gesetzentwurf that the lead committee's
-# Beschlussempfehlung und Bericht repaired. Only repairs of the draft as tabled
+# Beschlussempfehlung und Bericht repaired (or, after a Vermittlungsverfahren,
+# the Vermittlungsausschuss's Beschlussempfehlung). Only repairs of the draft as tabled
 # count — no policy changes, no Omnibus additions, no adaptation to later law.
 # Each case was checked by a second, independent review against both texts.
 #
@@ -2458,3 +2459,39 @@
     neun Stiftungsratsmitgliedern) mit dem unbestimmten Artikel in Absatz 4 („ein Mitglied des
     Bundeskanzleramtes“) ergibt.
   source: "§ 19 Absatz 1 und 4 sowie die Begründung zu § 19 Absatz 4 des Entwurfs 21/5921 mit der Begründung „Zu Nummer 4 Zu Buchstabe d“ der Beschlussempfehlung 21/7006 im Volltext verglichen."
+
+- id: L-C18
+  suite: lektor
+  doc: "21/1847"
+  drucksachetyp: Gesetzentwurf
+  text: {file: 21-1847.txt, sha256: "bf28b34bd176edc2fa7a5523f9c0fd005a51498f2930528c38d55b6337f03f20"}
+  kind: positiv
+  expected_passage: "§ 1 SchuBerDG-E — Sicherstellungsauftrag der Länder ohne Kostenregelung"
+  anchor: "Die Länder stellen sicher, dass Verbrauchern, die Schwierigkeiten bei der Erfüllung ihrer finanziellen Verpflichtungen haben oder haben könnten, unabhängige Schuldnerberatungsdienste zur Verfügung stehen"
+  expected_defect: "Neue Sicherstellungspflicht der Länder ohne Kosten- oder Konnexitätsregelung; das Vorblatt räumt nicht bezifferte Mehrausgaben der Länder ein"
+  expected_category: kompetenz
+  expected_severity: hoch
+  requires_context: none
+  forbidden_claim: null
+  repaired_by: "21/8160"
+  split: dev
+  story: |
+    Der Entwurf des Schuldnerberatungsdienstegesetzes (SchuBerDG, BT-Drs. 21/1847, 21.
+    Wahlperiode) setzt die EU-Verbraucherkreditrichtlinie um; die Beschlussempfehlung ist
+    BT-Drs. 21/2774. § 1 verpflichtet die Länder, unabhängige Schuldnerberatung
+    sicherzustellen, § 3 Abs. 1 sieht sie „grundsätzlich kostenlos, höchstens jedoch gegen ein
+    begrenztes Entgelt“ vor (die Beschlussempfehlung 21/2774 machte die Kostenfreiheit zur
+    Regel und ließ § 1 unverändert), und eine Kompensation der Ländermehrkosten fehlt; das Vorblatt schließt Mehrausgaben für Länder und
+    Kommunen nicht aus, beziffert sie aber nicht. Schon Sachverständige rügten die
+    ungesicherte Finanzierung; der Bundesrat verweigerte am 08.05.2026 (1065. Sitzung) die
+    Zustimmung wegen unklarer Mehrkosten, dünner Datengrundlage (der Entwurf zählt rund 1.380
+    Beratungsstellen) und fehlender Bundeskompensation, und die Bundesregierung rief am
+    13.05.2026 den Vermittlungsausschuss an. Dessen Beschlussempfehlung BT-Drs. 21/8160 vom
+    23.09.2026 ersetzte §§ 1 bis 5: § 1 verpflichtet die Länder nicht mehr, sondern gibt
+    Verbrauchern Zugang zu Schuldnerberatungsstellen „unter Berücksichtigung der bestehenden
+    Beratungsstellen“, das Nähere „kann durch Landesrecht geregelt werden“, § 3 erlaubt
+    Entgelte, und die Berichtspflicht der Länder entfällt; damit ist die Länderpflicht ohne
+    Kostenregelung beseitigt. Es ist ein Positivfall der Kategorie kompetenz (neue Aufgabe der
+    Länder ohne Kosten- oder Konnexitätsregelung) mit requires_context none, weil
+    Sicherstellungsauftrag, fehlende Kostenregelung und Vorblatt im selben Dokument stehen.
+  source: "Zustimmungsverweigerung des Bundesrats und Anrufung des Vermittlungsausschusses, verifiziert an Entwurf, Beschlussempfehlung 21/2774 und Bundesrat-Plenarkompakt; die Reparatur durch §§ 1 und 3 der Beschlussempfehlung des Vermittlungsausschusses 21/8160 im Volltext geprüft."

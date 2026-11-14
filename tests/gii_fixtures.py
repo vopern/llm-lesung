@@ -3,6 +3,8 @@
 import zipfile
 from pathlib import Path
 
+from backend.gii import law as gii_law
+
 TEILLISTE = """\
 <h1 class="headline">Gesetze / Verordnungen - Teilliste W</h1><div id="paddingLR12">
     <p><a href="./wehrpflg/index.html"><abbr title="Wehrpflichtgesetz"> WPflG </abbr></a><br />
@@ -59,12 +61,13 @@ def write_zip(directory: Path, slug: str, xml: str) -> Path:
     return path
 
 
-def zip_source(directory: Path, calls: list[str] | None = None):
-    """A ``zip_path`` replacement serving ``LAWS``; records each slug asked for."""
-    def zip_path(slug: str) -> Path:
+def law_source(directory: Path, calls: list[str] | None = None):
+    """A ``load_law`` replacement serving ``LAWS`` through zips in ``directory``;
+    records each slug asked for."""
+    def load_law(slug: str) -> gii_law.Law:
         if calls is not None:
             calls.append(slug)
         if slug not in LAWS:
             raise RuntimeError(f"GII {slug}/xml.zip: HTTP 404")
-        return write_zip(directory, slug, LAWS[slug])
-    return zip_path
+        return gii_law.load(slug, write_zip(directory, slug, LAWS[slug]))
+    return load_law

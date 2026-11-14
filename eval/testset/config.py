@@ -25,6 +25,3 @@ NEAR_CHARS = int(os.environ.get("TESTSET_NEAR_CHARS", "300"))
 # at least clause length; anything shorter is a coincidental match.
 MIN_PARTIAL_CHARS = 40
 
-
-def score_path(source: str) -> Path:
-    return OUT_DIR / f"score-{source}.json"

@@ -10,7 +10,7 @@ mechanically from the answer, the model never labels it.
 
 Inputs are :class:`Candidate` findings with local ids (``F1``, …) and a
 ``source`` label, so findings from several calls or runs can share one review.
-Everything else mirrors ``redteam.py``: one single-turn, tool-less
+Everything else mirrors ``red_team.py``: one single-turn, tool-less
 ``structured.run`` call, versioned by ``config.REVIEW_PROMPT_VERSION``.
 """
 
@@ -26,7 +26,7 @@ from claude_agent_sdk import ClaudeAgentOptions
 from backend import config, tracelog
 from backend.llm import structured
 
-from .analyzer import document_blocks
+from .document_blocks import document_blocks
 from .schema import Review, ReviewedFinding, Verworfen
 from .style import STYLE_SECTION
 
@@ -279,7 +279,8 @@ def _output_schema() -> dict:
 
 def _options(model: str | None = None, effort: str | None = None,
              max_turns: int = MAX_TURNS) -> ClaudeAgentOptions:
-    """Options for a single-shot, tool-less review; ``structured.run`` adds the schema."""
+    """Options for a single-shot, tool-less review without the prompt cache;
+    ``structured.run`` adds the schema."""
     return ClaudeAgentOptions(
         system_prompt=REVIEW_SYSTEM_PROMPT,
         model=model or config.REVIEW_MODEL,
@@ -288,6 +289,7 @@ def _options(model: str | None = None, effort: str | None = None,
         disallowed_tools=structured.DISALLOWED_TOOLS,
         extra_args=structured.EXTRA_ARGS,
         max_turns=max_turns,
+        env=dict(structured.NO_PROMPT_CACHE_ENV),
     )
 
 

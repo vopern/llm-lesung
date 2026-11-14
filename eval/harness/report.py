@@ -26,8 +26,15 @@ Two files in the run directory, per case set:
                           with every finding and each case's verdict, naming
                           the findings that matched by index.
 
+``--before-combining`` also scores the union of each batched sample's batch
+findings (``combine.before_combining``): a sibling run ``<tag>-before-combining``
+and ``combining-<cases>.json`` here, each case's verdict before and after the
+combining call with what it withdrew.
+
     uv run python -m eval.harness report --tag v6-text-json-claude-opus-4-8-effort-high
     uv run python -m eval.harness report --task exploit --split dev
+    uv run python -m eval.harness report --cases synthetic --context all --beschlussempfehlung \
+        --retrieved --pipeline batched --split dev --before-combining
 """
 
 import argparse
@@ -130,7 +137,8 @@ def build(task: Task, cases: list[dict], samples: dict[str, dict], manifest: dic
             continue
         status = record["status"]
         run = {"status": status,
-               **{k: record.get(k) for k in ("input_set", "prompt_version", "model", "effort", "max_turns", "risk",
+               **{k: record.get(k) for k in ("input_set", "pipeline", "prompt_version", "model",
+                                             "effort", "max_turns", "risk",
                                              "cost_usd", "num_turns", "seconds",
                                              "tool_calls", "rescued_by", "bestandsrecht")}}
         if status != "ok":
@@ -215,6 +223,8 @@ def summarize_run(task: Task, rows: list[dict], results: list[dict], case_set: s
         # ``null`` is the model's default effort.
         "efforts": dict(Counter(r["effort"] for r in runs)),
         "max_turns": dict(Counter(r["max_turns"] for r in runs)),
+        "pipelines": dict(Counter(r.get("pipeline") or "global" for r in runs
+                                  if r["status"] == "ok")),
         "shipped_prompt_version": task.prompt_version,
         "near_chars": near,
         "documents": len(results),
@@ -317,6 +327,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--effort", choices=config.EFFORTS,
                         help="defaults to the task's shipped effort")
     parser.add_argument("--max-turns", type=int, metavar="N")
+    parser.add_argument("--max-input-chars", type=int, metavar="N",
+                        help="the run's input limit, if not the pipeline's (names the run directory)")
     parser.add_argument("--tag", help="run directory name; defaults to "
                         "<prompt version>-<model>[-effort-<level>][-turns-<n>]")
     parser.add_argument("--split", choices=["dev", "test", "all"], default="all")
@@ -330,17 +342,30 @@ def main(argv: list[str]) -> int:
                         "repaired_by as repaired, and the cases with introduced_by")
     parser.add_argument("--retrieved", action="store_true",
                         help="the run fed the retrieved Bestandsrecht (names the run directory)")
+    config.add_pipeline_arguments(parser)
+    parser.add_argument("--before-combining", action="store_true",
+                        help="also score the batched samples' batch findings before the "
+                        "combining call and compare per case")
     args = parser.parse_args(argv)
+    config.check_pipeline_arguments(parser, args)
 
     task = tasks.get(args.task)
     tag = args.tag or config.default_tag(task, args.model or task.model,
                                          args.effort or task.effort, args.max_turns,
                                          oracle=args.oracle, committee=args.beschlussempfehlung,
-                                         retrieved=args.retrieved)
+                                         retrieved=args.retrieved,
+                                         max_input_chars=args.max_input_chars,
+                                         **config.pipeline_tag(task, args,
+                                                               config.batched_settings()))
     out = config.run_dir(task.name, tag)
     if not (out / "samples").is_dir():
         print(f"no samples in {out}")
         return 1
-    write_report(out, task, case_set(task, args.cases), tag, args.near, args.split, args.context,
+    cases = case_set(task, args.cases)
+    write_report(out, task, cases, tag, args.near, args.split, args.context,
                  args.beschlussempfehlung)
+    if args.before_combining:
+        from . import combine  # combine scores through this module
+        combine.before_combining(out, task, cases, tag, args.near, args.split, args.context,
+                                 args.beschlussempfehlung)
     return 0

@@ -5,25 +5,27 @@ entries whose ``beleg`` does not stand in that Wortlaut (``in_wortlaut``); they
 are kept, the flag only shows how faithfully the selector quotes. ``resolve``
 finds each in GII (``wehrpflg/__3``).
 ``provide`` does both, fetches the texts, freezes the selection and the texts
-per bill, turns them into blocks (``Context.blocks``: a § in full, or only the
-headings of a long cited range), fits the blocks into the analysis's size
-budget (``fit``) and logs what it selected, resolved, could not resolve and fed.
+per bill and logs what it selected, resolved, could not resolve and fetched,
+with the blocks the units become. ``Context.existing_sections`` hands the units
+to the analysis as plain data: which are read in full, which only as the
+headings of a long cited range. What of them a call reads is the analysis's
+decision; ``log_fit`` adds it to the log.
 """
 
 import hashlib
 import json
 import re
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Literal
 
 from backend import config, gii
 from backend.bestandsrecht import model
+from backend.bill_inputs import Beleg, CitedRange, ExistingBlock, ExistingSection, existing_blocks
 from backend.bestandsrecht.reference import Reference, Resolved, Unresolved
-from backend.bestandsrecht.resolve import Resolution, resolve
-from backend.gii import client
+from backend.bestandsrecht.resolve import Resolution, live_law, resolve
 from backend.gii import index as gii_index
+from backend.gii.law import Law
 from backend.text import squash
 
 # Page headers and footers pypdf puts between the lines of a provision.
@@ -156,79 +158,58 @@ class Fetched:
 # on its own or in a short range, is always fed in full.
 RANGE_IN_FULL_MAX = 5
 
-Form = Literal["wortlaut", "ueberschriften"]
-
-
-@dataclass(frozen=True)
-class Block:
-    """One ``<geltende-fassung>`` block: a unit in full, or a range's headings."""
-
-    key: str  # the unit's id, or "<slug>/<range as cited>" for a range's headings
-    form: Form
-    rolle: str
-    gesetz: str
-    paragraph: str
-    stand: str
-    text: str
-    ids: tuple[str, ...]  # the units it covers
-
-    def message(self) -> tuple[str, str, str, str]:
-        """``(gesetz, paragraph, stand, text)`` for ``analyzer.build_message``."""
-        return (self.gesetz, self.paragraph, self.stand, self.text)
-
-
-Decision = Literal["vollstaendig", "nur_geaendert", "entfallen", "keine"]
-
-
-@dataclass(frozen=True)
-class Fit:
-    """Which blocks the analysis reads, under its size budget.
-
-    ``vollstaendig``: all of them fit. ``nur_geaendert``: only the blocks of
-    units a Befehl amends fit, the cited ones are left out. ``entfallen``: not
-    even those fit, nothing is fed. ``keine``: nothing was fetched. Sizes are
-    the characters of the blocks' texts, like the documents' ``text_chars``;
-    ``fed`` and ``left_out`` are block keys.
-    """
-
-    decision: Decision
-    budget: int
-    chars_all: int
-    chars_geaendert: int
-    chars_fed: int
-    fed: list[str]
-    left_out: list[str]
-
-    def summary(self) -> dict:
-        """The decision without the key lists, for log lines and trace headers."""
-        return {k: v for k, v in asdict(self).items() if k not in ("fed", "left_out")} | {
-            "fed_count": len(self.fed), "left_out_count": len(self.left_out)}
-
 
 @dataclass(frozen=True)
 class Context:
     selected: Selected
     resolution: Resolution
     fetched: list[Fetched]
-    fit: Fit | None = None  # set by ``provide`` when given a budget
 
     def rolle(self, paragraph_id: str) -> str:
         """``geaendert`` when any reference amends the unit, else ``verwiesen``."""
         return _rollen(self.resolution).get(paragraph_id, "verwiesen")
 
-    def blocks(self) -> list[Block]:
-        """Every block, in the order of the fetched units.
+    def blocks(self) -> list[ExistingBlock]:
+        """Every block of the fetched units (``bill_inputs.existing_blocks``)."""
+        return existing_blocks(self.existing_sections())
+
+    def summary(self) -> dict:
+        """The selection call and its counts, for trace headers and samples."""
+        call = self.selected.call
+        return {
+            "references": len(self.selected.references),
+            "unbelegt": len(self.selected.unbelegt),
+            "unresolved": len(self.resolution.unresolved),
+            "selection": {k: call.get(k) for k in
+                          ("prompt_version", "model", "effort", "cost_usd", "frozen")},
+        }
+
+    def existing_sections(self) -> list[ExistingSection]:
+        """Every fetched unit as plain data, in fetch order, with the names its
+        law is cited by and the draft passages the selection quotes for it.
 
         A unit some reference names on its own, in a short range or as amended
-        is a block of its wording. A long cited range is one block of its
-        units' headings, placed at its first unit; its units that no other
-        reference names are fed only there.
+        is read in full (``in_full``). A long cited range is read as its units'
+        headings, placed after its first unit (``ranges``); its units that no
+        other reference names are read only there.
         """
-        by_id = {f.id: f for f in self.fetched}
-        ranges: dict[str, list[str]] = {}  # long cited range -> its unit ids
-        span: dict[Reference, list[str]] = {}
+        names: dict[str, list[str]] = {}  # slug -> names
+        belege: dict[str, list[Beleg]] = {}  # unit id -> belege
+        span: dict[Reference, list[str]] = {}  # reference -> its unit ids
+        units = {f.id: f for f in self.fetched}
         for r in self.resolution.resolved:
+            slug = r.id.split("/", 1)[0]
+            unit = units.get(r.id)
+            for name in (r.reference.gesetz, r.reference.abk,
+                         unit.gesetz if unit is not None else None):
+                if name and name not in names.setdefault(slug, []):
+                    names[slug].append(name)
+            beleg = Beleg(r.reference.rolle, r.reference.beleg, r.reference.von)
+            if not any(b.text == beleg.text and b.rolle == beleg.rolle
+                       for b in belege.get(r.id, [])):
+                belege.setdefault(r.id, []).append(beleg)
             span.setdefault(r.reference, []).append(r.id)
+        ranges: dict[str, list[str]] = {}  # long cited range -> its unit ids
         in_full = set()
         for ref, ids in span.items():
             if ref.rolle == "verwiesen" and len(ids) > RANGE_IN_FULL_MAX:
@@ -237,62 +218,14 @@ class Context:
             else:
                 in_full.update(ids)
         starts = {ids[0]: key for key, ids in ranges.items()}
-        out = []
-        for f in self.fetched:
-            if f.id in in_full:
-                out.append(Block(f.id, "wortlaut", self.rolle(f.id), f.gesetz, f.enbez,
-                                 _date(f.builddate), f"{f.enbez} {f.titel}".strip()
-                                 + f"\n{f.text}", (f.id,)))
-            for key, ids in ranges.items():
-                if starts.get(f.id) == key:
-                    out.append(_headings(key, [by_id[i] for i in ids if i in by_id]))
-        return out
-
-    def fed(self) -> list[tuple[str, str, str, str]]:
-        """The blocks ``fit`` keeps (every block without a fit), for ``build_message``."""
-        keys = None if self.fit is None else set(self.fit.fed)
-        return [b.message() for b in self.blocks() if keys is None or b.key in keys]
-
-    def summary(self) -> dict:
-        """The size decision and the selection call, for trace headers and samples."""
-        call = self.selected.call
-        return (self.fit.summary() if self.fit is not None else {}) | {
-            "references": len(self.selected.references),
-            "unbelegt": len(self.selected.unbelegt),
-            "unresolved": len(self.resolution.unresolved),
-            "selection": {k: call.get(k) for k in
-                          ("prompt_version", "model", "effort", "cost_usd", "frozen")},
-        }
-
-    def documents(self) -> list[dict]:
-        """An ``analysis_documents`` entry per fed block."""
-        keys = None if self.fit is None else set(self.fit.fed)
-        by_id = {f.id: f for f in self.fetched}
-        out = []
-        for b in self.blocks():
-            if keys is not None and b.key not in keys:
-                continue
-            first = by_id[b.ids[0]]
-            entry = {"document_id": b.key, "typ": "bestandsrecht", "form": b.form,
-                     "dokumentnummer": f"{b.paragraph} {b.gesetz}", "gesetz": b.gesetz,
-                     "rolle": b.rolle, "stand": first.stand, "builddate": first.builddate,
-                     "pdf_url": gii.url(b.ids[0]),
-                     "pdf_hash": first.sha256 if b.form == "wortlaut" else _sha256(b.text),
-                     "text_chars": len(b.text)}
-            if b.form == "ueberschriften":
-                entry["ids"] = list(b.ids)
-            out.append(entry)
-        return out
-
-
-def _headings(key: str, units: list[Fetched]) -> Block:
-    paragraph = key.split("/", 1)[1]
-    lines = [f"{u.enbez} {u.titel}".strip() for u in units]
-    text = (f"{paragraph}: nur die Überschriften, der Wortlaut ist nicht abgedruckt.\n"
-            + "\n".join(lines))
-    first = units[0]
-    return Block(key, "ueberschriften", "verwiesen", first.gesetz, paragraph,
-                 _date(first.builddate), text, tuple(u.id for u in units))
+        return [ExistingSection(f.id, f.gesetz, f.enbez, f.titel, f.stand, f.builddate, f.text,
+                                self.rolle(f.id), tuple(names.get(f.id.split("/", 1)[0], ())),
+                                tuple(belege.get(f.id, ())), f.sha256, url=gii.url(f.id),
+                                in_full=f.id in in_full,
+                                ranges=tuple(CitedRange(key, key.split("/", 1)[1],
+                                                        tuple(ranges[key]))
+                                             for key in ranges if starts.get(f.id) == key))
+                for f in self.fetched]
 
 
 def _rollen(resolution: Resolution) -> dict[str, str]:
@@ -301,30 +234,6 @@ def _rollen(resolution: Resolution) -> dict[str, str]:
         if rollen.get(r.id) != "geaendert":
             rollen[r.id] = r.reference.rolle
     return rollen
-
-
-def fit(context: Context, budget: int) -> Fit:
-    """All blocks if they fit ``budget``, else those of amended units, else none."""
-    blocks = context.blocks()
-    sizes = {b.key: len(b.text) for b in blocks}
-    geaendert = [b.key for b in blocks if b.rolle == "geaendert"]
-    chars_all = sum(sizes.values())
-    chars_geaendert = sum(sizes[k] for k in geaendert)
-    if not sizes:
-        decision, fed = "keine", []
-    elif chars_all <= budget:
-        decision, fed = "vollstaendig", list(sizes)
-    elif geaendert and chars_geaendert <= budget:
-        decision, fed = "nur_geaendert", geaendert
-    else:
-        decision, fed = "entfallen", []
-    return Fit(decision, budget, chars_all, chars_geaendert, sum(sizes[k] for k in fed), fed,
-               [k for k in sizes if k not in fed])
-
-
-def _date(builddate: str | None) -> str:
-    b = builddate or ""
-    return f"{b[:4]}-{b[4:6]}-{b[6:8]}" if len(b) >= 8 else ""
 
 
 def fetch(paragraph_id: str, resolution: Resolution) -> Fetched:
@@ -356,7 +265,7 @@ def _unresolved(u: Unresolved) -> dict:
 
 
 def record(selected: Selected, resolution: Resolution,
-           fetched: list[Fetched] | None = None, fitted: Fit | None = None) -> dict:
+           fetched: list[Fetched] | None = None) -> dict:
     """What a selection found, as logged by ``provide`` and stored by the eval.
 
     With ``fetched``, also each unit's size and every block with its form and size.
@@ -376,33 +285,38 @@ def record(selected: Selected, resolution: Resolution,
         out["blocks"] = [{"key": b.key, "form": b.form, "rolle": b.rolle, "chars": len(b.text),
                           "ids": list(b.ids)}
                          for b in Context(selected, resolution, fetched).blocks()]
-    if fitted is not None:
-        out["fit"] = asdict(fitted)
     return out
+
+
+def log_fit(log: Path, fit: dict) -> None:
+    """Add what of the existing law the analysis read to the log ``provide`` wrote."""
+    logged = json.loads(log.read_text(encoding="utf-8")) if log.exists() else {}
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text(json.dumps(logged | {"fit": fit}, ensure_ascii=False, indent=1),
+                   encoding="utf-8")
 
 
 def provide(titel: str, text: str, *, freeze_dir: Path, log: Path | None = None,
             trace: Path | None = None, model_name: str | None = None,
             effort: str | None = None, entries: list[gii_index.Entry] | None = None,
-            zip_path: Callable[[str], Path] = client.zip_path,
-            budget: int | None = None) -> Context:
+            load_law: Callable[[str], Law] = live_law,
+            no_candidate: str = "no candidate", freeze_texts: bool = True) -> Context:
     """Select, resolve and fetch the existing law a draft needs.
 
-    The selection and the texts are frozen under ``freeze_dir`` (one bill's
-    folder): the selection is reused while the draft and the selection
-    settings are unchanged, a unit fetched once is read from there ever after.
-    Resolution runs every time. With ``budget`` (characters left for the
-    blocks), ``fit`` decides what is fed. ``log`` receives ``record`` as JSON,
-    ``trace`` the selection call's message stream.
+    The selection is frozen under ``freeze_dir`` (one bill's folder) and reused
+    while the draft and the selection settings are unchanged; with
+    ``freeze_texts`` a unit fetched once is read from there ever after, without
+    it every run reads the unit from ``load_law`` (a pinned archive).
+    ``entries``, ``load_law`` and ``no_candidate`` go to ``resolve``, which runs
+    every time. ``log`` receives ``record`` as JSON, ``trace`` the selection
+    call's message stream.
     """
     selected = _frozen_selection(titel, text, freeze_dir, trace, model_name, effort)
-    resolution = resolve(selected.references, entries, zip_path)
-    fetched = [_frozen(freeze_dir, pid, resolution) for pid in resolution.ids]
-    context = Context(selected, resolution, fetched)
-    if budget is not None:
-        context = replace(context, fit=fit(context, budget))
+    resolution = resolve(selected.references, entries, load_law, no_candidate)
+    fetched = [_frozen(freeze_dir, pid, resolution) if freeze_texts else fetch(pid, resolution)
+               for pid in resolution.ids]
     if log is not None:
         log.parent.mkdir(parents=True, exist_ok=True)
-        log.write_text(json.dumps(record(selected, resolution, fetched, context.fit),
+        log.write_text(json.dumps(record(selected, resolution, fetched),
                                   ensure_ascii=False, indent=1), encoding="utf-8")
-    return context
+    return Context(selected, resolution, fetched)

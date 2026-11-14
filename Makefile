@@ -2,15 +2,25 @@
 
 .PHONY: setup backup-db pipeline pipeline-all redteam redteam-all review serve dev build test \
         gg-build gg-run gg-score gg-report gg-eval \
-        eval-fetch eval-lint eval-export eval-score eval-run eval-report eval-review \
+        eval-fetch eval-synth eval-lint eval-export eval-run eval-report eval-review eval-combine \
+        eval-batches eval-select \
         infra-up infra-ip infra-down deploy push-db push-eval push-operator push-highlights pull-feedback pull-logs ssh-ec2 dockerlogs
 
 # --- Local: app + pipeline runs ----------------------------------------------
 LIMIT ?= 5
-# BESTANDSRECHT=on|off overrides BESTANDSRECHT_CONTEXT for one run.
+# BILL=21/1234 (or "21/1234,21/5") restricts pipeline, redteam and review to these Drucksachen.
+BILL ?=
+BILL_ARGS = $(if $(BILL),--bill $(BILL),)
+# BESTANDSRECHT=on|off overrides BESTANDSRECHT_CONTEXT for one run,
+# BATCHED=on|off BATCHED_ANALYSIS.
 BESTANDSRECHT ?=
+BATCHED ?=
 PIPELINE_ARGS = $(if $(filter on,$(BESTANDSRECHT)),--bestandsrecht,) \
-                $(if $(filter off,$(BESTANDSRECHT)),--no-bestandsrecht,)
+                $(if $(filter off,$(BESTANDSRECHT)),--no-bestandsrecht,) \
+                $(if $(filter on,$(BATCHED)),--batched,) \
+                $(if $(filter off,$(BATCHED)),--no-batched,) \
+                $(if $(filter on,$(OUTDATED_PROMPT)),--outdated-prompt,)
+REDTEAM_ARGS = $(if $(filter on,$(OUTDATED_PROMPT)),--outdated-prompt,)
 
 setup:            ## install backend + frontend deps
 	uv sync
@@ -19,22 +29,22 @@ setup:            ## install backend + frontend deps
 backup-db:        ## copy the database to data/backups/llm-lesung-<stamp>.db
 	uv run python -c "from backend import db; print(db.backup() or 'No database yet.')"
 
-pipeline: backup-db ## analyze at most LIMIT due bills (default 5), e.g. make pipeline LIMIT=20
-	uv run python -m backend.pipeline --limit $(LIMIT) $(PIPELINE_ARGS)
+pipeline: backup-db ## analyze at most LIMIT due bills (default 5), e.g. make pipeline LIMIT=20 [OUTDATED_PROMPT=on] [BATCHED=off] [BILL=21/1234]
+	uv run python -m backend.pipeline --limit $(LIMIT) $(PIPELINE_ARGS) $(BILL_ARGS)
 
 pipeline-all: backup-db ## analyze the full legislative period (~340 bills, ~$$45)
 	uv run python -m backend.pipeline $(PIPELINE_ARGS)
 
 redteam: backup-db ## red-team LIMIT stored bills (default 5), one Claude call each
-	uv run python -m backend.redteam_pipeline --limit $(LIMIT)
+	uv run python -m backend.redteam_pipeline --limit $(LIMIT) $(REDTEAM_ARGS) $(BILL_ARGS)
 
-redteam-all: backup-db ## red-team every stored bill whose pass is missing or outdated
-	uv run python -m backend.redteam_pipeline
+redteam-all: backup-db ## red-team every stored bill whose pass is missing or whose Entwurf changed [OUTDATED_PROMPT=on]
+	uv run python -m backend.redteam_pipeline $(REDTEAM_ARGS)
 
-# REVIEW_ARGS="--min-severity hoch" or "--bill 21/1234" chooses the bills.
+# REVIEW_ARGS="--min-severity hoch" or BILL=21/1234 chooses the bills.
 REVIEW_ARGS ?=
 review:           ## review the findings of LIMIT analyzed bills (default 5) into the run folder, one Claude call each
-	uv run python -m backend.review_pipeline --limit $(LIMIT) $(REVIEW_ARGS)
+	uv run python -m backend.review_pipeline --limit $(LIMIT) $(REVIEW_ARGS) $(BILL_ARGS)
 
 locate-quotes:    ## find page and context of the stored findings' quotes (free, no Claude call)
 	uv run python -m backend.locate_quotes
@@ -52,14 +62,14 @@ test:             ## run the backend test suite
 	uv run pytest
 
 # --- Eval: test set (eval/README.md) -----------------------------------------
-eval-fetch:       ## download the pinned Drucksache texts into eval/testset/texts/
+eval-fetch:       ## download the pinned Drucksache texts and the law archive into eval/testset/texts/, then generate the synthetic drafts
 	uv run python -m eval.testset fetch
+eval-synth:       ## regenerate the synthetic drafts and pin their new hashes (after editing an injection)
+	uv run python -m eval.testset synth --pin
 eval-lint:        ## check the test set: schema, text hashes, anchors, splits, canary (free, offline)
 	uv run python -m eval.testset lint
 eval-export:      ## one JSONL sample per document -> data/testset/export/ (free, offline)
 	uv run python -m eval.testset export
-eval-score:       ## passage recall of the stored findings against the anchors (free, offline)
-	uv run python -m eval.testset score db
 
 # --- Eval: harness, Lektor or red-team pass on the pinned drafts (eval/README.md) --
 EVAL_TASK  ?= lektor
@@ -74,6 +84,10 @@ EVAL_ORACLE  ?=
 EVAL_BE      ?=
 EVAL_RETRIEVED ?=
 EVAL_SOURCE ?=
+EVAL_MAX_CHARS ?=
+EVAL_PIPELINE ?=
+EVAL_BATCHED_ABOVE ?=
+EVAL_BEFORE_COMBINING ?=
 EVAL_ARGS   = --task $(EVAL_TASK) $(if $(EVAL_CASES),--cases $(EVAL_CASES),) \
               $(if $(EVAL_TAG),--tag $(EVAL_TAG),) \
               $(if $(EVAL_CONTEXT),--context $(EVAL_CONTEXT),) \
@@ -81,17 +95,29 @@ EVAL_ARGS   = --task $(EVAL_TASK) $(if $(EVAL_CASES),--cases $(EVAL_CASES),) \
               $(if $(EVAL_BE),--beschlussempfehlung,) \
               $(if $(EVAL_RETRIEVED),--retrieved,) \
               $(if $(EVAL_EFFORT),--effort $(EVAL_EFFORT),) \
-              $(if $(EVAL_TURNS),--max-turns $(EVAL_TURNS),)
+              $(if $(EVAL_TURNS),--max-turns $(EVAL_TURNS),) \
+              $(if $(EVAL_MAX_CHARS),--max-input-chars $(EVAL_MAX_CHARS),) \
+              $(if $(EVAL_PIPELINE),--pipeline $(EVAL_PIPELINE),) \
+              $(if $(EVAL_BATCHED_ABOVE),--batched-above $(EVAL_BATCHED_ABOVE),)
 
 eval-run:         ## run EVAL_TASK (lektor|exploit) on the test-set drafts and score (costs money, one call per draft)
 	uv run python -m eval.harness run $(EVAL_ARGS) --split $(EVAL_SPLIT) \
 		$(if $(EVAL_ONLY),--only $(EVAL_ONLY),)
-eval-report:      ## re-score a harness run -> data/eval/runs/<task>-<tag>/ (free, offline)
-	uv run python -m eval.harness report $(EVAL_ARGS) --split $(EVAL_SPLIT)
+eval-report:      ## re-score a harness run -> data/eval/runs/<task>-<tag>/ (free, offline; EVAL_BEFORE_COMBINING=1 also scores the batch findings before combining)
+	uv run python -m eval.harness report $(EVAL_ARGS) --split $(EVAL_SPLIT) \
+		$(if $(EVAL_BEFORE_COMBINING),--before-combining,)
 eval-review:      ## review the Lektor run EVAL_SOURCE (its tag) with the reviewer and score what it leaves (costs money, one call per draft)
 	uv run python -m eval.harness review --source $(EVAL_SOURCE) --split $(EVAL_SPLIT) \
 		$(if $(EVAL_CASES),--cases $(EVAL_CASES),) $(if $(EVAL_CONTEXT),--context $(EVAL_CONTEXT),) \
 		$(if $(EVAL_ONLY),--only $(EVAL_ONLY),)
+eval-combine:     ## re-run the combining call on the batch findings of EVAL_SOURCE (a batched run's tag or a run directory) and score (costs money, one call per draft)
+	uv run python -m eval.harness combine --from $(EVAL_SOURCE) --split $(EVAL_SPLIT) \
+		$(if $(EVAL_CASES),--cases $(EVAL_CASES),) $(if $(EVAL_CONTEXT),--context $(EVAL_CONTEXT),) \
+		$(if $(EVAL_ONLY),--only $(EVAL_ONLY),)
+eval-batches:     ## parse and prepare the batches of the test-set drafts EVAL_ONLY (else EVAL_CASES/EVAL_SPLIT) -> data/eval/batches/ (free, offline)
+	uv run python -m eval.harness batches $(if $(EVAL_ONLY),--docs $(EVAL_ONLY),) \
+		$(if $(EVAL_CASES),--cases $(EVAL_CASES),) --split $(EVAL_SPLIT) \
+		$(if $(EVAL_RETRIEVED),--retrieved,)
 eval-select:      ## score the Bestandsrecht selection against the cases' needed paragraphs (one cheap call per new draft)
 	uv run python -m eval.harness select --task $(EVAL_TASK) $(if $(EVAL_CASES),--cases $(EVAL_CASES),) \
 		--split $(EVAL_SPLIT) $(if $(EVAL_ONLY),--only $(EVAL_ONLY),)

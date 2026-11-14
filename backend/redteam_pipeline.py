@@ -1,9 +1,10 @@
 """Adversarial pass CLI — red-teams the bills stored in the database.
 
-    uv run python -m backend.redteam_pipeline [--limit N] [--force]
+    uv run python -m backend.redteam_pipeline [--limit N] [--force] [--outdated-prompt]
                                               [--concurrency N] [--max-attempts N]
+                                              [--bill 21/1234 ...]
 
-Runs the Angreifer (``backend/analysis/redteam.py``) over the bills the
+Runs the Angreifer (``backend/analysis/red_team.py``) over the bills the
 analysis pipeline has stored and persists its exploits. It is a batch job of
 its own: it reads only each bill's Gesetzentwurf (from the PDF cache, or the
 public PDF), never calls DIP, and never touches a bill's findings or risk.
@@ -11,9 +12,13 @@ public PDF), never calls DIP, and never touches a bill's findings or risk.
 Per bill the job is:
 
 1. Decide whether the pass is due — see :func:`needs_redteam`. ``--limit``
-   caps the bills that are due, so it bounds the number of Claude calls.
-2. Extract the Gesetzentwurf's text, skip the bill if it exceeds
-   ``analyzer.MAX_INPUT_CHARS``, otherwise red-team it with Claude and persist
+   caps the bills that are due, so it bounds the number of Claude calls. A
+   changed ``config.REDTEAM_PROMPT_VERSION`` makes a bill due only with
+   ``--outdated-prompt``. ``--bill`` keeps only the named Drucksachen; one
+   that is not stored stops the run before anything is done.
+2. Extract the Gesetzentwurf's text, skip the bill if the pipeline selection
+   finds it ``too_long`` (over ``global_analysis.MAX_INPUT_CHARS``), otherwise
+   red-team it with Claude and persist
    the exploits together with the pass's metadata and the document it read.
 
 Bills are processed by a thread pool (``config.PIPELINE_CONCURRENCY`` workers):
@@ -37,7 +42,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from backend import config, db, errorlog, pipeline
-from backend.analysis import analyzer, redteam
+from backend.analysis import global_analysis, pipeline_selection, red_team
+from backend.bill_inputs import BillInputs
 from backend.dip import pdf_text
 
 log = logging.getLogger("llm_lesung.redteam_pipeline")
@@ -46,7 +52,7 @@ RUN_DIR_SUFFIX = "-redteam"
 PHASE = "redteam"
 
 
-def needs_redteam(row: dict, force: bool) -> bool:
+def needs_redteam(row: dict, force: bool, outdated_prompt: bool = False) -> bool:
     """Decide whether a stored bill must be (re-)red-teamed.
 
     Pure and side-effect free. The pass is due when any of these hold:
@@ -56,15 +62,15 @@ def needs_redteam(row: dict, force: bool) -> bool:
     - the Gesetzentwurf the stored pass read (``redteam_documents``) is not the
       bill's current one — another ``pdf_hash`` (``aktualisiert`` when it has
       none);
-    - the stored ``redteam_prompt_version`` no longer matches
-      ``config.REDTEAM_PROMPT_VERSION``.
+    - ``outdated_prompt`` is set and the stored ``redteam_prompt_version`` no
+      longer matches ``config.REDTEAM_PROMPT_VERSION``.
 
     ``row`` is the stored bill as ``db.get_bill`` returns it.
     """
-    return _decision_reason(row, force) != "unverändert"
+    return _decision_reason(row, force, outdated_prompt) != "unverändert"
 
 
-def _decision_reason(row: dict, force: bool) -> str:
+def _decision_reason(row: dict, force: bool, outdated_prompt: bool = False) -> str:
     """Reason for the decision; ``"unverändert"`` means skip."""
     if force:
         return "force"
@@ -74,7 +80,7 @@ def _decision_reason(row: dict, force: bool) -> str:
     current = [pipeline.entwurf_document(row)]
     if pipeline.document_versions(stored) != pipeline.document_versions(current):
         return "Entwurf geändert"
-    if row.get("redteam_prompt_version") != config.REDTEAM_PROMPT_VERSION:
+    if outdated_prompt and row.get("redteam_prompt_version") != config.REDTEAM_PROMPT_VERSION:
         return "prompt_version geändert"
     return "unverändert"
 
@@ -89,7 +95,7 @@ def _trace_fields(bill: dict, attempt: int, document: dict) -> dict:
         "prompt_version": config.REDTEAM_PROMPT_VERSION,
         "model": config.REDTEAM_MODEL,
         "effort": config.REDTEAM_EFFORT,
-        "max_turns": redteam.MAX_TURNS,
+        "max_turns": red_team.MAX_TURNS,
         "inputs": [
             {k: document.get(k) for k in
              ("typ", "dokumentnummer", "document_id", "pdf_hash", "text_chars")}
@@ -103,7 +109,7 @@ def _attempt_bill(bill: dict, run_dir: Path, attempt: int) -> dict:
     Touches no SQLite and never raises. Returned keys: ``bill`` and, on
     success, ``analysis`` + ``documents`` + ``trace`` (relative to
     ``config.PIPELINE_RUNS_DIR``); ``oversize`` (the text length) when the
-    draft exceeds ``analyzer.MAX_INPUT_CHARS``; ``error`` on failure.
+    pipeline selection finds the draft ``too_long``; ``error`` on failure.
     """
     outcome: dict = {"bill": bill}
     try:
@@ -111,22 +117,20 @@ def _attempt_bill(bill: dict, run_dir: Path, attempt: int) -> dict:
             bill.get("pdf_url"),
             cache_key=bill.get("pdf_hash") or bill.get("aktualisiert"),
         )
-        if len(text) > analyzer.MAX_INPUT_CHARS:
+        inputs = BillInputs(bill.get("titel"), bill.get("dokumentnummer"), text)
+        settings = pipeline_selection.Settings(max_input_chars=global_analysis.MAX_INPUT_CHARS)
+        if pipeline_selection.select(inputs, "red_team", settings) == "too_long":
             outcome["oversize"] = len(text)
             return outcome
         document = pipeline.entwurf_document(bill) | {"text_chars": len(text)}
-        trace = pipeline.trace_file(run_dir, bill.get("dokumentnummer"), attempt)
-        outcome["analysis"] = redteam.redteam_bill(
-            bill.get("titel"),
-            bill.get("dokumentnummer"),
-            text,
-            trace=trace,
-            trace_fields=_trace_fields(bill, attempt, document),
+        result = red_team.analyse(
+            inputs,
+            traces=pipeline.trace_set(run_dir, bill.get("dokumentnummer"), attempt),
+            header=_trace_fields(bill, attempt, document),
         )
+        outcome["analysis"] = result.analysis
         outcome["documents"] = [document]
-        outcome["trace"] = trace.relative_to(
-            Path(config.PIPELINE_RUNS_DIR)
-        ).as_posix()
+        outcome["trace"] = pipeline.runs_relative(result.trace)
         return outcome
     except Exception as exc:  # noqa: BLE001 — per-bill isolation is intentional
         outcome["error"] = exc
@@ -166,13 +170,20 @@ def run(
     force: bool = False,
     concurrency: int | None = None,
     max_attempts: int | None = None,
+    outdated_prompt: bool = False,
+    bills: list[str] | None = None,
 ) -> int:
     """Run the pass against an open DB connection; return an exit code.
 
-    ``limit`` caps how many due bills are red-teamed, newest first. Returns
-    ``1`` only when at least one call was attempted and all attempts failed;
-    otherwise ``0``.
+    ``limit`` caps how many due bills are red-teamed, newest first;
+    ``outdated_prompt`` also makes bills red-teamed under another
+    ``config.REDTEAM_PROMPT_VERSION`` due; ``bills`` keeps only these
+    Drucksachennummern. Returns ``1`` only when at least one call was attempted
+    and all attempts failed, ``pipeline.EXIT_UNKNOWN_BILL`` when a wanted
+    Drucksache is not stored; otherwise ``0``.
     """
+    if pipeline.unknown_bills(bills, db.dokumentnummern(conn)):
+        return pipeline.EXIT_UNKNOWN_BILL
     if concurrency is None:
         concurrency = config.PIPELINE_CONCURRENCY
     concurrency = max(1, concurrency)
@@ -184,21 +195,23 @@ def run(
 
     due = []
     unchanged = 0
-    for bill_id in db.bill_ids(conn):
+    for bill_id in db.bill_ids(conn, bills):
         if limit is not None and len(due) >= limit:
             break
         bill = db.get_bill(conn, bill_id)
-        reason = _decision_reason(bill, force)
+        reason = _decision_reason(bill, force, outdated_prompt)
         if reason == "unverändert":
             unchanged += 1
             continue
         due.append((bill, reason))
     log.info(
-        "Red-teaming %d bill(s) (limit=%s, force=%s, concurrency=%d, "
-        "max_attempts=%d); %d unchanged",
+        "Red-teaming %d bill(s) (limit=%s, bills=%s, force=%s, outdated_prompt=%s, "
+        "concurrency=%d, max_attempts=%d); %d unchanged",
         len(due),
         limit,
+        ",".join(bills) if bills is not None else "all",
         force,
+        outdated_prompt,
         concurrency,
         max_attempts,
         unchanged,
@@ -244,7 +257,7 @@ def run(
                     dokumentnummer,
                     title,
                     outcome["oversize"],
-                    analyzer.MAX_INPUT_CHARS,
+                    global_analysis.MAX_INPUT_CHARS,
                 )
                 continue
 
@@ -307,6 +320,14 @@ def main(argv: list[str] | None = None) -> int:
         help="red-team every bill even if its stored pass is current",
     )
     parser.add_argument(
+        "--outdated-prompt",
+        action="store_true",
+        help=(
+            "also red-team bills whose pass ran with an older REDTEAM_PROMPT_VERSION "
+            "(newest first, within --limit)"
+        ),
+    )
+    parser.add_argument(
         "--concurrency",
         type=int,
         default=None,
@@ -326,6 +347,7 @@ def main(argv: list[str] | None = None) -> int:
             f"(default: PIPELINE_MAX_ATTEMPTS, currently {config.PIPELINE_MAX_ATTEMPTS})"
         ),
     )
+    pipeline.add_bill_argument(parser, "red-team")
     args = parser.parse_args(argv)
 
     logging.basicConfig(
@@ -343,6 +365,8 @@ def main(argv: list[str] | None = None) -> int:
             force=args.force,
             concurrency=args.concurrency,
             max_attempts=args.max_attempts,
+            outdated_prompt=args.outdated_prompt,
+            bills=args.bill,
         )
     finally:
         conn.close()

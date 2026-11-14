@@ -8,7 +8,7 @@ import json
 import jsonschema
 import pytest
 
-from backend.analysis import analyzer, reviewer
+from backend.analysis import document_blocks, global_analysis, reviewer
 from backend.analysis.reviewer import Candidate, ReviewMismatch, apply, build_message
 from backend.analysis.schema import Review
 from backend.analysis.style import STYLE_SECTION
@@ -49,9 +49,9 @@ def test_message_holds_the_lektors_documents_then_the_findings():
     be, law = [("21/5", "BE.")], [("SG", "§ 37", "2025-01-01", "§ 37 Text")]
     message = build_message("Titel", "21/1", "Entwurf.", findings=items, context_docs=be,
                             bestandsrecht=law, urheber="Bundesregierung", status="Beschlussempfehlung")
-    documents = analyzer.document_blocks("Titel", "21/1", "Entwurf.", be, law)
+    documents = document_blocks.document_blocks("Titel", "21/1", "Entwurf.", be, law)
     assert documents in message
-    lektor = analyzer.build_message("Titel", "21/1", "Entwurf.", be, law)
+    lektor = global_analysis.build_message("Titel", "21/1", "Entwurf.", be, law)
     assert lektor.endswith(documents)
     assert message.index(documents) < message.index("<urheber>Bundesregierung</urheber>")
     assert message.index("<beratungsstand>") < message.index("<befunde>")

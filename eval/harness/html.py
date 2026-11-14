@@ -276,13 +276,15 @@ def _document(doc: dict, text: dict) -> str:
     if run is None:
         parts.append('<p class="muted">Not run.</p>')
     else:
-        head = (f'<p class="small muted">{page.esc(run["status"])} · {page.money(run.get("cost_usd"))} · '
+        pipeline = f' · {page.esc(run["pipeline"])}' if run.get("pipeline") == "batched" else ""
+        head = (f'<p class="small muted">{page.esc(run["status"])}{pipeline} · {page.money(run.get("cost_usd"))} · '
                 f'{page.duration(run.get("seconds"))} · rescued: {page.esc(run.get("rescued_by") or "no")} · '
                 f'severity {page.esc(run.get("risk") or "–")}</p>')
         if fit := run.get("bestandsrecht"):
+            budget = f', budget {fit["budget"]} chars' if fit.get("budget") is not None else ""
             head += (f'<p class="small muted">Bestandsrecht {page.esc(fit["decision"])}: '
                      f'{fit["fed_count"]} fed ({fit["chars_fed"]} chars), '
-                     f'{fit["left_out_count"]} left out, budget {fit["budget"]} chars</p>')
+                     f'{fit["left_out_count"]} left out{budget}</p>')
         if run.get("error"):
             head += f'<p class="small"><b>Error:</b> {page.esc(run["error"])}</p>'
         if run.get("summary"):

@@ -569,12 +569,24 @@ def list_bills(
     return [dict(r) for r in rows], total
 
 
-def bill_ids(conn: sqlite3.Connection) -> list[str]:
-    """Every bill's id, newest first (the order of ``list_bills``)."""
+def bill_ids(conn: sqlite3.Connection, dokumentnummern: list[str] | None = None) -> list[str]:
+    """Every bill's id, newest first (the order of ``list_bills``).
+
+    ``dokumentnummern`` keeps the bills with one of these Drucksachennummern.
+    """
+    where, params = "", []
+    if dokumentnummern is not None:
+        where = f"WHERE dokumentnummer IN ({', '.join('?' * len(dokumentnummern))})"
+        params = list(dokumentnummern)
     rows = conn.execute(
-        "SELECT id FROM bills ORDER BY aktualisiert DESC, datum DESC, id DESC"
+        f"SELECT id FROM bills {where} ORDER BY aktualisiert DESC, datum DESC, id DESC", params
     ).fetchall()
     return [r["id"] for r in rows]
+
+
+def dokumentnummern(conn: sqlite3.Connection) -> set[str]:
+    """Every stored bill's Drucksachennummer."""
+    return {r["dokumentnummer"] for r in conn.execute("SELECT dokumentnummer FROM bills")}
 
 
 def sitemap_bills(conn: sqlite3.Connection) -> list[dict]:
@@ -737,9 +749,11 @@ def get_feedback_target(conn: sqlite3.Connection, kind: str, target_id: int) -> 
 
 def lektor_runs(conn: sqlite3.Connection) -> list[dict]:
     """Every Lektor run, newest bill first: ``id``, ``bill_id``, ``dokumentnummer``,
-    ``analysis_documents`` (parsed) and ``findings`` (``id``, ``quote``)."""
+    ``analysis_documents`` (parsed), ``analysis_trace`` and ``findings`` (``id``,
+    ``quote``, in stored order)."""
     runs = conn.execute(
-        "SELECT a.id, a.bill_id, b.dokumentnummer, a.analysis_documents FROM analyses a "
+        "SELECT a.id, a.bill_id, b.dokumentnummer, a.analysis_documents, a.analysis_trace "
+        "FROM analyses a "
         "JOIN bills b ON b.id = a.bill_id WHERE a.pass = 'lektor' "
         "ORDER BY b.aktualisiert DESC, b.datum DESC, b.id DESC, a.id DESC"
     ).fetchall()

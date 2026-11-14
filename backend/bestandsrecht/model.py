@@ -82,7 +82,7 @@ class Selection(BaseModel):
 
 
 def _output_schema() -> dict:
-    """The ``Selection`` schema without its root ``title`` (see ``analyzer._output_schema``)."""
+    """The ``Selection`` schema without its root ``title`` (see ``lektor_prompt.output_schema``)."""
     schema = Selection.model_json_schema()
     schema.pop("title", None)
     return schema

@@ -21,7 +21,8 @@ from claude_agent_sdk import (
 )
 
 from backend import errorlog
-from backend.analysis import analyzer, redteam
+from backend.analysis import global_analysis, lektor_prompt, red_team, reviewer
+from backend.analysis.batched_analysis import processing
 from backend.llm import structured
 from backend.analysis.schema import BillAnalysis, RedTeamAnalysis
 
@@ -82,7 +83,7 @@ def _fake_query(monkeypatch, main, rescue=None):
 
 
 def _run(**kwargs):
-    return asyncio.run(analyzer.run_query("Nachricht", **kwargs))
+    return asyncio.run(global_analysis.run_query("Nachricht", **kwargs))
 
 
 def _rescued(output, cost=0.02):
@@ -105,13 +106,21 @@ def _json(analysis):
 
 def test_main_calls_are_single_turn_and_the_rescue_call_may_retry():
     assert structured.MAX_TURNS == 1 and structured.RESCUE_MAX_TURNS == 3
-    assert analyzer._options().max_turns == 1 and redteam._options().max_turns == 1
-    assert analyzer.MAX_TURNS == redteam.MAX_TURNS == 1
+    assert lektor_prompt.lektor_options().max_turns == 1 and red_team._options().max_turns == 1
+    assert global_analysis.MAX_TURNS == red_team.MAX_TURNS == 1
 
 
 def test_no_call_can_end_the_conversation_instead_of_answering():
-    for options in (analyzer._options(), redteam._options(), structured._rescue_options({})):
+    for options in (lektor_prompt.lektor_options(), red_team._options(), structured._rescue_options({})):
         assert options.tools == [] and "EndConversation" in options.disallowed_tools
+
+
+def test_one_shot_calls_write_no_prompt_cache_and_batches_a_short_one():
+    for options in (global_analysis.global_options(), red_team._options(), reviewer._options()):
+        assert options.env.items() >= structured.NO_PROMPT_CACHE_ENV.items()
+        assert structured.isolated(options).env.items() >= structured.NO_PROMPT_CACHE_ENV.items()
+    batch = processing.batch_options("claude-x", "high", 1000).env
+    assert batch["FORCE_PROMPT_CACHING_5M"] == "1" and "DISABLE_PROMPT_CACHING" not in batch
 
 
 def test_the_main_call_asks_for_the_schema_as_text_without_a_tool(monkeypatch):
@@ -125,8 +134,8 @@ def test_the_main_call_asks_for_the_schema_as_text_without_a_tool(monkeypatch):
     _run(max_turns=2)
     (options,) = seen
     assert options.output_format is None and options.tools == [] and options.max_turns == 2
-    assert options.system_prompt.startswith(analyzer.SYSTEM_PROMPT)
-    assert options.system_prompt.endswith(structured.format_section(analyzer._output_schema()))
+    assert options.system_prompt.startswith(lektor_prompt.SYSTEM_PROMPT)
+    assert options.system_prompt.endswith(structured.format_section(lektor_prompt.output_schema()))
     assert '"findings"' in options.system_prompt and "„…“" in options.system_prompt
 
 
@@ -152,8 +161,8 @@ def test_a_callers_own_thinking_setting_wins(monkeypatch):
         yield _result("success")
     monkeypatch.setattr(structured, "query", fake)
     own = {"type": "disabled"}
-    asyncio.run(structured.run("Nachricht", replace(analyzer._options(), thinking=own),
-                               BillAnalysis, analyzer._output_schema()))
+    asyncio.run(structured.run("Nachricht", replace(lektor_prompt.lektor_options(), thinking=own),
+                               BillAnalysis, lektor_prompt.output_schema()))
     assert seen[0].thinking == own
 
 
@@ -273,7 +282,7 @@ def test_an_unparseable_answer_is_rescued_by_a_verified_call(monkeypatch):
     assert _broken(_analysis()) in prompt
     assert options.model == structured.config.RESCUE_MODEL and options.max_turns == 3
     assert options.tools == []
-    assert options.output_format == {"type": "json_schema", "schema": analyzer._output_schema()}
+    assert options.output_format == {"type": "json_schema", "schema": lektor_prompt.output_schema()}
     assert [a["call"] for a in run.attempts] == ["rescue"]
     fields = structured.record_fields(run)
     assert fields["rescued_by"] == "call" and fields["cost_usd"] == pytest.approx(0.82)
@@ -286,8 +295,8 @@ def test_on_message_gets_each_call_exactly_as_sent(monkeypatch):
     _run(on_message=seen.append)
     main, rescue = [m for m in seen if isinstance(m, structured.Request)]
     assert main.user_message == "Nachricht"
-    assert main.system_prompt == analyzer.SYSTEM_PROMPT + structured.format_section(
-        analyzer._output_schema())
+    assert main.system_prompt == lektor_prompt.SYSTEM_PROMPT + structured.format_section(
+        lektor_prompt.output_schema())
     assert main.settings["model"] == structured.config.ANALYSIS_MODEL
     assert main.settings["effort"] == structured.config.ANALYSIS_EFFORT
     assert main.settings["thinking"] == structured.THINKING
@@ -384,10 +393,10 @@ def test_the_red_team_uses_the_same_call(monkeypatch):
         calls.append((options.system_prompt, model, schema))
         return structured.StructuredRun(None, None, [], None, None)
     monkeypatch.setattr(structured, "run", fake)
-    asyncio.run(redteam.run_query("x"))
-    asyncio.run(analyzer.run_query("x"))
-    assert calls == [(redteam.REDTEAM_SYSTEM_PROMPT, RedTeamAnalysis, redteam._output_schema()),
-                     (analyzer.SYSTEM_PROMPT, BillAnalysis, analyzer._output_schema())]
+    asyncio.run(red_team.run_query("x"))
+    asyncio.run(global_analysis.run_query("x"))
+    assert calls == [(red_team.REDTEAM_SYSTEM_PROMPT, RedTeamAnalysis, red_team._output_schema()),
+                     (lektor_prompt.SYSTEM_PROMPT, BillAnalysis, lektor_prompt.output_schema())]
 
 
 # --- failures ------------------------------------------------------------------------

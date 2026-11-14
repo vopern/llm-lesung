@@ -1,7 +1,6 @@
 """Unit tests for the Bestandsrecht selection (offline, no Claude: the model call is faked)."""
 
 import json
-from dataclasses import replace
 
 from backend import bestandsrecht, config
 from backend.bestandsrecht import model as bestandsrecht_model
@@ -11,7 +10,7 @@ from backend.gii import index
 from backend.llm import structured
 from backend.text import squash
 from tests import gii_fixtures
-from tests.gii_fixtures import TEILLISTE, zip_source
+from tests.gii_fixtures import TEILLISTE, law_source
 
 # Excerpt of Drucksache 21/1853 as pypdf extracts it: Artikel 1 with the page
 # break inside the new § 2 and the misplaced opening quote, plus the opening of
@@ -142,20 +141,20 @@ def _ref(gesetz, paragraph, abk=None, fundstelle=None, rolle="verwiesen"):
 def test_the_eingangsformel_citation_decides_between_laws_of_one_abbreviation(tmp_path):
     refs = [_ref("Soldatenversorgungsgesetz", "§ 16", "SVG",
                  "vom 20. August 2021 (BGBl. I S. 3932, 3958)")]
-    res = resolve(refs, index.parse(TEILLISTE), zip_source(tmp_path))
+    res = resolve(refs, index.parse(TEILLISTE), law_source(tmp_path))
     assert res.ids == ["svg_2025/__16"] and not res.unresolved
 
 
 def test_without_a_citation_two_laws_of_one_abbreviation_stay_unresolved(tmp_path):
     res = resolve([_ref("Soldatenversorgung", "§ 16", "SVG")], index.parse(TEILLISTE),
-                  zip_source(tmp_path))
+                  law_source(tmp_path))
     assert res.ids == [] and [u.reason for u in res.unresolved] == ["ambiguous"]
 
 
 def test_a_name_resolves_through_the_kurztitel_when_it_is_unique(tmp_path):
     entries = index.parse(TEILLISTE) + [index.Entry("svg_2025", "SVG 2025",
                                                     "Soldatenversorgungsgesetz")]
-    res = resolve([_ref("Soldatenversorgungsgesetz", "§ 16")], entries, zip_source(tmp_path))
+    res = resolve([_ref("Soldatenversorgungsgesetz", "§ 16")], entries, law_source(tmp_path))
     assert res.ids == ["svg_2025/__16"]
 
 
@@ -163,7 +162,7 @@ def test_unresolved_references_carry_their_reason(tmp_path):
     entries = index.parse(TEILLISTE) + [index.Entry("weg", "WEG", "Weg")]
     res = resolve([_ref("Wehrpflichtgesetz", "§ 7", "WPflG"),
                    _ref("Unbekanntgesetz", "§ 1", "UnbkG"),
-                   _ref("Weg", "§ 1", "WEG")], entries, zip_source(tmp_path))
+                   _ref("Weg", "§ 1", "WEG")], entries, law_source(tmp_path))
     assert [(u.reference.gesetz, u.reason) for u in res.unresolved] == [
         ("Wehrpflichtgesetz", "paragraph not in law"), ("Unbekanntgesetz", "no candidate"),
         ("Weg", "download failed: GII weg/xml.zip: HTTP 404")]
@@ -173,7 +172,7 @@ def test_a_range_resolves_to_every_unit_and_each_law_is_fetched_once(tmp_path):
     calls = []
     res = resolve([_ref("Wehrpflichtgesetz", "§§ 8a bis 20b", "WPflG"),
                    _ref("Wehrpflichtgesetz", "§ 45", "WPflG")],
-                  index.parse(TEILLISTE), zip_source(tmp_path, calls))
+                  index.parse(TEILLISTE), law_source(tmp_path, calls))
     assert res.ids == ["wehrpflg/__8a", "wehrpflg/__9", "wehrpflg/__20b", "wehrpflg/__45"]
     assert calls == ["wehrpflg"]
 
@@ -197,7 +196,7 @@ def test_provide_freezes_the_texts_logs_the_selection_and_feeds_blocks(tmp_path,
     calls, freeze, log = [], tmp_path / "frozen", tmp_path / "run" / "21-1853.json"
     (tmp_path / "zips").mkdir()
     kwargs = {"freeze_dir": freeze, "log": log, "entries": index.parse(TEILLISTE),
-              "zip_path": zip_source(tmp_path / "zips", calls)}
+              "load_law": law_source(tmp_path / "zips", calls)}
 
     ctx = bestandsrecht.provide("Wehrdienst-Modernisierungsgesetz", DRAFT, **kwargs)
     assert [f.id for f in ctx.fetched] == ["wehrpflg/__2", "wehrpflg/__45"]
@@ -237,66 +236,6 @@ def test_a_unit_amended_by_any_reference_counts_as_amended():
     assert ctx.rolle("wehrpflg/__3") == "verwiesen"
 
 
-def test_fit_feeds_all_then_the_amended_then_nothing():
-    ctx = _context(("wehrpflg/__2", "geaendert", "x" * 10), ("wehrpflg/__3", "verwiesen", "y" * 20))
-    size = {b.key: len(b.text) for b in ctx.blocks()}
-    everything, amended = sum(size.values()), size["wehrpflg/__2"]
-
-    full = bestandsrecht.fit(ctx, everything)
-    assert (full.decision, full.fed, full.left_out) == (
-        "vollstaendig", ["wehrpflg/__2", "wehrpflg/__3"], [])
-    assert full.chars_fed == everything
-
-    reduced = bestandsrecht.fit(ctx, everything - 1)
-    assert (reduced.decision, reduced.fed, reduced.left_out) == (
-        "nur_geaendert", ["wehrpflg/__2"], ["wehrpflg/__3"])
-    assert (reduced.chars_all, reduced.chars_geaendert, reduced.chars_fed) == (
-        everything, amended, amended)
-
-    dropped = bestandsrecht.fit(ctx, amended - 1)
-    assert (dropped.decision, dropped.fed, dropped.chars_fed) == ("entfallen", [], 0)
-    assert dropped.left_out == ["wehrpflg/__2", "wehrpflg/__3"]
-
-    assert bestandsrecht.fit(_context(), 100).decision == "keine"
-
-
-def test_over_budget_without_amended_units_feeds_nothing():
-    ctx = _context(("wehrpflg/__3", "verwiesen", "y" * 20))
-    assert bestandsrecht.fit(ctx, 5).decision == "entfallen"
-
-
-def test_the_fed_blocks_and_documents_follow_the_fit():
-    ctx = _context(("wehrpflg/__2", "geaendert", "x" * 10), ("wehrpflg/__3", "verwiesen", "y" * 20))
-    ctx = replace(ctx, fit=bestandsrecht.fit(ctx, 15))
-    assert [b[1] for b in ctx.fed()] == ["§ 2"]
-    (doc,) = ctx.documents()
-    assert doc == {"document_id": "wehrpflg/__2", "typ": "bestandsrecht", "form": "wortlaut",
-                   "dokumentnummer": "§ 2 WPflG", "gesetz": "WPflG", "rolle": "geaendert",
-                   "stand": None, "builddate": "20260506120000",
-                   "pdf_url": "https://www.gesetze-im-internet.de/wehrpflg/__2.html",
-                   "pdf_hash": "hwehrpflg/__2", "text_chars": len(ctx.fed()[0][3])}
-    summary = ctx.summary()
-    assert summary["decision"] == "nur_geaendert"
-    assert (summary["fed_count"], summary["left_out_count"]) == (1, 1)
-    assert summary["selection"]["cost_usd"] == 0.01 and "fed" not in summary
-
-
-def test_provide_fits_the_budget_and_logs_the_decision(tmp_path, monkeypatch):
-    monkeypatch.setattr(bestandsrecht_model, "run_query", _fake_call(GII_SELECTION))
-    (tmp_path / "zips").mkdir()
-    log = tmp_path / "run" / "21-1853.json"
-    ctx = bestandsrecht.provide("Wehrdienst-Modernisierungsgesetz", DRAFT,
-                                freeze_dir=tmp_path / "frozen", log=log,
-                                entries=index.parse(TEILLISTE),
-                                zip_path=zip_source(tmp_path / "zips"),
-                                budget=len("§ 2 Anwendung dieses Gesetzes\n(1) Erster Absatz.\n(2) Zweiter."))
-    assert ctx.fit.decision == "nur_geaendert" and ctx.fit.fed == ["wehrpflg/__2"]
-    logged = json.loads(log.read_text(encoding="utf-8"))
-    assert logged["fit"]["decision"] == "nur_geaendert"
-    assert logged["fit"]["left_out"] == ["wehrpflg/__45"]
-    assert [f["rolle"] for f in logged["fetched"]] == ["geaendert", "verwiesen"]
-
-
 def test_the_selection_is_frozen_per_bill_until_the_draft_or_settings_change(tmp_path, monkeypatch):
     calls = []
 
@@ -311,7 +250,7 @@ def test_the_selection_is_frozen_per_bill_until_the_draft_or_settings_change(tmp
     monkeypatch.setattr(bestandsrecht_model, "run_query", counting(GII_SELECTION))
     (tmp_path / "zips").mkdir()
     kwargs = {"freeze_dir": tmp_path / "frozen", "entries": index.parse(TEILLISTE),
-              "zip_path": zip_source(tmp_path / "zips")}
+              "load_law": law_source(tmp_path / "zips")}
     first = bestandsrecht.provide("Titel", DRAFT, **kwargs)
     again = bestandsrecht.provide("Titel", DRAFT, **kwargs)
     assert len(calls) == 1
@@ -383,13 +322,68 @@ def test_a_short_cited_range_and_an_amended_one_stay_in_full():
     assert all(b.form == "wortlaut" for b in blocks) and len(blocks) == 7
 
 
-def test_a_range_of_headings_counts_as_cited_in_the_fit_and_the_documents():
-    ctx = _range_context(8)
-    amended = len(ctx.blocks()[0].text)
-    ctx = replace(ctx, fit=bestandsrecht.fit(ctx, amended))
-    assert ctx.fit.decision == "nur_geaendert" and ctx.fit.fed == ["wehrpflg/__2"]
-    ctx = replace(ctx, fit=bestandsrecht.fit(ctx, 10 ** 6))
-    headings = ctx.documents()[-1]
-    assert headings["document_id"] == "wehrpflg/§§ 10 bis 17"
-    assert headings["form"] == "ueberschriften" and headings["rolle"] == "verwiesen"
-    assert headings["dokumentnummer"] == "§§ 10 bis 17 WPflG" and len(headings["ids"]) == 8
+def test_provide_logs_the_blocks_and_log_fit_adds_the_analysis_decision(tmp_path, monkeypatch):
+    from dataclasses import asdict
+
+    from backend.analysis import global_analysis
+
+    monkeypatch.setattr(bestandsrecht_model, "run_query", _fake_call(GII_SELECTION))
+    (tmp_path / "zips").mkdir()
+    log = tmp_path / "run" / "21-1853.json"
+    ctx = bestandsrecht.provide("Wehrdienst-Modernisierungsgesetz", DRAFT,
+                                freeze_dir=tmp_path / "frozen", log=log,
+                                entries=index.parse(TEILLISTE),
+                                load_law=law_source(tmp_path / "zips"))
+    logged = json.loads(log.read_text(encoding="utf-8"))
+    assert "fit" not in logged
+    assert [f["rolle"] for f in logged["fetched"]] == ["geaendert", "verwiesen"]
+    assert [b["key"] for b in logged["blocks"]] == ["wehrpflg/__2", "wehrpflg/__45"]
+
+    fit = global_analysis.fit(ctx.blocks(), len(
+        "§ 2 Anwendung dieses Gesetzes\n(1) Erster Absatz.\n(2) Zweiter."))
+    bestandsrecht.log_fit(log, asdict(fit))
+    logged = json.loads(log.read_text(encoding="utf-8"))
+    assert list(logged)[-2:] == ["blocks", "fit"]
+    assert logged["fit"]["decision"] == "nur_geaendert"
+    assert logged["fit"]["left_out"] == ["wehrpflg/__45"]
+
+
+def test_existing_sections_aggregate_names_per_law_and_keep_the_fetch_order():
+    first = Reference(gesetz="Wehrpflichtgesetz", paragraph="§ 3", rolle="verwiesen",
+                      beleg="§ 3 gilt", abk="WPflG", von="§ 2")
+    again = Reference(gesetz="Wehrpflichtgesetz", paragraph="§ 3", rolle="geaendert",
+                      beleg="In § 3 wird")
+    same = Reference(gesetz="WPflG", paragraph="§§ 3 und 4", rolle="verwiesen", beleg="§ 3 gilt")
+    other = Reference(gesetz="Soldatengesetz", paragraph="§ 9", rolle="verwiesen", beleg="§ 9")
+    resolved = [Resolved("wehrpflg/__3", "§ 3", first), Resolved("sg/__9", "§ 9", other),
+                Resolved("wehrpflg/__3", "§ 3", again), Resolved("wehrpflg/__3", "§ 3", same),
+                Resolved("wehrpflg/__4", "§ 4", same)]
+    fetched = [bestandsrecht.Fetched(i, abk, enbez, "T", "Stand", "20260101", "Text", "h" + i)
+               for i, abk, enbez in (("wehrpflg/__3", "WPflG", "§ 3"), ("sg/__9", "SG", "§ 9"),
+                                     ("wehrpflg/__4", "WPflG", "§ 4"))]
+    ctx = bestandsrecht.Context(bestandsrecht.Selected([], [], {}),
+                                Resolution(resolved, [], {}), fetched)
+
+    sections = ctx.existing_sections()
+    assert [s.id for s in sections] == ["wehrpflg/__3", "sg/__9", "wehrpflg/__4"]
+    three, nine, four = sections
+    assert three.names == four.names == ("Wehrpflichtgesetz", "WPflG")
+    assert nine.names == ("Soldatengesetz", "SG")
+    assert [(b.rolle, b.text, b.von) for b in three.belege] == [
+        ("verwiesen", "§ 3 gilt", "§ 2"), ("geaendert", "In § 3 wird", None)]
+    assert [b.text for b in four.belege] == ["§ 3 gilt"]
+    assert (three.rolle, four.rolle) == ("geaendert", "verwiesen")
+    assert three.url == "https://www.gesetze-im-internet.de/wehrpflg/__3.html"
+    assert (three.sha256, three.builddate, three.stand) == ("hwehrpflg/__3", "20260101", "Stand")
+    assert all(s.in_full and not s.ranges and not s.pinned for s in sections)
+
+
+def test_existing_sections_carry_a_long_cited_range_at_its_first_unit():
+    sections = _range_context(bestandsrecht.RANGE_IN_FULL_MAX + 1).existing_sections()
+    by_id = {s.id: s for s in sections}
+    assert by_id["wehrpflg/__10"].in_full  # also cited alone
+    assert not by_id["wehrpflg/__11"].in_full
+    (cited,) = by_id["wehrpflg/__10"].ranges
+    assert (cited.key, cited.paragraph) == ("wehrpflg/§§ 10 bis 15", "§§ 10 bis 15")
+    assert cited.ids == tuple(f"wehrpflg/__{10 + i}" for i in range(6))
+    assert not any(s.ranges for s in sections if s.id != "wehrpflg/__10")

@@ -64,3 +64,18 @@ def test_excerpt_keeps_a_suspended_hyphen():
     docs = [quotes.Document("d1", ["Die Ein- und Ausfuhr von Waren ist genehmi-\ngungspflichtig."])]
     location = quotes.locate("Die Ein- und Ausfuhr von Waren ist genehmigungspflichtig.", docs)
     assert location["match"] == "Die Ein- und Ausfuhr von Waren ist genehmigungspflichtig."
+
+
+def test_locate_prefers_the_text_the_finding_was_written_on():
+    sentence = "Die Behörde entscheidet innerhalb von drei Monaten."
+    law_a = "§ 5 BImSchG " + sentence
+    docs = [quotes.Document("d1", [law_a, "§ 9 WHG " + sentence]),
+            quotes.Document("d2", ["Bericht: " + sentence])]
+    assert quotes.locate(sentence, docs)["page"] == 1  # first occurrence, without a hint
+    page_2 = len(law_a) + 1
+    # a range holding the whole quote wins over an earlier match elsewhere
+    whole = [("d1", page_2, page_2 + 200)]
+    assert quotes.locate(sentence, docs, whole)["page"] == 2
+    assert quotes.locate(sentence, docs, [("d2", 0, 200)])["document_id"] == "d2"
+    # a range that does not hold it falls back to the first occurrence
+    assert quotes.locate(sentence, docs, [("d1", 0, 5), ("unknown", 0, 9)])["page"] == 1

@@ -1,6 +1,6 @@
 """Adversarial second pass over a Gesetzentwurf (docs/REDTEAM.md).
 
-Where ``analyzer.py`` asks *is this text internally sound?*, this module asks
+Where the Lektor (``lektor_prompt.py``) asks *is this text internally sound?*, this module asks
 *what does a bad-faith actor get out of a text that is sound?* — provisions
 that work exactly as written and are therefore exploitable. Cum-ex is the
 worked example: no broken reference, no arithmetic error, no constitutional
@@ -13,20 +13,24 @@ Finding"* while the Angreifer has to reason counterfactually about actors who
 never appear in the text — and a separate call keeps ``PROMPT_VERSION``
 meaningful, so iterating the attack prompt never invalidates a stored analysis.
 
-Everything else mirrors ``analyzer.py``: one single-turn, tool-less
-``structured.run`` call, versioned by ``config.REDTEAM_PROMPT_VERSION``.
+Everything else mirrors the global pipeline: one single-turn, tool-less
+``structured.run`` call over the whole draft, versioned by
+``config.REDTEAM_PROMPT_VERSION``.
 """
 
 import asyncio
+import time
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 from claude_agent_sdk import ClaudeAgentOptions
 
-from backend import config, tracelog
+from backend import config
+from backend.bill_inputs import BillInputs
 from backend.llm import structured
+from backend.tracelog import TraceSet
 
+from .output import AnalysisOutput, CallRecord
 from .schema import RedTeamAnalysis
 from .style import STYLE_SECTION
 
@@ -150,7 +154,7 @@ er zu unscharf gedacht, nicht zu groß.
 def _output_schema() -> dict:
     """The ``RedTeamAnalysis`` JSON schema, flattened and without the root ``title``.
 
-    ``title`` goes for the same reason as in ``analyzer._output_schema``: the
+    ``title`` goes for the same reason as in ``lektor_prompt.output_schema``: the
     model mistakes the Pydantic root ``title`` for a required wrapper key.
     """
     schema = structured.flatten_schema(RedTeamAnalysis.model_json_schema())
@@ -160,7 +164,8 @@ def _output_schema() -> dict:
 
 def _options(model: str | None = None, effort: str | None = None,
              max_turns: int = MAX_TURNS) -> ClaudeAgentOptions:
-    """Options for a single-shot, tool-less red team; ``structured.run`` adds the schema.
+    """Options for a single-shot, tool-less red team without the prompt cache;
+    ``structured.run`` adds the schema.
 
     ``effort`` ``None`` uses ``config.REDTEAM_EFFORT``.
     """
@@ -172,6 +177,7 @@ def _options(model: str | None = None, effort: str | None = None,
         disallowed_tools=structured.DISALLOWED_TOOLS,
         extra_args=structured.EXTRA_ARGS,
         max_turns=max_turns,
+        env=dict(structured.NO_PROMPT_CACHE_ENV),
     )
 
 
@@ -200,18 +206,26 @@ def build_message(titel: str, dokumentnummer: str, text: str) -> str:
     )
 
 
-def redteam_bill(
-    titel: str,
-    dokumentnummer: str,
-    text: str,
-    trace: Path | None = None,
-    trace_fields: dict | None = None,
-) -> RedTeamAnalysis:
-    """Red-team a single bill with Claude and return the validated result.
+def analyse(
+    inputs: BillInputs,
+    *,
+    traces: TraceSet | None = None,
+    header: dict | None = None,
+    model: str | None = None,
+    effort: str | None = None,
+    max_turns: int = MAX_TURNS,
+) -> AnalysisOutput:
+    """Red-team the draft of ``inputs`` in one call and return the validated result.
 
-    With ``trace`` set, the call's message stream is written there
-    (``tracelog.traced``), headed by ``trace_fields``.
+    The call is traced under ``header``. Model and effort default to
+    ``config.REDTEAM_MODEL`` and ``config.REDTEAM_EFFORT``.
     """
-    user_message = build_message(titel, dokumentnummer, text)
-    with tracelog.traced(trace, trace_fields or {}) as on_message:
-        return asyncio.run(run_query(user_message, on_message=on_message)).output
+    message = build_message(inputs.titel, inputs.dokumentnummer, inputs.draft)
+    traces = traces or TraceSet(None, "")
+    started = time.time()
+    with traces.call(fields=(header or {}) | {"pipeline": "red_team"}) as on_message:
+        run = asyncio.run(run_query(message, model=model, on_message=on_message,
+                                    effort=effort, max_turns=max_turns))
+    call = CallRecord.of("red_team", None, model or config.REDTEAM_MODEL,
+                         effort or config.REDTEAM_EFFORT, run, round(time.time() - started, 1))
+    return AnalysisOutput(run.output, "red_team", [call], None, traces.path())

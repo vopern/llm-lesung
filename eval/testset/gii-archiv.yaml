@@ -1,0 +1,1074 @@
+# The existing law as it read on the days the test set's drafts are dated: per day the
+# last commit of the QuantLaw mirror of gesetze-im-internet.de (branch data, author date
+# on or before the day) and only the laws the drafts of that day reference, each pinned
+# under texts/gii/<day>/<slug>.xml. A draft opts in with gii_archiv: <day> in inputs.yaml.
+# Pinned by: uv run python -m eval.testset pin-archive; fetched by: ... fetch; checked by: ... lint
+"2019-10-09":
+  commit: f9e2ecc5979a23e640d419f9505f8d723eb0fe4a
+  gesetze:
+  - {slug: alg, quelle: data/items/alg/BJNR189100994.xml, file: gii/2019-10-09/alg.xml, sha256: 8e9bd45f9c9401cac499c61b7d4b9470a7e0d6b9e57e8c5b80426c10815015d8}
+  - {slug: alttzg_1996, quelle: data/items/alttzg_1996/BJNR107810996.xml, file: gii/2019-10-09/alttzg_1996.xml, sha256: 5772b34d20b3d5de34cea644423465297c71bec93dbb082ccb40de6d1c3c771a}
+  - {slug: asylblg, quelle: data/items/asylblg/BJNR107410993.xml, file: gii/2019-10-09/asylblg.xml, sha256: 2bc16d79845e2b9f5d0164fd994987be29aaa36c22276c3a8e2586f665981118}
+  - {slug: baf_g, quelle: data/items/baf_g/BJNR014090971.xml, file: gii/2019-10-09/baf_g.xml, sha256: 9383ca3999cc7e112e244c902ce377918bdd899e2f5f5a3d19a8aaab581fce54}
+  - {slug: baf_g-einkommensv, quelle: data/items/baf_g-einkommensv/BJNR005050988.xml, file: gii/2019-10-09/baf_g-einkommensv.xml, sha256: 8b946cc0ae3369cc5f6d2f061355d9bcf35b13908f40d2306441df748fe63991}
+  - {slug: bbhv, quelle: data/items/bbhv/BJNR032600009.xml, file: gii/2019-10-09/bbhv.xml, sha256: 5535e45a2f8c02d623c58d4591533e4d2f1ee2138b433e773e59d604bc8b7282}
+  - {slug: beamtvg, quelle: data/items/beamtvg/BJNR024850976.xml, file: gii/2019-10-09/beamtvg.xml, sha256: 65f3072d538637a6ec9b90a9a63d00270db532130020a7bd348627fc1aa3b35c}
+  - {slug: beg, quelle: data/items/beg/BJNR013870953.xml, file: gii/2019-10-09/beg.xml, sha256: 72ddb0729d1ef4f265d5d49cd75c9ad114284738885d9b13e83575eaea257512}
+  - {slug: begdv_3, quelle: data/items/begdv_3/BJNR001570955.xml, file: gii/2019-10-09/begdv_3.xml, sha256: 239ab9fb48cc966ffee9ac42078db49e6b480dc91eae5169392a3e00d67c9933}
+  - {slug: berlinfg, quelle: data/items/berlinfg/BJNR000410950.xml, file: gii/2019-10-09/berlinfg.xml, sha256: 386b92e5873ac28e85b711ef2e6fba73f13c4c3f29dce1a53548605e61357651}
+  - {slug: bfdg, quelle: data/items/bfdg/BJNR068710011.xml, file: gii/2019-10-09/bfdg.xml, sha256: 73a92a7f04f0647e7029f431507d0cba063031e281d519678bbc28549c66bf29}
+  - {slug: bgb, quelle: data/items/bgb/BJNR001950896.xml, file: gii/2019-10-09/bgb.xml, sha256: 4572471a3de5932d19c2c1e3a1358fad861c549c3cb5f152374bd2331210b66c}
+  - {slug: bkgg_1996, quelle: data/items/bkgg_1996/BJNR137800995.xml, file: gii/2019-10-09/bkgg_1996.xml, sha256: 21325079d05390d97ad291b3b7e9fa804eb7e19bc0a57da1df947414f28ba97c}
+  - {slug: brkg_2005, quelle: data/items/brkg_2005/BJNR141810005.xml, file: gii/2019-10-09/brkg_2005.xml, sha256: 23dcb80aadf95fea9c708f79f026f0e3678d7291f5c228597938fc71a9c5fc14}
+  - {slug: bvg, quelle: data/items/bvg/BJNR104530960.xml, file: gii/2019-10-09/bvg.xml, sha256: 5e7e6197d6d3a9d203f9a5c5807e0aa8dcf83cc3a398058edff7683020884af2}
+  - {slug: ersdig, quelle: data/items/ersdig/BJNR000100960.xml, file: gii/2019-10-09/ersdig.xml, sha256: 67ae72b9138522fd01701682bbd53cb8a2e85eb1fc9513de77bbc6cc3cf3f17f}
+  - {slug: estg, quelle: data/items/estg/BJNR010050934.xml, file: gii/2019-10-09/estg.xml, sha256: 7c67b268e240a5b8b493f87e1e67e4d0041418facad36dec970c246dab52cfd9}
+  - {slug: feleg, quelle: data/items/feleg/BJNR002330989.xml, file: gii/2019-10-09/feleg.xml, sha256: 2eb365e2591b47625f9a54d6f8403dc41144c0d31afcc9049437afe96211b504}
+  - {slug: gad, quelle: data/items/gad/BJNR018420990.xml, file: gii/2019-10-09/gad.xml, sha256: 81763f9bab0570e6d6dc39d489fa682d218de9dc7087018413b4b9dd41334e0f}
+  - {slug: hhg, quelle: data/items/hhg/BJNR004980955.xml, file: gii/2019-10-09/hhg.xml, sha256: 425cea4cc07e8c0b94813da3d0cf7c5dc18de8c6973defd90b4ed41c160da8c2}
+  - {slug: ifsg, quelle: data/items/ifsg/BJNR104510000.xml, file: gii/2019-10-09/ifsg.xml, sha256: b42763129a4e7fab878246454189eca4f9fdffd2dd905273c407552177bfa769}
+  - {slug: jfdg, quelle: data/items/jfdg/BJNR084210008.xml, file: gii/2019-10-09/jfdg.xml, sha256: 426d196c9b2e7bac5a3ea3ad14e4085c4f73a7c4bfd80460bffbc158951b997b}
+  - {slug: kovzusvtrautg, quelle: data/items/kovzusvtrautg/BJNR201970970.xml, file: gii/2019-10-09/kovzusvtrautg.xml, sha256: 2e76a79ecd76fc348d7b232a8c9ecc83d8514efeca4c88c95bc389c3baf41e00}
+  - {slug: kvlg_1989, quelle: data/items/kvlg_1989/BJNR025570988.xml, file: gii/2019-10-09/kvlg_1989.xml, sha256: 7aaf12ea0e1c0b87f884328debaf1aa7bc07c887e7d912bd32ca8f1ca4ddb076}
+  - {slug: lag, quelle: data/items/lag/BJNR004460952.xml, file: gii/2019-10-09/lag.xml, sha256: 49aa3528a9407d97ce44e33f91c373872ee98283a63daff355fbc34ff2e39c17}
+  - {slug: oeg, quelle: data/items/oeg/BJNR011810976.xml, file: gii/2019-10-09/oeg.xml, sha256: a342049353757579e1587cb0a438227996593a718842a75def4bc234c6634bc2}
+  - {slug: orthversorguvv, quelle: data/items/orthversorguvv/BJNR008710973.xml, file: gii/2019-10-09/orthversorguvv.xml, sha256: e5c03bca44271862e1e9c524bf871a0b8c6daf7b7c40704a3298e2e156e517b9}
+  - {slug: schwbawv, quelle: data/items/schwbawv/BJNR004310981.xml, file: gii/2019-10-09/schwbawv.xml, sha256: 1dd9a36528f6a67f6ec118dd3d040eccc4ed6b74ad73ad0e7f2a30faf87112af}
+  - {slug: sgb_1, quelle: data/items/sgb_1/BJNR030150975.xml, file: gii/2019-10-09/sgb_1.xml, sha256: 371eb945ad222d969749419783e2fa4fc749bd11d062f9cceaff8fdd192c0e0c}
+  - {slug: sgb_10, quelle: data/items/sgb_10/BJNR114690980.xml, file: gii/2019-10-09/sgb_10.xml, sha256: fa328293ac407765cba4864eb751688948d26ac595c6a522ae6af4cbd36f9a05}
+  - {slug: sgb_11, quelle: data/items/sgb_11/BJNR101500994.xml, file: gii/2019-10-09/sgb_11.xml, sha256: bdacd66efc319110f8eb800e87eba112feea22d71b6de3c70f8e54560ff06f52}
+  - {slug: sgb_12, quelle: data/items/sgb_12/BJNR302300003.xml, file: gii/2019-10-09/sgb_12.xml, sha256: 95a62dc7f492c4aeb84b439302fc36165392e6c191343fe405a1bfd5e5cd3ef2}
+  - {slug: sgb_2, quelle: data/items/sgb_2/BJNR295500003.xml, file: gii/2019-10-09/sgb_2.xml, sha256: 40d81c08df6b814fbe4fb4849b3a69db32f62ab02b28c27e8affcaa5ed91b927}
+  - {slug: sgb_3, quelle: data/items/sgb_3/BJNR059500997.xml, file: gii/2019-10-09/sgb_3.xml, sha256: 0ab3ecf8a27c4d4b5c80f988fc3b2f0402f647b2f805aba0bf767565f363dc37}
+  - {slug: sgb_4, quelle: data/items/sgb_4/BJNR138450976.xml, file: gii/2019-10-09/sgb_4.xml, sha256: 3c8e4bf54fc384118d5f8f802e2ebadc6861912ea9173013abf85f2f4968c450}
+  - {slug: sgb_5, quelle: data/items/sgb_5/BJNR024820988.xml, file: gii/2019-10-09/sgb_5.xml, sha256: 5315173455d35ed3a6ba518ce88836ed0981d0c2bddc0ccebea340dfb51ede69}
+  - {slug: sgb_6, quelle: data/items/sgb_6/BJNR122610989.xml, file: gii/2019-10-09/sgb_6.xml, sha256: 3efbc8e5e0a57a4b0aac0c9a123a13a9ffca42862a347252ccc5d3e62f2ee03e}
+  - {slug: sgb_7, quelle: data/items/sgb_7/BJNR125410996.xml, file: gii/2019-10-09/sgb_7.xml, sha256: e9af5d53cdd45a247a3ffe199db7e9f99ca225ab58497e90660f58fe87d4dbce}
+  - {slug: sgb_8, quelle: data/items/sgb_8/BJNR111630990.xml, file: gii/2019-10-09/sgb_8.xml, sha256: 6984dd8db71839b2ff16ba1bc0d04d394ad15e1a886255c9ae10bd82be7c4485}
+  - {slug: sgb_9_2018, quelle: data/items/sgb_9_2018/BJNR323410016.xml, file: gii/2019-10-09/sgb_9_2018.xml, sha256: 763d4fb7cbe82924e3623ed9f0d6e1b1cd6db56a1d6a1088937af3ca07d887c8}
+  - {slug: sgg, quelle: data/items/sgg/BJNR012390953.xml, file: gii/2019-10-09/sgg.xml, sha256: 8f71f4ce9562c5b484cc60644588aae795dafa569d24052ada605f9c68440200}
+  - {slug: stpo, quelle: data/items/stpo/BJNR006290950.xml, file: gii/2019-10-09/stpo.xml, sha256: 8ec35659e39907169a0edcc36c2f3587218f8c9b170dcb33d0ff4e2105e2ffb7}
+  - {slug: strrehag, quelle: data/items/strrehag/BJNR118140992.xml, file: gii/2019-10-09/strrehag.xml, sha256: ff4b4aa09b46a18f810ecaf83a5fcb95f9103c6d3269771870a0581b66cb8f9e}
+  - {slug: svg, quelle: data/items/svg/BJNR007850957.xml, file: gii/2019-10-09/svg.xml, sha256: be62de357e2f87f944de394ed5b42e03e6782742b852bd3a536830a7215cacad}
+  - {slug: ustg_1980, quelle: data/items/ustg_1980/BJNR119530979.xml, file: gii/2019-10-09/ustg_1980.xml, sha256: b8272f451e8553991f9afdcfd398aa3564a3243a898bb6aa808c4ac4020cb6e0}
+  - {slug: versmedv, quelle: data/items/versmedv/BJNR241200008.xml, file: gii/2019-10-09/versmedv.xml, sha256: a4c31ea781d66565a06e6e7890be528cd0209117718ea81a278abf8084136aea}
+  - {slug: vwgo, quelle: data/items/vwgo/BJNR000170960.xml, file: gii/2019-10-09/vwgo.xml, sha256: 041b17e1a9385b9c81b9c3b051d2757d6ea5f81f2175ac921cd1b211c6dd9447}
+  - {slug: vwrehag, quelle: data/items/vwrehag/BJNR131110994.xml, file: gii/2019-10-09/vwrehag.xml, sha256: 3f73a9439000069dd3f0051ebfab553091b33272606d9a416f62d0fdec1d4aeb}
+  - {slug: wofg, quelle: data/items/wofg/BJNR237610001.xml, file: gii/2019-10-09/wofg.xml, sha256: 81e58d986f26c26bceae845760d536100ee9d077222c484f8fe0ba7387264be2}
+  - {slug: wogg, quelle: data/items/wogg/BJNR185610008.xml, file: gii/2019-10-09/wogg.xml, sha256: 6421e0ca4e67c12f19a95a4c6c858cde80bdd7f284916168de1de611f6ed09cf}
+"2019-10-22":
+  commit: 6b5cc9959d9a82843c0bd42cab7a48a3080c3db8
+  gesetze:
+  - {slug: bdsg_2018, quelle: data/items/bdsg_2018/BJNR209710017.xml, file: gii/2019-10-22/bdsg_2018.xml, sha256: 5984d225ca88c1113aef4d9a95a080e1eddd483f43c7805127c2797970f5c0e1}
+  - {slug: uvpg, quelle: data/items/uvpg/BJNR102050990.xml, file: gii/2019-10-22/uvpg.xml, sha256: e9fc6c831cc410bd71b2ce678dcc17a01ec0c8b3334e9a4750b46d465594eeac}
+"2020-03-04":
+  commit: 9fd97a403c8b1bcdb0f7531e8d6e21c1b704407e
+  gesetze:
+  - {slug: alg, quelle: data/items/alg/BJNR189100994.xml, file: gii/2020-03-04/alg.xml, sha256: 0fdb569a168935fe01dfa79d148c8cdf94a8aeaaa5387b349d7165655ed38d92}
+  - {slug: ao_1977, quelle: data/items/ao_1977/BJNR006130976.xml, file: gii/2020-03-04/ao_1977.xml, sha256: f3e64104f66ec9aa6bcc0d463f8d08a6f9194c57072c2d04a10ce3f66b209634}
+  - {slug: arbgg, quelle: data/items/arbgg/BJNR012670953.xml, file: gii/2020-03-04/arbgg.xml, sha256: ab22a4dfca31c4767a0242d69727cb56a757d93fb2bbfdd97430d97f3ce1b78a}
+  - {slug: asylblg, quelle: data/items/asylblg/BJNR107410993.xml, file: gii/2020-03-04/asylblg.xml, sha256: 6475920a40962dce588d5f42ccae00a06a4f3d8f96002ebca911cf3b1db30334}
+  - {slug: aufag, quelle: data/items/aufag/BJNR368610005.xml, file: gii/2020-03-04/aufag.xml, sha256: 65d3ba23f222c733a9d3c740e42fe7e27f4cfc5deaf3f87cd1bcacee10fb4bc3}
+  - {slug: bbg_2009, quelle: data/items/bbg_2009/BJNR016010009.xml, file: gii/2020-03-04/bbg_2009.xml, sha256: 249ece9634e28ece3836d8f9335aefb0c8179c52532ccf5e65ac9c9f75f75c44}
+  - {slug: beitrvv, quelle: data/items/beitrvv/BJNR113800006.xml, file: gii/2020-03-04/beitrvv.xml, sha256: 2f50cbe33fd7db6d397a60defd4f0869abcea8c88dded46057be42ff4362c33e}
+  - {slug: betravg, quelle: data/items/betravg/BJNR036100974.xml, file: gii/2020-03-04/betravg.xml, sha256: 7cd8b723e201affacf5da9ad7e61df342a2723b8b9cf3335e7e898c8c82cac29}
+  - {slug: bgvplterg, quelle: data/items/bgvplterg/BJNR383800013.xml, file: gii/2020-03-04/bgvplterg.xml, sha256: b5c2b5d7d6a0a77143b928c73c28869bd0dd879f6abfa6910fb4acaa086e2670}
+  - {slug: bkv, quelle: data/items/bkv/BJNR262300997.xml, file: gii/2020-03-04/bkv.xml, sha256: d492b57d6f826207f68824d36f460bc739f460fb2fdca46078d6b9b8cb8efe89}
+  - {slug: bstatg_1987, quelle: data/items/bstatg_1987/BJNR004620987.xml, file: gii/2020-03-04/bstatg_1987.xml, sha256: db84d0c611080835214f827145a074c184f4f0719784994dc1c1b0c5e087ca4d}
+  - {slug: de_v, quelle: data/items/de_v/BJNR034310998.xml, file: gii/2020-03-04/de_v.xml, sha256: d8b8b5d8384875d7c6cb183dcdd066c4d47c714b3fb519d3543791517ddab809}
+  - {slug: estg, quelle: data/items/estg/BJNR010050934.xml, file: gii/2020-03-04/estg.xml, sha256: fbfc3bb326b0fdaa065a1a9d68a86f0ba399caa32e8d7cce013c43bd851c3500}
+  - {slug: gewo, quelle: data/items/gewo/BJNR002450869.xml, file: gii/2020-03-04/gewo.xml, sha256: 33b66e0a96934f002a41f7555bf9a31e5738e0bf533521b63b57c4e817b9ef7b}
+  - {slug: ksvg, quelle: data/items/ksvg/BJNR007050981.xml, file: gii/2020-03-04/ksvg.xml, sha256: 970b73308adea3b04d1663d4b0ded0dc7f822a4f4b1c5ce0d8ed1092c2b58d74}
+  - {slug: kvlg_1989, quelle: data/items/kvlg_1989/BJNR025570988.xml, file: gii/2020-03-04/kvlg_1989.xml, sha256: 45eeff92d2494445c3ec2d80c6759ceb3c286b1c9f0d253e7f79e409b8d84573}
+  - {slug: pflvg, quelle: data/items/pflvg/BJNR102130965.xml, file: gii/2020-03-04/pflvg.xml, sha256: d9bceebfbf6f929eb13a4d45faa636f3cd5c0be65f703b793333f3798c40667d}
+  - {slug: sgb_1, quelle: data/items/sgb_1/BJNR030150975.xml, file: gii/2020-03-04/sgb_1.xml, sha256: bf609a09fa2eded90dfa987c402004895dd23c92bdfb24ae102df4bec1078f07}
+  - {slug: sgb_10, quelle: data/items/sgb_10/BJNR114690980.xml, file: gii/2020-03-04/sgb_10.xml, sha256: 704f208b6522afdbc59bd16497eac84ba3e80c2dd4e82e045ae4d4e78bf0094c}
+  - {slug: sgb_2, quelle: data/items/sgb_2/BJNR295500003.xml, file: gii/2020-03-04/sgb_2.xml, sha256: 625792e61047fba6751871107ac7f5e8936cac16c72d93fd439b1ab401dc4a27}
+  - {slug: sgb_3, quelle: data/items/sgb_3/BJNR059500997.xml, file: gii/2020-03-04/sgb_3.xml, sha256: dce4e04e8ac0f7b7df7cdd278080efa3568b4e21849a8245d985e5164f18d800}
+  - {slug: sgb_4, quelle: data/items/sgb_4/BJNR138450976.xml, file: gii/2020-03-04/sgb_4.xml, sha256: 79dc31862a84375b597e4eed41737bc578a50d9ef848104aa5f8a54795990c96}
+  - {slug: sgb_5, quelle: data/items/sgb_5/BJNR024820988.xml, file: gii/2020-03-04/sgb_5.xml, sha256: f6fdce82a4adf4e0b48cc9904b30460bd25f4dfcadcc5971e2b5068fef27b824}
+  - {slug: sgb_6, quelle: data/items/sgb_6/BJNR122610989.xml, file: gii/2020-03-04/sgb_6.xml, sha256: e9a2cb770f189c987707a9ccef4cc7b262268d5e3a789e1a69f8735c4f274b7d}
+  - {slug: sgb_7, quelle: data/items/sgb_7/BJNR125410996.xml, file: gii/2020-03-04/sgb_7.xml, sha256: d554340bc078e1496417ca6cd6bcc9a04a3ef04900038e4d104b98a106fc29ef}
+  - {slug: sgb_9_2018, quelle: data/items/sgb_9_2018/BJNR323410016.xml, file: gii/2020-03-04/sgb_9_2018.xml, sha256: 76b3cb6e87ddd4c3a69c7def95415b9faac56078bfeca134cb2a821119da4648}
+  - {slug: sgg, quelle: data/items/sgg/BJNR012390953.xml, file: gii/2020-03-04/sgg.xml, sha256: 790133eba3afb2c1c2273af6582a05fb83618d5026481898b5266c07968a2153}
+  - {slug: svlfgg, quelle: data/items/svlfgg/BJNR057910012.xml, file: gii/2020-03-04/svlfgg.xml, sha256: 119a014fdd2c0486b4e241d69262531c17035b09191c41df0c56c32a49f9db62}
+  - {slug: svwo_1997, quelle: data/items/svwo_1997/BJNR194600997.xml, file: gii/2020-03-04/svwo_1997.xml, sha256: dbcdbe1ef254a7a361b266a2293c4df1d4163258261112a2402c310a1c051a7f}
+  - {slug: vgv_2016, quelle: data/items/vgv_2016/BJNR062410016.xml, file: gii/2020-03-04/vgv_2016.xml, sha256: e80a53584e86076c3455adbc2d5c125a2e3d8adb947ee92ed90b170ae35e8451}
+"2021-03-09":
+  commit: 88462ba86e68addf02fce62c9830a545bfc36d1e
+  gesetze:
+  - {slug: afug_1997, quelle: data/items/afug_1997/BJNR149400997.xml, file: gii/2021-03-09/afug_1997.xml, sha256: 59f5ee70729b48b0c100598eeb5d966ee1c042e1bdbb3d0d01bc08703c76c848}
+  - {slug: aufenthg_2004, quelle: data/items/aufenthg_2004/BJNR195010004.xml, file: gii/2021-03-09/aufenthg_2004.xml, sha256: 1a7fbdb64de299c84e1a3442e2e54a04154ac742b39eddb5939f7101ec151ff0}
+  - {slug: bgg, quelle: data/items/bgg/BJNR146800002.xml, file: gii/2021-03-09/bgg.xml, sha256: 3651083c2957c1150c87dc7135fc9eb0f96bb02a32a5b567cf55d6a32d983561}
+  - {slug: bgsg_1994, quelle: data/items/bgsg_1994/BJNR297900994.xml, file: gii/2021-03-09/bgsg_1994.xml, sha256: 528f525581c5fc4bad31d8d4758d6a670b96fed6216a0a7b00d8a5c1433b3c6f}
+  - {slug: bkag_2018, quelle: data/items/bkag_2018/BJNR135410017.xml, file: gii/2021-03-09/bkag_2018.xml, sha256: a8abcbaf6de712bcb16d4b06579eccd0f95f4393b7f50a3d4e006df7dc662214}
+  - {slug: bndg, quelle: data/items/bndg/BJNR029790990.xml, file: gii/2021-03-09/bndg.xml, sha256: 109725a72b46631df869355bdf26e28c26fc0f99898345363ce0a0ae71114270}
+  - {slug: bverfschg, quelle: data/items/bverfschg/BJNR029700990.xml, file: gii/2021-03-09/bverfschg.xml, sha256: c16102513e43edb0bf070b35c2c3b5e5c29c8694b6f2fbbbf31e90d7737b754a}
+  - {slug: fuag, quelle: data/items/fuag/BJNR194710017.xml, file: gii/2021-03-09/fuag.xml, sha256: 7ff3b2112c68d4d1171fb45deb56874288480a2a31160850f521ae9c70b0184f}
+  - {slug: gg, quelle: data/items/gg/BJNR000010949.xml, file: gii/2021-03-09/gg.xml, sha256: 867540a500fa33142bbec8d216feb45b7555b664e511f24200c7dbc6a5cc3a91}
+  - {slug: madg, quelle: data/items/madg/BJNR029770990.xml, file: gii/2021-03-09/madg.xml, sha256: 0c83703ffbfcaf3af6cd4ea6249a62fe90fe7fa22925736096304755f150e2d3}
+  - {slug: netzdg, quelle: data/items/netzdg/BJNR335210017.xml, file: gii/2021-03-09/netzdg.xml, sha256: d4c18c23d4b7a3a4e061a04f9a99002f62c4cc28d5cc9cb83c3f42b2836e8ee2}
+  - {slug: owig_1968, quelle: data/items/owig_1968/BJNR004810968.xml, file: gii/2021-03-09/owig_1968.xml, sha256: a49abd582bb367a452c3536b9a843db2269358c80437b67a917e0f116587af4c}
+  - {slug: pauswg, quelle: data/items/pauswg/BJNR134610009.xml, file: gii/2021-03-09/pauswg.xml, sha256: 3aca91f370c84231054150f16c886f8bb1405139c934b4485bc0b82353eaaaa3}
+  - {slug: schwarzarbg_2004, quelle: data/items/schwarzarbg_2004/BJNR184210004.xml, file: gii/2021-03-09/schwarzarbg_2004.xml, sha256: 0d1166eca74a45e12f7ae861cabdb77cc3cbf439b19f5303da5428649b081779}
+  - {slug: schwbwv, quelle: data/items/schwbwv/BJNR013650980.xml, file: gii/2021-03-09/schwbwv.xml, sha256: 3f0931249cc06a535e6e84cd9894a9ec610d20dd8c761adca7267ffb74947272}
+  - {slug: sgb_1, quelle: data/items/sgb_1/BJNR030150975.xml, file: gii/2021-03-09/sgb_1.xml, sha256: b88f25d6894e6c7c754f5dd6efb6b6e729a334f3da74ed2d504a681ad60737c4}
+  - {slug: sgb_12, quelle: data/items/sgb_12/BJNR302300003.xml, file: gii/2021-03-09/sgb_12.xml, sha256: 3c8385f0f864537423df039272da184728e57c01fc2b36c5868aa1d44ed0b5b1}
+  - {slug: sgb_2, quelle: data/items/sgb_2/BJNR295500003.xml, file: gii/2021-03-09/sgb_2.xml, sha256: 9843b2fc7a4a9f5312cd0704441a3112d03144e9f82f56e18aeed77d0aa4775a}
+  - {slug: sgb_3, quelle: data/items/sgb_3/BJNR059500997.xml, file: gii/2021-03-09/sgb_3.xml, sha256: 8ff4aead864a675c50d005d662e5adcb90ee7c3153b2148bf86bed2b64fa9b54}
+  - {slug: sgb_4, quelle: data/items/sgb_4/BJNR138450976.xml, file: gii/2021-03-09/sgb_4.xml, sha256: 43e09d4f97f709cf25cc5dc141ebaad98c08bfc5441c617b58928b1953b6a1a1}
+  - {slug: sgb_5, quelle: data/items/sgb_5/BJNR024820988.xml, file: gii/2021-03-09/sgb_5.xml, sha256: de8a349cc69916614d811356c6a523e249a8949953028879228d0678f5d68c91}
+  - {slug: sgb_6, quelle: data/items/sgb_6/BJNR122610989.xml, file: gii/2021-03-09/sgb_6.xml, sha256: 8060103c2dcc1dbdce538fa6b2642a04be6a54fa23781782a9960dca69e5ab8e}
+  - {slug: sgb_9_2018, quelle: data/items/sgb_9_2018/BJNR323410016.xml, file: gii/2021-03-09/sgb_9_2018.xml, sha256: 34733f1327029e775f6198bfe28613a4493eeb4cec2b0a124bb448daf86415f6}
+  - {slug: stgb, quelle: data/items/stgb/BJNR001270871.xml, file: gii/2021-03-09/stgb.xml, sha256: 7814ec7e0152787a504d1b3059e68fa7d09b0b60952cf18f7e43c009c8727097}
+  - {slug: stpo, quelle: data/items/stpo/BJNR006290950.xml, file: gii/2021-03-09/stpo.xml, sha256: d6ad8d7601690e315c6f91314d72460bb6d69662ec9ba2b844c2d6c0ceb75934}
+  - {slug: tierschg, quelle: data/items/tierschg/BJNR012770972.xml, file: gii/2021-03-09/tierschg.xml, sha256: a653a65003781dac78b36816921ee5ade272dc7564e78144fcb0f27a84f35525}
+  - {slug: tmg, quelle: data/items/tmg/BJNR017910007.xml, file: gii/2021-03-09/tmg.xml, sha256: d37ce7ab0637eaaca322993b2791c7afca0c437606ee82f7bc5a26f57c0e313f}
+  - {slug: uwg_2004, quelle: data/items/uwg_2004/BJNR141400004.xml, file: gii/2021-03-09/uwg_2004.xml, sha256: 6222b91dfa02005a94ee85e147512f7ad7f9370a54d207c4e300ce8e9a1aade2}
+  - {slug: wmvo, quelle: data/items/wmvo/BJNR129700001.xml, file: gii/2021-03-09/wmvo.xml, sha256: c44d7957a3b7b786f799b9a4fe58c61a511a45de5105126aede6cf98f2ce9169}
+  - {slug: zfdg, quelle: data/items/zfdg/BJNR320210002.xml, file: gii/2021-03-09/zfdg.xml, sha256: 11e75046d01676395a2cd34c06ba21da95013f88e519e0fd70a7e1258c260eb3}
+"2021-06-08":
+  commit: 942f39e318de46e1a4e0d4585bdf3a031dd4f0bd
+  gesetze:
+  - {slug: stgb, quelle: data/items/stgb/BJNR001270871.xml, file: gii/2021-06-08/stgb.xml, sha256: c493eb035f1fadf3229ab312e77ae5e8a287ab4a30bb7669366fe266b87476e7}
+  - {slug: stpo, quelle: data/items/stpo/BJNR006290950.xml, file: gii/2021-06-08/stpo.xml, sha256: e4b03177a56304d44ac0e9f8bcb2ad04c150d8805a336b667364ee60165e2f5a}
+  - {slug: vstgb, quelle: data/items/vstgb/BJNR225410002.xml, file: gii/2021-06-08/vstgb.xml, sha256: c295667e117b74bba7783cb3da239c451a4218467ca323e581c8680aa201b6b8}
+"2021-12-13":
+  commit: ba4b534678c9e4b733fce32839f34ac34cd3809e
+  gesetze:
+"2022-05-02":
+  commit: d6079839758f825e35409960614f2f53749c2b94
+  gesetze:
+  - {slug: ablav_2016, quelle: data/items/ablav_2016/BJNR198400016.xml, file: gii/2022-05-02/ablav_2016.xml, sha256: 121cd93b5b422da9ff7c1d89df9310cb93359baf2fd8292167a8b959682ca5eb}
+  - {slug: aregv, quelle: data/items/aregv/BJNR252910007.xml, file: gii/2022-05-02/aregv.xml, sha256: 7a64cb13faf0f45ed0205958bc76edf47e0d931be6d42ca418f8b849b308e1d9}
+  - {slug: ausglmechv_2015, quelle: data/items/ausglmechv_2015/BJNR014610015.xml, file: gii/2022-05-02/ausglmechv_2015.xml, sha256: c1eefbcc089326c238c2cbe96d4223fc7633237db257c5a26da3e5108a3af352}
+  - {slug: bbaug, quelle: data/items/bbaug/BJNR003410960.xml, file: gii/2022-05-02/bbaug.xml, sha256: 1a1e3ca3433a13cca04cc817c154b8a5d1a9c596e1934353667192aa30c3219c}
+  - {slug: bho, quelle: data/items/bho/BJNR012840969.xml, file: gii/2022-05-02/bho.xml, sha256: 6139006335380f9a94c2f927b9dc7fe6e2066a17480c3535ca3c25922f0cab91}
+  - {slug: bkompv, quelle: data/items/bkompv/BJNR108800020.xml, file: gii/2022-05-02/bkompv.xml, sha256: 2a49d8eb844a50f212a4fd70c7599bdc3bb07b0a0fce6d3ee064b2b19403a652}
+  - {slug: bmg, quelle: data/items/bmg/BJNR108410013.xml, file: gii/2022-05-02/bmg.xml, sha256: 6d792c56550f277d34ce39d9ee49fb3f0d349638dafc738766f6e4b546c8b7b0}
+  - {slug: bnatschg_2009, quelle: data/items/bnatschg_2009/BJNR254210009.xml, file: gii/2022-05-02/bnatschg_2009.xml, sha256: 81933081ba5a94e076204026974836ece095a4714a3ae38ac446c49a69625562}
+  - {slug: eeg_2014, quelle: data/items/eeg_2014/BJNR106610014.xml, file: gii/2022-05-02/eeg_2014.xml, sha256: 59db9cf44035bda5c8154a135a282234a70b415bcf4d7851d86cfd6df11bf470}
+  - {slug: enwg_2005, quelle: data/items/enwg_2005/BJNR197010005.xml, file: gii/2022-05-02/enwg_2005.xml, sha256: f9df6560a3fe21d39689cf9e6da5a348a7394e86656bb460c33af7dcf9781cf1}
+  - {slug: hgb, quelle: data/items/hgb/BJNR002190897.xml, file: gii/2022-05-02/hgb.xml, sha256: e30977d77d27af036b5fc0ea4cdf6d4dc1d57778e1b5eaa362bf1fe71242498f}
+  - {slug: innausv, quelle: data/items/innausv/BJNR010610020.xml, file: gii/2022-05-02/innausv.xml, sha256: 89f96f90da316ad1a0123e6ee636c1e30c4bf0b224d430e3f50bc7e75f7adcb6}
+  - {slug: kwkg_2016, quelle: data/items/kwkg_2016/BJNR249810015.xml, file: gii/2022-05-02/kwkg_2016.xml, sha256: ee4d42dea491caffdd4870bbfce885ed1614ef488cbed4e0141e60b72a98e325}
+  - {slug: mastrv, quelle: data/items/mastrv/BJNR084210017.xml, file: gii/2022-05-02/mastrv.xml, sha256: 5e28bb9bf104952f9c42921e6e56ddb18ada197a613ca2ca96730cf0cdfc7a28}
+  - {slug: messbg, quelle: data/items/messbg/BJNR203410016.xml, file: gii/2022-05-02/messbg.xml, sha256: 440f8afca517032fe73bc9edf556ea222d9ca32c28067a46c79373c0ed86b749}
+  - {slug: sgb_10, quelle: data/items/sgb_10/BJNR114690980.xml, file: gii/2022-05-02/sgb_10.xml, sha256: b9594e4b7a198402808630cf39a601711f428d98ef7d717728df70e1ad50d0c0}
+  - {slug: stromgvv, quelle: data/items/stromgvv/BJNR239110006.xml, file: gii/2022-05-02/stromgvv.xml, sha256: b4dfd3f93b53634f0e63104680a0a5413b5189bc883971f518324a556fa9b39d}
+  - {slug: stromnev, quelle: data/items/stromnev/BJNR222500005.xml, file: gii/2022-05-02/stromnev.xml, sha256: 207e3b944a7a601614977a5ddf9ea4b159f144b01f9485a1a8ef0e5ef2ad26ab}
+  - {slug: uklag, quelle: data/items/uklag/BJNR317300001.xml, file: gii/2022-05-02/uklag.xml, sha256: 4cf0dd24324acc000c977c5dd90a732a5a4ea92eaf3f69ff99f9ff6c4cd648fc}
+  - {slug: vwvfg, quelle: data/items/vwvfg/BJNR012530976.xml, file: gii/2022-05-02/vwvfg.xml, sha256: 6067dc193bfcb26e937fa2620c081223cb30e75cc9cead3dda0ff3cea697016d}
+  - {slug: whg_2009, quelle: data/items/whg_2009/BJNR258510009.xml, file: gii/2022-05-02/whg_2009.xml, sha256: a6595d7a1d2d872d3ba15a307b5fd337a6b60d187c811ba47a0376e8d83da05b}
+"2022-10-10":
+  commit: 7ef167ebc4933ddf6cee2220abca80467bc47963
+  gesetze:
+  - {slug: bgb, quelle: data/items/bgb/BJNR001950896.xml, file: gii/2022-10-10/bgb.xml, sha256: 5cf0ccf3aa30cd1005c158a9a7677016c55b27d55eea733cbf340da3006959d4}
+"2023-06-19":
+  commit: 249cfab500cbe5fd23b870e0c4fe2915def604c2
+  gesetze:
+  - {slug: aregv, quelle: data/items/aregv/BJNR252910007.xml, file: gii/2023-06-19/aregv.xml, sha256: 57896e5fb70b92030ae2034cbe8dda949291ebd7a41a702250b12fab94146f03}
+  - {slug: bbergg, quelle: data/items/bbergg/BJNR013100980.xml, file: gii/2023-06-19/bbergg.xml, sha256: 4da355da6e767d11f7e6430e773b80d4fc38643b579b765eeb8ec4377bd132dc}
+  - {slug: bbplg, quelle: data/items/bbplg/BJNR254310013.xml, file: gii/2023-06-19/bbplg.xml, sha256: c5262e8ccf65da15da8904075a9b14e376be4d0011c4e96a01e1fa525dfe906a}
+  - {slug: bimschv_26, quelle: data/items/bimschv_26/BJNR196600996.xml, file: gii/2023-06-19/bimschv_26.xml, sha256: e533f3a4debd1b2f98b7239d29595ba9d5ec3ad69a142f39071b8d7811fc5bbe}
+  - {slug: bnatschg_2009, quelle: data/items/bnatschg_2009/BJNR254210009.xml, file: gii/2023-06-19/bnatschg_2009.xml, sha256: e0a6cb895e7d37ec1d2e9e510b751cac3dd0773316ec78b852f29746945746e5}
+  - {slug: bswag, quelle: data/items/bswag/BJNR187400993.xml, file: gii/2023-06-19/bswag.xml, sha256: a356f8d61eaf06d6a0a03ac1ef4fa137d632d69a75616385eb8eecf1e18ec28f}
+  - {slug: eeg_2014, quelle: data/items/eeg_2014/BJNR106610014.xml, file: gii/2023-06-19/eeg_2014.xml, sha256: e1c2743c1398170d38d5f3ff9724045090222b99d1e3c5a63f16290697894645}
+  - {slug: enlag, quelle: data/items/enlag/BJNR287010009.xml, file: gii/2023-06-19/enlag.xml, sha256: ee72cd41987c1b4b65552e40ed729aa6102a45d9ed8991b64bd621c87b7daa21}
+  - {slug: enwg_2005, quelle: data/items/enwg_2005/BJNR197010005.xml, file: gii/2023-06-19/enwg_2005.xml, sha256: 1b786c290d7afaa242297adec38e955908b4d810bc8624b73f375af99ac508be}
+  - {slug: gasnev, quelle: data/items/gasnev/BJNR219700005.xml, file: gii/2023-06-19/gasnev.xml, sha256: e09890998ab91f8a637589bcb1818e7d1a8356d71661c99705a7ab297adec859}
+  - {slug: gasnzv_2010, quelle: data/items/gasnzv_2010/BJNR126110010.xml, file: gii/2023-06-19/gasnzv_2010.xml, sha256: f9b2a7409bc1c08fc06f5f20f78028708f8b73928aa66d8bb6d71c2d763cbc94}
+  - {slug: gwb, quelle: data/items/gwb/BJNR252110998.xml, file: gii/2023-06-19/gwb.xml, sha256: e2e90f4929460f992b3d5008692db0cca6015e62afe744c75e2401c674588ce9}
+  - {slug: kvbg, quelle: data/items/kvbg/BJNR181810020.xml, file: gii/2023-06-19/kvbg.xml, sha256: 98c2422d4573b3b43c18d132f8582cac40b6d266848f6a41086a1064dbbfd174}
+  - {slug: lsv, quelle: data/items/lsv/BJNR045700016.xml, file: gii/2023-06-19/lsv.xml, sha256: 1401d04d9ca394bcaccfc32eae7dae41d2c277e5a29c674789a133d9f897d7ea}
+  - {slug: messbg, quelle: data/items/messbg/BJNR203410016.xml, file: gii/2023-06-19/messbg.xml, sha256: 92cae467539bd12838914256076becb5fb4864781f5a7c399d102292f55a4476}
+  - {slug: nabeg, quelle: data/items/nabeg/BJNR169010011.xml, file: gii/2023-06-19/nabeg.xml, sha256: 0b43a354f019fed3ee8898cc60f9d9c74b3385f1941c630b60d15b19d34d09d5}
+  - {slug: reskv, quelle: data/items/reskv/BJNR194700013.xml, file: gii/2023-06-19/reskv.xml, sha256: 34e2823b63462a3809b801d7d87a348d12f838af26aeb852f0bec740a9817261}
+  - {slug: sachenr-dv, quelle: data/items/sachenr-dv/BJNR390000994.xml, file: gii/2023-06-19/sachenr-dv.xml, sha256: 3a4aac68671f4b5d2f70c10f60b9f64d687c63136c5bcee729084ea621ddf80d}
+  - {slug: stromnev, quelle: data/items/stromnev/BJNR222500005.xml, file: gii/2023-06-19/stromnev.xml, sha256: 18d28d17d711b9b983fdac428af03fbbd3549bdcc07bf3971081dfa49ea3652d}
+  - {slug: stromnzv, quelle: data/items/stromnzv/BJNR224300005.xml, file: gii/2023-06-19/stromnzv.xml, sha256: ba3ffccca66c1c025d1fd1be4d6fe99ab663aa36c6fc2372d8095326dbf9b65e}
+  - {slug: sysstabv, quelle: data/items/sysstabv/BJNR163510012.xml, file: gii/2023-06-19/sysstabv.xml, sha256: a2b07f8299d70f4fc26c4e307f7b7fb9432a50b01e7713ca06900e743ad15b24}
+  - {slug: uvpg, quelle: data/items/uvpg/BJNR102050990.xml, file: gii/2023-06-19/uvpg.xml, sha256: f7437b9ce92951becc06c8841fbb44999d8eb2f8f4a8460c853c91fa3262a3b1}
+  - {slug: vwgo, quelle: data/items/vwgo/BJNR000170960.xml, file: gii/2023-06-19/vwgo.xml, sha256: 4d8ccca9c9153862f214e24a01f9b7e6bf9639ede6844f3ae71a3617bdc828d3}
+  - {slug: vwvfg, quelle: data/items/vwvfg/BJNR012530976.xml, file: gii/2023-06-19/vwvfg.xml, sha256: 45479fe3130bcd7eafcdd6db932099e59bd7d10eddc98714b96aaed63c252bcf}
+  - {slug: windseeg, quelle: data/items/windseeg/BJNR231000016.xml, file: gii/2023-06-19/windseeg.xml, sha256: a008b0cabb2b717df0c92d9a50a631485ecd0be297ea950492aa741d3c18d282}
+"2023-08-23":
+  commit: 6393ddb27548f18572d070c580d6a2057409273a
+  gesetze:
+  - {slug: betrvg, quelle: data/items/betrvg/BJNR000130972.xml, file: gii/2023-08-23/betrvg.xml, sha256: bb36908f1386409048b6107bd7e53a06e136b2d075254083cfc1c220c6336347}
+  - {slug: bpersvg_2021, quelle: data/items/bpersvg_2021/BJNR161410021.xml, file: gii/2023-08-23/bpersvg_2021.xml, sha256: bf15420f3d1dd4af5f87dd4aab30e8ff5179f68b0135e5d74dba9e04df85c24c}
+  - {slug: hebg_2020, quelle: data/items/hebg_2020/BJNR175910019.xml, file: gii/2023-08-23/hebg_2020.xml, sha256: 75e40f367e47ed4612f2b113feb59c5e3f2b6d2d88a7e9ba717f23cb732a1d77}
+  - {slug: hebstprv, quelle: data/items/hebstprv/BJNR003900020.xml, file: gii/2023-08-23/hebstprv.xml, sha256: 8539a4ba2ffcfacb484bccc04189de48560f9da7f1e8fad220252fd68fee3317}
+  - {slug: mtaprv, quelle: data/items/mtaprv/BJNR446700021.xml, file: gii/2023-08-23/mtaprv.xml, sha256: 32f96265eb771a60853ca02619d9e428feb3f641069faf89fe54709e203bba95}
+  - {slug: mtbg, quelle: data/items/mtbg/BJNR027410021.xml, file: gii/2023-08-23/mtbg.xml, sha256: 12d51ff0aebaae1004e93773f049cd76a5756d977782b8dc9b9031cc450fc432}
+  - {slug: pflafinv, quelle: data/items/pflafinv/BJNR162200018.xml, file: gii/2023-08-23/pflafinv.xml, sha256: e3efb3540b0b39ebc7ee7420227f250ba6ec7e6d4b9673b3ba247e35398b395a}
+  - {slug: pflaprv, quelle: data/items/pflaprv/BJNR157200018.xml, file: gii/2023-08-23/pflaprv.xml, sha256: 96cfc24fc02e1f83a5a2c42d63be5d538e8681ebc2bd89ab45c8dba3017089a9}
+  - {slug: pflbg, quelle: data/items/pflbg/BJNR258110017.xml, file: gii/2023-08-23/pflbg.xml, sha256: 50876ac0e392a1e7dff09a6b73a6102e04189d3f65c5e3d30c7c0b2d07417b06}
+"2023-10-25":
+  commit: 1f065b71affdc9043cab2047fb83d486e7a7ed35
+  gesetze:
+  - {slug: awv_2013, quelle: data/items/awv_2013/BJNR286500013.xml, file: gii/2023-10-25/awv_2013.xml, sha256: 651613c86ec16244179404939810ca10125ad557cecd3bc2d3102480d4579b59}
+  - {slug: bgb, quelle: data/items/bgb/BJNR001950896.xml, file: gii/2023-10-25/bgb.xml, sha256: 3c16879d0e10ec7cb398d1f079d10eaa5bd3da7d8245bff8d7fbf5c399b9bf7f}
+  - {slug: cw_ag, quelle: data/items/cw_ag/BJNR195400994.xml, file: gii/2023-10-25/cw_ag.xml, sha256: 6efedf98511edaeccfd77c7839a6c8ad1452ce697b242e08b8ba7bb689c7a6cd}
+  - {slug: cw_v, quelle: data/items/cw_v/BJNR179400996.xml, file: gii/2023-10-25/cw_v.xml, sha256: 9e86fc1b0e741c71431434acdf892472b801e75aef6d47f3e8f0faabef7d593c}
+"2023-11-01":
+  commit: a4c963a5abd5521c59bdfd6efbfd9b336eb3ef01
+  gesetze:
+  - {slug: ao_1977, quelle: data/items/ao_1977/BJNR006130976.xml, file: gii/2023-11-01/ao_1977.xml, sha256: dee777dd52a36fabdf6fda8e2636a610c881a3ee37bdc5a0d94fce2d04ca6e06}
+  - {slug: apog, quelle: data/items/apog/BJNR006970960.xml, file: gii/2023-11-01/apog.xml, sha256: e76a5bb8ab631f2e810df1edf66fbb68e1bc98fc144a97450f6095bf6830c4b7}
+  - {slug: aufenthg_2004, quelle: data/items/aufenthg_2004/BJNR195010004.xml, file: gii/2023-11-01/aufenthg_2004.xml, sha256: dbc41097785daf9b44eeeefa390693a8c18e646a47b2c9902fdcbbafdd4b08ce}
+  - {slug: bgb, quelle: data/items/bgb/BJNR001950896.xml, file: gii/2023-11-01/bgb.xml, sha256: ad8cabdc1ac88944146a832eb9f92c4762857bcdf14eb8ff5a5b0cfcce6d3c1c}
+  - {slug: bsig_2009, quelle: data/items/bsig_2009/BJNR282110009.xml, file: gii/2023-11-01/bsig_2009.xml, sha256: 04c00d127869d715474ee55298271d3465919ed126fc6399814659e4097cd072}
+  - {slug: digav, quelle: data/items/digav/BJNR076800020.xml, file: gii/2023-11-01/digav.xml, sha256: e71b2d7c8e67be4c39fb484f256b6283e013ddefacfbcd95cf54fd59dbbead7b}
+  - {slug: eidkg, quelle: data/items/eidkg/BJNR084610019.xml, file: gii/2023-11-01/eidkg.xml, sha256: 9f89dec0bb8c809b2e6d1c6d0592c467f4e42807ba72a6362f31e8918cf0c7ad}
+  - {slug: gwb, quelle: data/items/gwb/BJNR252110998.xml, file: gii/2023-11-01/gwb.xml, sha256: d11f32ed356e710ca25d2b7633626c63a31d6f47301964e38cd5790610667ff4}
+  - {slug: ifsg, quelle: data/items/ifsg/BJNR104510000.xml, file: gii/2023-11-01/ifsg.xml, sha256: 3fc5dd95020d175a3a56f9d12d5e0048cec5606508c03f5ec40e59add7955f93}
+  - {slug: pauswg, quelle: data/items/pauswg/BJNR134610009.xml, file: gii/2023-11-01/pauswg.xml, sha256: 69864ad482d5b5cd7c2b296eaf439e49995b34b5d17986b3a8d304bd41f3a981}
+  - {slug: rsav, quelle: data/items/rsav/BJNR005500994.xml, file: gii/2023-11-01/rsav.xml, sha256: c12240519277754962ad8fba9e62646c92e94ce0c9f9adecbc904e2ea92181c2}
+  - {slug: sgb_1, quelle: data/items/sgb_1/BJNR030150975.xml, file: gii/2023-11-01/sgb_1.xml, sha256: 0a8c53f08158022ebc4d76f99295cdd8f19810c63db56503d83120d67d9d6aa6}
+  - {slug: sgb_10, quelle: data/items/sgb_10/BJNR114690980.xml, file: gii/2023-11-01/sgb_10.xml, sha256: 22d6ee47ea37397f5b31f18977239e2a292e4a99b18161e33b645e2d6b3362cc}
+  - {slug: sgb_11, quelle: data/items/sgb_11/BJNR101500994.xml, file: gii/2023-11-01/sgb_11.xml, sha256: 9df2c7a01c7b88d17da24d1623e4154e042422a128ab8c037ef12043341ab400}
+  - {slug: sgb_5, quelle: data/items/sgb_5/BJNR024820988.xml, file: gii/2023-11-01/sgb_5.xml, sha256: 2cc7a160a8afb3eec9307e5028767c9f31f5827c246e4f46812dab3788af0553}
+  - {slug: sgb_7, quelle: data/items/sgb_7/BJNR125410996.xml, file: gii/2023-11-01/sgb_7.xml, sha256: ed02a4c2d848f1df142f589c46109853bdcb5a3901c9e2123d8f7da61e7b572e}
+  - {slug: zo-_rzte, quelle: data/items/zo-_rzte/BJNR005720957.xml, file: gii/2023-11-01/zo-_rzte.xml, sha256: 7700039d09162c3bb0ed446a4105d35f7679f9f4177eb69bda302c5e050746d4}
+  - {slug: zo-zahn_rzte, quelle: data/items/zo-zahn_rzte/BJNR005820957.xml, file: gii/2023-11-01/zo-zahn_rzte.xml, sha256: 1c0506181ca71b240368b2263c73b23a09a7839e4d7c7e12e4805d26223c660c}
+"2025-03-10":
+  commit: 725a8d1e6ac6a91cf1fff81410c52208cf201188
+  gesetze:
+  - {slug: gg, quelle: data/items/gg/BJNR000010949.xml, file: gii/2025-03-10/gg.xml, sha256: 0e98c6a1036bf8c2f4869a3a9da09680e8f7ca697edfa85ad1674a80d28b938b}
+"2025-04-02":
+  commit: 725a8d1e6ac6a91cf1fff81410c52208cf201188
+  gesetze:
+  - {slug: bbesg, quelle: data/items/bbesg/BJNR011740975.xml, file: gii/2025-04-02/bbesg.xml, sha256: 26aaad5536a077ed291c64f40d2fbc3032c30dbb03043f49c9e46669cafd0078}
+  - {slug: bgb, quelle: data/items/bgb/BJNR001950896.xml, file: gii/2025-04-02/bgb.xml, sha256: 93eb247e0b55152f6d906693d10c1e70d92709017a91cac916bd5472b3d6649e}
+  - {slug: hgb, quelle: data/items/hgb/BJNR002190897.xml, file: gii/2025-04-02/hgb.xml, sha256: 0711f2fee0eded4d6a44d9c9b1a549ea7f2dbba2174a017789e509b76831ab14}
+  - {slug: stpo, quelle: data/items/stpo/BJNR006290950.xml, file: gii/2025-04-02/stpo.xml, sha256: 02b5e22434d7505de657d1d7e60569731f4b33f8dfdfb606fafff696f1d793ca}
+  - {slug: wipro, quelle: data/items/wipro/BJNR010490961.xml, file: gii/2025-04-02/wipro.xml, sha256: ae7bf6add06acfe868a587788243f47ca24db30675eefea7ec4b166aedbd06e5}
+"2025-06-03":
+  commit: 42267f130933c6f3015fcd917d33edbb3e58f443
+  gesetze:
+  - {slug: tkg_2021, quelle: data/items/tkg_2021/BJNR185810021.xml, file: gii/2025-06-03/tkg_2021.xml, sha256: 226f010a95b9bce89070152d226fc37291febc1ee86cd2e7a443192a756c7b3c}
+"2025-06-23":
+  commit: 3cbbc25b1873ac4ccd0b21af2656b9aaa4ace473
+  gesetze:
+  - {slug: aufenthg_2004, quelle: data/items/aufenthg_2004/BJNR195010004.xml, file: gii/2025-06-23/aufenthg_2004.xml, sha256: 315f9ccacddbf06ac7ccbd28608b07dfe24dd6a7232a230a3c947782f0a4f2f9}
+  - {slug: stag, quelle: data/items/stag/BJNR005830913.xml, file: gii/2025-06-23/stag.xml, sha256: 4db6bec1c72211eb011bc0165284f26f51fc71caea856e7067f6d0e339f9f2f6}
+"2025-07-07":
+  commit: 12fc91561f811b73285c96a86088b6d668976f25
+  gesetze:
+  - {slug: bbaug, quelle: data/items/bbaug/BJNR003410960.xml, file: gii/2025-07-07/bbaug.xml, sha256: 13521324043330c7dd0dd209401f1a83325283cb184b8e1b50112e64325bcf31}
+  - {slug: bimschg, quelle: data/items/bimschg/BJNR007210974.xml, file: gii/2025-07-07/bimschg.xml, sha256: 914c09a50a367bafd0ed8b7843c93f53a5c5d7d78751db19c082af51f86ca992}
+  - {slug: bnatschg_2009, quelle: data/items/bnatschg_2009/BJNR254210009.xml, file: gii/2025-07-07/bnatschg_2009.xml, sha256: 6a8ceca0e1ca61e7dbc89cfb1793d8aa4f4ea7061e038a5d5c6452ebaaa550bc}
+  - {slug: uvpg, quelle: data/items/uvpg/BJNR102050990.xml, file: gii/2025-07-07/uvpg.xml, sha256: 8d724d440dac5a583e28dbc9a0d56cda9087df6107d4ba5bfd12e6b42a677e90}
+"2025-07-30":
+  commit: 60748331919eecae446976510c4445c7085ea9cb
+  gesetze:
+  - {slug: finausglg_2005, quelle: data/items/finausglg_2005/BJNR395600001.xml, file: gii/2025-07-30/finausglg_2005.xml, sha256: d5b1b4c6efb568d2af45b9e89b94e9d7a5adfa51fea7d8d177eaf4577ed24a93}
+  - {slug: gg, quelle: data/items/gg/BJNR000010949.xml, file: gii/2025-07-30/gg.xml, sha256: fcbd5702a433146924abf619fef5be855b77d88c976c231b69e3934f4d817b50}
+  - {slug: hgrg, quelle: data/items/hgrg/BJNR012730969.xml, file: gii/2025-07-30/hgrg.xml, sha256: c184755f81384a60275982952db9df300d99a6f87740407f0aa2cfe5fe9bd8bc}
+"2025-08-27":
+  commit: 65962034244733ba2b2669dfaf8880ef4bd52260
+  gesetze:
+  - {slug: stgb, quelle: data/items/stgb/BJNR001270871.xml, file: gii/2025-08-27/stgb.xml, sha256: ee587a201bfd0d68ecd65213707f1f5332a775db18f4c5864fc66377baf87ddb}
+  - {slug: stpo, quelle: data/items/stpo/BJNR006290950.xml, file: gii/2025-08-27/stpo.xml, sha256: e7cb966b9b5c88420e650a3e37df16949355592fe97c9c46c3c352147b7b5952}
+"2025-09-08":
+  commit: 1a8aa956b26efae5490cb3f10930b103a9846910
+  gesetze:
+  - {slug: betrsichv_2015, quelle: data/items/betrsichv_2015/BJNR004910015.xml, file: gii/2025-09-08/betrsichv_2015.xml, sha256: 342e88dc5f6078859a7f68e67d1a2faa488908ee776c991fa92d87de424e5b22}
+  - {slug: b_rsg_2007, quelle: data/items/b_rsg_2007/BJNR135100007.xml, file: gii/2025-09-08/b_rsg_2007.xml, sha256: c5637644bda440fce80145409f2fc2f43191724608d125b181df12f3bf428721}
+  - {slug: bimschv_38_2017, quelle: data/items/bimschv_38_2017/BJNR389200017.xml, file: gii/2025-09-08/bimschv_38_2017.xml, sha256: 739854b53f31fd5c099aa62989e47d01564c29448e977b7250edbc7c9617a148}
+  - {slug: bsi-kritisv, quelle: data/items/bsi-kritisv/BJNR095800016.xml, file: gii/2025-09-08/bsi-kritisv.xml, sha256: ad8da14a16e3002eb0755b44a8ecfe5b67f90c166a3dc2797eb991d7073617af}
+  - {slug: eeg_2014, quelle: data/items/eeg_2014/BJNR106610014.xml, file: gii/2025-09-08/eeg_2014.xml, sha256: 17a6ca92a502fecc52c2ebbd2a72365b47dc58482159e49254835543c2feca5f}
+  - {slug: enfg, quelle: data/items/enfg/BJNR127200022.xml, file: gii/2025-09-08/enfg.xml, sha256: 7b5badf9e47a41bfc357d8a98a2e986113c8815a3730d870126e39373e13d107}
+  - {slug: ensig_1975, quelle: data/items/ensig_1975/BJNR036810974.xml, file: gii/2025-09-08/ensig_1975.xml, sha256: faac415da18c73827db8c33cba5807f5fd0297c6b0b435fef3a7370a4105a9c1}
+  - {slug: enwg_2005, quelle: data/items/enwg_2005/BJNR197010005.xml, file: gii/2025-09-08/enwg_2005.xml, sha256: b13ebd65b4191a751a97e3f6a4e3888b5c56b2da0beea5b8934d9a5bc26caae4}
+  - {slug: ewpbg, quelle: data/items/ewpbg/BJNR256010022.xml, file: gii/2025-09-08/ewpbg.xml, sha256: 9127dead55ef3fff8d8ce77e101139726710b6425961fbb0dbe0e9e0f150d274}
+  - {slug: ewsg, quelle: data/items/ewsg/BJNR205100022.xml, file: gii/2025-09-08/ewsg.xml, sha256: 8d60920166d5bbb641a8aa4163d15c56457dd2d95b64f8577f47587d27c1b884}
+  - {slug: gasgvv, quelle: data/items/gasgvv/BJNR239600006.xml, file: gii/2025-09-08/gasgvv.xml, sha256: 866d805198f938cca4406606e1bdee2aa9be848bf990ff442045ac44adc7aceb}
+  - {slug: gassv, quelle: data/items/gassv/BJNR005170982.xml, file: gii/2025-09-08/gassv.xml, sha256: a27ed17976c1494bfb03031979c06dc72205607490dfe67b30b4918e4227817c}
+  - {slug: gewstg, quelle: data/items/gewstg/BJNR009790936.xml, file: gii/2025-09-08/gewstg.xml, sha256: 8a32ff923334713601915b5feb83ceb0aae48343fde6227184c3116b7fff36b6}
+  - {slug: gwb, quelle: data/items/gwb/BJNR252110998.xml, file: gii/2025-09-08/gwb.xml, sha256: 705bc9d5e21b1915ef4b6978648fb5c89131929881ff25f9a5b4d1bca3450915}
+  - {slug: hgb, quelle: data/items/hgb/BJNR002190897.xml, file: gii/2025-09-08/hgb.xml, sha256: 3e24443f34c22301262728c5a2435dd1c2960029b38c6fdad6e36947b061ffed}
+  - {slug: kapresv, quelle: data/items/kapresv/BJNR005800019.xml, file: gii/2025-09-08/kapresv.xml, sha256: 82355e195e07d7fd09abad74b9ada56496cd97267e616e40af4fe6b597499571}
+  - {slug: kav, quelle: data/items/kav/BJNR000120992.xml, file: gii/2025-09-08/kav.xml, sha256: 98874ce23d3d163765dd3b33112a2a116bc7a4d529bb7a5b8c35836f03d75e96}
+  - {slug: ksg, quelle: data/items/ksg/BJNR251310019.xml, file: gii/2025-09-08/ksg.xml, sha256: 1926179ca5d8d57db10c0ad7184dfcc4255375a6001c61e40c3950a92708be7b}
+  - {slug: kstg_1977, quelle: data/items/kstg_1977/BJNR025990976.xml, file: gii/2025-09-08/kstg_1977.xml, sha256: 44b7d581e19552e9ea7cf44a3ac087a0e84c3135add54a8f50b185cda0289dd5}
+  - {slug: kwkg_2016, quelle: data/items/kwkg_2016/BJNR249810015.xml, file: gii/2025-09-08/kwkg_2016.xml, sha256: 326378f8d79621ed73323c9009292146ab38dd16db37e855853bfb59a3393a0c}
+  - {slug: luftvo_2015, quelle: data/items/luftvo_2015/BJNR189410015.xml, file: gii/2025-09-08/luftvo_2015.xml, sha256: f5f7275a127a9657e563919ed4720648b3ede77f602bd7add2a6dc02afdd666c}
+  - {slug: mastrv, quelle: data/items/mastrv/BJNR084210017.xml, file: gii/2025-09-08/mastrv.xml, sha256: 8ab1d5c649eff371a799a80232bbef568f99cc117b402aaea96525474a6a32ec}
+  - {slug: messbg, quelle: data/items/messbg/BJNR203410016.xml, file: gii/2025-09-08/messbg.xml, sha256: 0f7b068ff5167c8ce983874fd40ff89b28e05b0ebd3d6175d9264fad2a07518e}
+  - {slug: nabeg, quelle: data/items/nabeg/BJNR169010011.xml, file: gii/2025-09-08/nabeg.xml, sha256: 9888bac3f967a8602af818d9d9584bbd118d1701ded4153e54591c1438ceb113}
+  - {slug: nav, quelle: data/items/nav/BJNR247710006.xml, file: gii/2025-09-08/nav.xml, sha256: a69946001d52a749b454855977441a6587ae1af5aeb59b885e91d01c5da41922}
+  - {slug: ndav, quelle: data/items/ndav/BJNR248500006.xml, file: gii/2025-09-08/ndav.xml, sha256: 2c2d2890a7a09d0fd08af415d27936e58b80c50810b75fea2b6743cf38db029a}
+  - {slug: _nschutzv, quelle: data/items/_nschutzv/BJNR006900012.xml, file: gii/2025-09-08/_nschutzv.xml, sha256: 32f1239da9edd88d59a3da2b63fe0dee5859c85858c03503638caf993f33574c}
+  - {slug: stromgvv, quelle: data/items/stromgvv/BJNR239110006.xml, file: gii/2025-09-08/stromgvv.xml, sha256: fe698ad30e4911bd4c390796a4c8d9e6809fb87e62c01c0cd7d1130be302b7eb}
+  - {slug: strompbg, quelle: data/items/strompbg/BJNR251210022.xml, file: gii/2025-09-08/strompbg.xml, sha256: 64bea6ef279385c3b21b0a5cf529f186a68441460b156becb2230bf7cd41a9de}
+  - {slug: sysstabv, quelle: data/items/sysstabv/BJNR163510012.xml, file: gii/2025-09-08/sysstabv.xml, sha256: 5333366b3a4cbeb5bb1dab730ecf83a5db4e7b4d48806bba14145d8b8e1cc920}
+  - {slug: wpg, quelle: data/items/wpg/BJNR18A0B0023.xml, file: gii/2025-09-08/wpg.xml, sha256: 3791f93a6e045b90a22daabdce08340058e9d984a6a5f168b9a1f04186054e0c}
+  - {slug: akkstelleg, quelle: data/items/akkstelleg/BJNR262500009.xml, file: gii/2025-09-08/akkstelleg.xml, sha256: 2a4458f213e0259fdbb41759429230e2268295b54c9f160530840c14fc6e5f5b}
+  - {slug: bbplg, quelle: data/items/bbplg/BJNR254310013.xml, file: gii/2025-09-08/bbplg.xml, sha256: 6f4f0fff0c26ad8b116cd35ced6c793b1ba5424ee45b810383fc9a25eb3ee950}
+  - {slug: bnatschg_2009, quelle: data/items/bnatschg_2009/BJNR254210009.xml, file: gii/2025-09-08/bnatschg_2009.xml, sha256: 6a8ceca0e1ca61e7dbc89cfb1793d8aa4f4ea7061e038a5d5c6452ebaaa550bc}
+  - {slug: bsig_2009, quelle: data/items/bsig_2009/BJNR282110009.xml, file: gii/2025-09-08/bsig_2009.xml, sha256: 2ae03d515a5324557510ccfae39e635a43c6bc9327006f28d14f9c85a110fe7d}
+  - {slug: enlag, quelle: data/items/enlag/BJNR287010009.xml, file: gii/2025-09-08/enlag.xml, sha256: e958ba252ac56dbb71f0803017bdbd821d1f0ba2bd7df212db73ce6a0d2c2a6c}
+  - {slug: gasnzv_2010, quelle: data/items/gasnzv_2010/BJNR126110010.xml, file: gii/2025-09-08/gasnzv_2010.xml, sha256: fafa089da48226658f0cd5761a6837a7efd06c7b6c414b3f9b9d5766dc53f5fa}
+  - {slug: rog_2008, quelle: data/items/rog_2008/BJNR298610008.xml, file: gii/2025-09-08/rog_2008.xml, sha256: 4208e93a2a95c7d8a505e638e80b7fbb47421884eed3a12a6fc8744496d530d4}
+  - {slug: stpo, quelle: data/items/stpo/BJNR006290950.xml, file: gii/2025-09-08/stpo.xml, sha256: d9708f6998ff9889e9d2cef3f2c580865e3e182e524084229e86fda706708475}
+  - {slug: stromnzv, quelle: data/items/stromnzv/BJNR224300005.xml, file: gii/2025-09-08/stromnzv.xml, sha256: 119f9ecdb3dbb6391f909ec65169072feb04f47d04ff6411882a52c0eed7a202}
+  - {slug: tkg_2021, quelle: data/items/tkg_2021/BJNR185810021.xml, file: gii/2025-09-08/tkg_2021.xml, sha256: 9ead91777bab755cf430b453ec8b696a2515d4d92cb7121846786e3c706506ef}
+  - {slug: uvpg, quelle: data/items/uvpg/BJNR102050990.xml, file: gii/2025-09-08/uvpg.xml, sha256: 8d724d440dac5a583e28dbc9a0d56cda9087df6107d4ba5bfd12e6b42a677e90}
+  - {slug: vwgo, quelle: data/items/vwgo/BJNR000170960.xml, file: gii/2025-09-08/vwgo.xml, sha256: fc893544e965d001ace2a41bdd73ade6687c75fbb88b359ba854298184e51a41}
+  - {slug: vwvfg, quelle: data/items/vwvfg/BJNR012530976.xml, file: gii/2025-09-08/vwvfg.xml, sha256: e6ec383f76d965aa406cc042798cdd5e079bf9713b8c8511a1bca06a5d543d94}
+  - {slug: windseeg, quelle: data/items/windseeg/BJNR231000016.xml, file: gii/2025-09-08/windseeg.xml, sha256: c1da2a68251fed36a7ad10bf174a100d659ffb452ddcedc68560a5fa0c56bd32}
+  - {slug: ata-ota-g, quelle: data/items/ata-ota-g/BJNR276810019.xml, file: gii/2025-09-08/ata-ota-g.xml, sha256: 51e7c64628c15bfa81eb4b5187b9aa3fd324c3805570832ba9570e5b626f5f97}
+  - {slug: atg, quelle: data/items/atg/BJNR008140959.xml, file: gii/2025-09-08/atg.xml, sha256: 489f06108a18192a80c07ffc2e631f1dccd986d17167571d6a2fad685367c677}
+  - {slug: aufenthg_2004, quelle: data/items/aufenthg_2004/BJNR195010004.xml, file: gii/2025-09-08/aufenthg_2004.xml, sha256: ff182747af0f43b2fe28d19fe0fee3d0472dc4aad5bfdf3e11bfa7b659e7dfd5}
+  - {slug: awv_2013, quelle: data/items/awv_2013/BJNR286500013.xml, file: gii/2025-09-08/awv_2013.xml, sha256: e65e24fb3c2744cf20fd9065663dd77f7140b50ff63d7a4c54421e8ec7a45778}
+  - {slug: bbaug, quelle: data/items/bbaug/BJNR003410960.xml, file: gii/2025-09-08/bbaug.xml, sha256: 1ed854b65ae3e155d97be3e40cabf9dc4bec1b27a64eccb67a44d63ecacc18c4}
+  - {slug: bbergg, quelle: data/items/bbergg/BJNR013100980.xml, file: gii/2025-09-08/bbergg.xml, sha256: 5d2e862eee2ffe339c8c6b161ede7b618ea05d1bf2a6ca523ce0cb49114f47b4}
+  - {slug: bbig_2005, quelle: data/items/bbig_2005/BJNR093110005.xml, file: gii/2025-09-08/bbig_2005.xml, sha256: 54c50e9844a721bb93c8aefc65668c430ed7d8ba63853a8ab864299302788c97}
+  - {slug: bdsg_2018, quelle: data/items/bdsg_2018/BJNR209710017.xml, file: gii/2025-09-08/bdsg_2018.xml, sha256: 2d160cbf5b9899ac8d4fb1cca3b32cba2d8b463bee8462012148335f7dae79a2}
+  - {slug: betrvg, quelle: data/items/betrvg/BJNR000130972.xml, file: gii/2025-09-08/betrvg.xml, sha256: 7f6b8bdb941e5bb01ae504b1404768b0c5b9c4d8cbb0e606173e86b55795df20}
+  - {slug: bgb, quelle: data/items/bgb/BJNR001950896.xml, file: gii/2025-09-08/bgb.xml, sha256: 3cd3ae1420a88b805173a38a64ec7c9c680d4ab28b7ecd10e6994fee2ffb87a3}
+  - {slug: bndg, quelle: data/items/bndg/BJNR029790990.xml, file: gii/2025-09-08/bndg.xml, sha256: 31d730de7e96c4ecf9fb46f734eae56868caf7af161d26b1e51fe900af9ad284}
+  - {slug: bpersvg_2021, quelle: data/items/bpersvg_2021/BJNR161410021.xml, file: gii/2025-09-08/bpersvg_2021.xml, sha256: 8fc7e2c95fcb09d5dd999d8b92c546916e06cf53c8a597b89f92b597927930f8}
+  - {slug: bqfg, quelle: data/items/bqfg/BJNR251510011.xml, file: gii/2025-09-08/bqfg.xml, sha256: 0519159250dec0198254fee3a731a8e2e05cf14577f50cffbc6d6c78d44067c1}
+  - {slug: bsizertv_2014, quelle: data/items/bsizertv_2014/BJNR223100014.xml, file: gii/2025-09-08/bsizertv_2014.xml, sha256: d587eb5c6f83751b22bebce974402e18862e7473737efae26b67a03094dda5c9}
+  - {slug: bverfschg, quelle: data/items/bverfschg/BJNR029700990.xml, file: gii/2025-09-08/bverfschg.xml, sha256: deb87e9c3ff6d09690de888c2f7e524285fca5ae0d29281440e85ac526cf97cb}
+  - {slug: de-mail-g, quelle: data/items/de-mail-g/BJNR066610011.xml, file: gii/2025-09-08/de-mail-g.xml, sha256: c5329899efe3689c4262187a3900809e378c0168d8d6d31d3433c61fd44c20ee}
+  - {slug: digav, quelle: data/items/digav/BJNR076800020.xml, file: gii/2025-09-08/digav.xml, sha256: 8ce6726b1ef0b311a76b46d437ff5493b4198435096c64629e2b32b0d0ac9745}
+  - {slug: egovg, quelle: data/items/egovg/BJNR274910013.xml, file: gii/2025-09-08/egovg.xml, sha256: 572142c7bdadea96f0f605e4e20b1c989701de872e95fd67c7b4973b0d0fca9a}
+  - {slug: elektrog_2015, quelle: data/items/elektrog_2015/BJNR173910015.xml, file: gii/2025-09-08/elektrog_2015.xml, sha256: 175a46d9c6dee1a26d2c27659ba78bdaa86d507b28dfcfd8e3b9129c469ace03}
+  - {slug: g10_2001, quelle: data/items/g10_2001/BJNR125410001.xml, file: gii/2025-09-08/g10_2001.xml, sha256: cef4e07e7efe5521db66ab4efaf8a6747cacd0ff1a8f86315b5745a8be2068e1}
+  - {slug: gad, quelle: data/items/gad/BJNR018420990.xml, file: gii/2025-09-08/gad.xml, sha256: ea1e9949d6bca10bffd9773edb57a961a490a5142da8a5f9ea50225785cac769}
+  - {slug: gg, quelle: data/items/gg/BJNR000010949.xml, file: gii/2025-09-08/gg.xml, sha256: fcbd5702a433146924abf619fef5be855b77d88c976c231b69e3934f4d817b50}
+  - {slug: gkg_2004, quelle: data/items/gkg_2004/BJNR071810004.xml, file: gii/2025-09-08/gkg_2004.xml, sha256: d5159b3c6d866e9216cc01ec1ed7bc4080901ad06fa4368e98e3d4eff0ca872e}
+  - {slug: hinschg, quelle: data/items/hinschg/BJNR08C0B0023.xml, file: gii/2025-09-08/hinschg.xml, sha256: 13f429e0dc03f5f3f23dd6be54a8ab030368fbc76efc9d76f982f0b1cd956ecc}
+  - {slug: jveg, quelle: data/items/jveg/BJNR077600004.xml, file: gii/2025-09-08/jveg.xml, sha256: 80fbe677f4b1f38dd83fbb65a5b3c84b382e473fc8c9819a28444e312d040af9}
+  - {slug: kassensichv, quelle: data/items/kassensichv/BJNR351500017.xml, file: gii/2025-09-08/kassensichv.xml, sha256: f78a01ce34ae66cac94b3207b6c3629e8ae3e868620ea6d74eb82c705021ace8}
+  - {slug: khg, quelle: data/items/khg/BJNR010090972.xml, file: gii/2025-09-08/khg.xml, sha256: d7f68a75aa811f2a7e204a8f8c3f736a34d1989909b3f98d647d1ab9cf0f764d}
+  - {slug: khsfv, quelle: data/items/khsfv/BJNR235000015.xml, file: gii/2025-09-08/khsfv.xml, sha256: ead8082a640ae445538903bb559dec60961bb213e50ad3b91bef148c62d215a0}
+  - {slug: kredwg, quelle: data/items/kredwg/BJNR008810961.xml, file: gii/2025-09-08/kredwg.xml, sha256: fe8b81dcf8757341fd7a8b730f1691bf5a2a770c43fbb9ab2c853a3db2bfbe42}
+  - {slug: madg, quelle: data/items/madg/BJNR029770990.xml, file: gii/2025-09-08/madg.xml, sha256: d3a1ea636fb473c76cc67f3f3eacaebb3f6619d3537d9f44c22bd8d48083fb16}
+  - {slug: owig_1968, quelle: data/items/owig_1968/BJNR004810968.xml, file: gii/2025-09-08/owig_1968.xml, sha256: c5d7df05c3d50d9ecc6caea65bcd5a7b566ddf433ee6fbe95e096e8e4ecf36cc}
+  - {slug: pauswv, quelle: data/items/pauswv/BJNR146000010.xml, file: gii/2025-09-08/pauswv.xml, sha256: 3d0cd05b382254475c32fdf7a731a8a564dfce3410669e21773354ef5389cd2c}
+  - {slug: pflafinv, quelle: data/items/pflafinv/BJNR162200018.xml, file: gii/2025-09-08/pflafinv.xml, sha256: 427abf8e50f8f43f131c1bce818aa8413c5f1c20704753cd48b594ab2207d02d}
+  - {slug: pflaprv, quelle: data/items/pflaprv/BJNR157200018.xml, file: gii/2025-09-08/pflaprv.xml, sha256: 0e78f725458b9d9cffdd8ab774450683488ffb05c506f677e308bc5bc2b12e59}
+  - {slug: pflbg, quelle: data/items/pflbg/BJNR258110017.xml, file: gii/2025-09-08/pflbg.xml, sha256: 287d05c134b2e36896a6651d51ff58194e2c314d09031b109dedf151e2df273a}
+  - {slug: rov, quelle: data/items/rov/BJNR027660990.xml, file: gii/2025-09-08/rov.xml, sha256: 804367f9eacb0360ec904ad561ac468b63e1fd7f4fc8647feee93b0fb8dea3ce}
+  - {slug: rvg, quelle: data/items/rvg/BJNR078800004.xml, file: gii/2025-09-08/rvg.xml, sha256: a5be13ab3c080a7c36c0b2255db060616fdf3b0d514ad6175c745c41f77712ec}
+  - {slug: s_fv_2023, quelle: data/items/s_fv_2023/BJNR0210A0023.xml, file: gii/2025-09-08/s_fv_2023.xml, sha256: 1a4e00cc4034c57324b1d4839487e20d56d8a8df01d4d7182f1a78fee830774a}
+  - {slug: s_g, quelle: data/items/s_g/BJNR086700994.xml, file: gii/2025-09-08/s_g.xml, sha256: 14b3af341c64cac9436a81491c867b9983ffdefad7b92475ed197ad8212976a3}
+  - {slug: sgb_10, quelle: data/items/sgb_10/BJNR114690980.xml, file: gii/2025-09-08/sgb_10.xml, sha256: 0724ed6e98d9576ea02c312e7ad469670c6875d74e1bdf97f06201ef436893e9}
+  - {slug: sgb_11, quelle: data/items/sgb_11/BJNR101500994.xml, file: gii/2025-09-08/sgb_11.xml, sha256: 5890743fd1a2be66ea701b4649b070ba3ee5e828debb3f6aec57685cbbc34ea2}
+  - {slug: sgb_3, quelle: data/items/sgb_3/BJNR059500997.xml, file: gii/2025-09-08/sgb_3.xml, sha256: f9a841b18c33edae614ca9a6de3b12bb3519744d46db53d69574d1b141ac5638}
+  - {slug: sgb_4, quelle: data/items/sgb_4/BJNR138450976.xml, file: gii/2025-09-08/sgb_4.xml, sha256: 2df9405912380a37c77c2b94d877f1f0c6e2d1acb73ca37e3bd711a22cfafca3}
+  - {slug: sgb_5, quelle: data/items/sgb_5/BJNR024820988.xml, file: gii/2025-09-08/sgb_5.xml, sha256: 2e1f004e711ccfede77a63fa550f80c077d39f067ec265b4c2f947478b6b0fc8}
+  - {slug: standag_2017, quelle: data/items/standag_2017/BJNR107410017.xml, file: gii/2025-09-08/standag_2017.xml, sha256: 5c41bf9647cb61a4a49348c03d01c128c7a47008bbd6799ca0ae3b052a653b50}
+  - {slug: stgb, quelle: data/items/stgb/BJNR001270871.xml, file: gii/2025-09-08/stgb.xml, sha256: ee587a201bfd0d68ecd65213707f1f5332a775db18f4c5864fc66377baf87ddb}
+  - {slug: tehg_2025, quelle: data/items/tehg_2025/BJNR0460B0025.xml, file: gii/2025-09-08/tehg_2025.xml, sha256: 1abfe36f1edb1357f93f3ca253535ef2226cef77c35cdf039b2c564ba7403058}
+  - {slug: ttdsg, quelle: data/items/ttdsg/BJNR198210021.xml, file: gii/2025-09-08/ttdsg.xml, sha256: f21dcd9b64c4fe0395481e05fe8ed28e8e6e5024330e7d373824a393c31b90ce}
+  - {slug: uschadg, quelle: data/items/uschadg/BJNR066610007.xml, file: gii/2025-09-08/uschadg.xml, sha256: 454db920547c06fa94efce5d32fc7b16387ad61f36e87770a8f27ebe49a856e3}
+  - {slug: vag_2016, quelle: data/items/vag_2016/BJNR043410015.xml, file: gii/2025-09-08/vag_2016.xml, sha256: e85a3fbaa7f8f567ee4ee43920485356a1d97f41cf18d87f2447353c11894aee}
+  - {slug: vdg, quelle: data/items/vdg/BJNR274510017.xml, file: gii/2025-09-08/vdg.xml, sha256: 5383f5ff92ab1b3d613701df35b0bd2341b0381874d06756a60585e250b30ec2}
+  - {slug: vwvg, quelle: data/items/vwvg/BJNR001570953.xml, file: gii/2025-09-08/vwvg.xml, sha256: 18c240c4ba2a0a5c471e607105bf5503754f883a50038bd6f60960087a7efb31}
+  - {slug: wisig_1965, quelle: data/items/wisig_1965/BJNR009200965.xml, file: gii/2025-09-08/wisig_1965.xml, sha256: 8749caa26b4490632e46c2a5be18a12132aaf10f2f36ced165ea777c3c1d406a}
+"2025-09-24":
+  commit: 61db2184f1a385b1f3d33fb0bcfae6caef5470dd
+  gesetze:
+  - {slug: stgb, quelle: data/items/stgb/BJNR001270871.xml, file: gii/2025-09-24/stgb.xml, sha256: ee587a201bfd0d68ecd65213707f1f5332a775db18f4c5864fc66377baf87ddb}
+"2025-09-29":
+  commit: c70da60759b52c63f4e625de36cb2b6d0ab6c78e
+  gesetze:
+  - {slug: ao_1977, quelle: data/items/ao_1977/BJNR006130976.xml, file: gii/2025-09-29/ao_1977.xml, sha256: bd50385d16067615cb6c0be8902305ef6e586593f1f9e849129f555c126337c1}
+  - {slug: arbplschg, quelle: data/items/arbplschg/BJNR002930957.xml, file: gii/2025-09-29/arbplschg.xml, sha256: 2fa0867af4453fe5eaf58a14f07424ce353694a83f7e67cddcb9049d40c0cf9a}
+  - {slug: asg, quelle: data/items/asg/BJNR007870968.xml, file: gii/2025-09-29/asg.xml, sha256: 27e4fae5853983010a2bfeca5183f84ea14ce2786c195dd03535defd278724da}
+  - {slug: astg, quelle: data/items/astg/BJNR117130972.xml, file: gii/2025-09-29/astg.xml, sha256: f1e5f6d8ec1617400ad8188eadc767a4b456823b5632b8acd9fef3c5d2bb7525}
+  - {slug: bbesg, quelle: data/items/bbesg/BJNR011740975.xml, file: gii/2025-09-29/bbesg.xml, sha256: e3d0d7eba89ff7ce91a3c6bb49d88288fb1637016d5fb71130cc1bef1d549fd6}
+  - {slug: bbhv, quelle: data/items/bbhv/BJNR032600009.xml, file: gii/2025-09-29/bbhv.xml, sha256: 5bb2d437e6b6d69da0f490e697da42d351326b7ac13827e115ca695eedaea6cc}
+  - {slug: bdsg_2018, quelle: data/items/bdsg_2018/BJNR209710017.xml, file: gii/2025-09-29/bdsg_2018.xml, sha256: 2d160cbf5b9899ac8d4fb1cca3b32cba2d8b463bee8462012148335f7dae79a2}
+  - {slug: beamtvg, quelle: data/items/beamtvg/BJNR024850976.xml, file: gii/2025-09-29/beamtvg.xml, sha256: 13daee536584eceda0f5e8c8d0d2c7d8071e8f720913910209672c0768e748ea}
+  - {slug: beeg, quelle: data/items/beeg/BJNR274810006.xml, file: gii/2025-09-29/beeg.xml, sha256: 24474295658a80e397c7a855986987f84bbe28e49ba2a81f40653d68302bf717}
+  - {slug: bkgg_1996, quelle: data/items/bkgg_1996/BJNR137800995.xml, file: gii/2025-09-29/bkgg_1996.xml, sha256: 4eb1ae0486b959461d1fb32400b3b62ed60d655ac5e4efa4a883811bc65a6eba}
+  - {slug: bmeldd_v_1_2015, quelle: data/items/bmeldd_v_1_2015/BJNR194500014.xml, file: gii/2025-09-29/bmeldd_v_1_2015.xml, sha256: 0aab22c562d98e2f75626e0f24b7bcbabc9de4c4ef9ce087ab366d0d9ecbefa5}
+  - {slug: bmeldd_v_2_2015, quelle: data/items/bmeldd_v_2_2015/BJNR195000014.xml, file: gii/2025-09-29/bmeldd_v_2_2015.xml, sha256: 4f1e884fb8e566fbc8b44c407fe443918f1902994bab08cf292f81c81bfd63b6}
+  - {slug: bmg, quelle: data/items/bmg/BJNR108410013.xml, file: gii/2025-09-29/bmg.xml, sha256: 0a5b1af15b3c4e8b79385523f41bedf8c4c24be02a676a8ec09f83ec7eb10c6e}
+  - {slug: brrg, quelle: data/items/brrg/BJNR006670957.xml, file: gii/2025-09-29/brrg.xml, sha256: 13731909464d20b4727a259860652c3a325c429f8c44f0d71f10c5c828fc47d6}
+  - {slug: ersdig, quelle: data/items/ersdig/BJNR000100960.xml, file: gii/2025-09-29/ersdig.xml, sha256: f9d9eea7c5e3b7115f088b018438ccfb9e2747a34619bab1694e54b47e438e6b}
+  - {slug: estg, quelle: data/items/estg/BJNR010050934.xml, file: gii/2025-09-29/estg.xml, sha256: 1f52554521859d877b1761477821dee1baafc6e820e1ac0b26362f93eca92d8d}
+  - {slug: euahig, quelle: data/items/euahig/BJNR180910013.xml, file: gii/2025-09-29/euahig.xml, sha256: a8921ca33ef3d661f322d590b89ab8ef5873fda4752fbbfc53c07bc831a85255}
+  - {slug: fvg_1971, quelle: data/items/fvg_1971/BJNR014270971.xml, file: gii/2025-09-29/fvg_1971.xml, sha256: ebbee681808055b670c2e77c363b8f0a0e19428587724ad4d755473373c91d4d}
+  - {slug: gg, quelle: data/items/gg/BJNR000010949.xml, file: gii/2025-09-29/gg.xml, sha256: fcbd5702a433146924abf619fef5be855b77d88c976c231b69e3934f4d817b50}
+  - {slug: invstg_2018, quelle: data/items/invstg_2018/BJNR173010016.xml, file: gii/2025-09-29/invstg_2018.xml, sha256: 2576d706eb257e70a822e9721d27443350e05ebab6e00c9c02b22a34e4e4e4b4}
+  - {slug: kagb, quelle: data/items/kagb/BJNR198110013.xml, file: gii/2025-09-29/kagb.xml, sha256: ff2a76ca80633f61fa82c0abebd311a69e6b07bd98f44f1db145d4b32edafa6d}
+  - {slug: kdvg_2003, quelle: data/items/kdvg_2003/BJNR159310003.xml, file: gii/2025-09-29/kdvg_2003.xml, sha256: 8bcc8d57066c95aa71b164917ec55c5b12bab71f5a1d1d02e8bf80c1e68ceab1}
+  - {slug: kstg_1977, quelle: data/items/kstg_1977/BJNR025990976.xml, file: gii/2025-09-29/kstg_1977.xml, sha256: 44b7d581e19552e9ea7cf44a3ac087a0e84c3135add54a8f50b185cda0289dd5}
+  - {slug: minstg, quelle: data/items/minstg/BJNR18D0B0023.xml, file: gii/2025-09-29/minstg.xml, sha256: 0dd5fc475ca4170b5972cb35c0dc731fb384d98b2891f0f94782d287d8f8e914}
+  - {slug: mlanpv_2024, quelle: data/items/mlanpv_2024/BJNR07F0A0024.xml, file: gii/2025-09-29/mlanpv_2024.xml, sha256: cc5539b78b2cca4643817d4b91e2d72ae9258ab480ceda6ff2e7bd2ea463b051}
+  - {slug: owig_1968, quelle: data/items/owig_1968/BJNR004810968.xml, file: gii/2025-09-29/owig_1968.xml, sha256: c5d7df05c3d50d9ecc6caea65bcd5a7b566ddf433ee6fbe95e096e8e4ecf36cc}
+  - {slug: reitg, quelle: data/items/reitg/BJNR091410007.xml, file: gii/2025-09-29/reitg.xml, sha256: 316e219fffc9663270334c6eeb69e64ab53901d1513f3721eab70c671c3eaef5}
+  - {slug: sg, quelle: data/items/sg/BJNR001140956.xml, file: gii/2025-09-29/sg.xml, sha256: 4c2e09821b05c6d6a00a46830dfedfbfd68396f555536ddc626589c5b522ccff}
+  - {slug: sgb_11, quelle: data/items/sgb_11/BJNR101500994.xml, file: gii/2025-09-29/sgb_11.xml, sha256: 5890743fd1a2be66ea701b4649b070ba3ee5e828debb3f6aec57685cbbc34ea2}
+  - {slug: sgb_3, quelle: data/items/sgb_3/BJNR059500997.xml, file: gii/2025-09-29/sgb_3.xml, sha256: f9a841b18c33edae614ca9a6de3b12bb3519744d46db53d69574d1b141ac5638}
+  - {slug: sgb_5, quelle: data/items/sgb_5/BJNR024820988.xml, file: gii/2025-09-29/sgb_5.xml, sha256: 2e1f004e711ccfede77a63fa550f80c077d39f067ec265b4c2f947478b6b0fc8}
+  - {slug: slv_2021, quelle: data/items/slv_2021/BJNR122810021.xml, file: gii/2025-09-29/slv_2021.xml, sha256: caa43fa7c9a90e7847a0c42c52ce61650478859cb263d71afe9692b768045dd8}
+  - {slug: soldurlv, quelle: data/items/soldurlv/BJNR005290957.xml, file: gii/2025-09-29/soldurlv.xml, sha256: 42544e516c2408b2484c0a7118c09acf60f687a861cba6ce621ab6a2e701d239}
+  - {slug: svg_2025, quelle: data/items/svg_2025/BJNR395800021.xml, file: gii/2025-09-29/svg_2025.xml, sha256: fe1f5a7282d003997dd959da16787c0e353b7e6c2c10011298bea833a1dd2a0c}
+  - {slug: usg_2020, quelle: data/items/usg_2020/BJNR117900019.xml, file: gii/2025-09-29/usg_2020.xml, sha256: ebd4298ad9f0d1b91691837a459df14ff24596dab0faf62daec0302ee98d9af9}
+  - {slug: wdo_2025, quelle: data/items/wdo_2025/BJNR1A80B0024.xml, file: gii/2025-09-29/wdo_2025.xml, sha256: 27bd079243b62030a77722b3e205e07914e50ea801c67aa832dc57aca6b8f001}
+  - {slug: wehrpflg, quelle: data/items/wehrpflg/BJNR006510956.xml, file: gii/2025-09-29/wehrpflg.xml, sha256: 1e2f58d12256ba31d261ecdbef7c7acd526f8593de703abec66169a4e17d6553}
+  - {slug: wsg_2020, quelle: data/items/wsg_2020/BJNR115800019.xml, file: gii/2025-09-29/wsg_2020.xml, sha256: a0dd75f13b8d36e9504fd9c56e76097d6a9010eeba6100b87a4d768a082f2e46}
+  - {slug: zdpersav, quelle: data/items/zdpersav/BJNR402500002.xml, file: gii/2025-09-29/zdpersav.xml, sha256: fa3b4125bb4c015a97c707c0d133a172d48b82d5ecbd95b17acc01601941b073}
+  - {slug: ifsg, quelle: data/items/ifsg/BJNR104510000.xml, file: gii/2025-09-29/ifsg.xml, sha256: f18e33907b7d5243f67b9fb710f8e3ff810a03ed5b1f8beb35fcdcbbc9188468}
+  - {slug: ehfg, quelle: data/items/ehfg/BJNR005490969.xml, file: gii/2025-09-29/ehfg.xml, sha256: 0bc6ae1065a93b086bb66f5cbca3ea96fdeae4bd4a4486330d67ad8d2ecf9410}
+  - {slug: aktg, quelle: data/items/aktg/BJNR010890965.xml, file: gii/2025-09-29/aktg.xml, sha256: 420679a15b3705be33206472cd1b492478cafdc6ef9d5170adf44e01e3911072}
+  - {slug: apasterg, quelle: data/items/apasterg/BJNR054900016.xml, file: gii/2025-09-29/apasterg.xml, sha256: 9c6c2adf1b5b8a5ccab4d45e8f0ee989ffcf08c53436fced73156148fcc0fbb9}
+  - {slug: asylblg, quelle: data/items/asylblg/BJNR107410993.xml, file: gii/2025-09-29/asylblg.xml, sha256: f2735d16994a738ff743cd2ec7f1c7af18117f6f63832b2719998a955a6fd08d}
+  - {slug: asylvfg_1992, quelle: data/items/asylvfg_1992/BJNR111260992.xml, file: gii/2025-09-29/asylvfg_1992.xml, sha256: c217f12b9608e66f1b223916640d7f0dfbf8f99148056d94c80bbc6fc8fcccaf}
+  - {slug: atg, quelle: data/items/atg/BJNR008140959.xml, file: gii/2025-09-29/atg.xml, sha256: 489f06108a18192a80c07ffc2e631f1dccd986d17167571d6a2fad685367c677}
+  - {slug: aufenthg_2004, quelle: data/items/aufenthg_2004/BJNR195010004.xml, file: gii/2025-09-29/aufenthg_2004.xml, sha256: ff182747af0f43b2fe28d19fe0fee3d0472dc4aad5bfdf3e11bfa7b659e7dfd5}
+  - {slug: azrg, quelle: data/items/azrg/BJNR226500994.xml, file: gii/2025-09-29/azrg.xml, sha256: 7e99bdf6d21429e239fe841646d82b09d4571881f4b077a7345ab20768638287}
+  - {slug: azrg-dv, quelle: data/items/azrg-dv/BJNR069500995.xml, file: gii/2025-09-29/azrg-dv.xml, sha256: 4991cc931ec88dc396ef0eaa28aed3fbd4d53ca0aac63639e365f7dde092aa0e}
+  - {slug: bdbosg, quelle: data/items/bdbosg/BJNR203900006.xml, file: gii/2025-09-29/bdbosg.xml, sha256: a3b0a7f4c7510fa063bb208da1c79f5dc4c80aa598c2adda680863e91841229c}
+  - {slug: betravg, quelle: data/items/betravg/BJNR036100974.xml, file: gii/2025-09-29/betravg.xml, sha256: c2069bb785c38deb8afec88f83852e38ae82d11c6513340027ac3dfa9733aaaa}
+  - {slug: bgb, quelle: data/items/bgb/BJNR001950896.xml, file: gii/2025-09-29/bgb.xml, sha256: 3cd3ae1420a88b805173a38a64ec7c9c680d4ab28b7ecd10e6994fee2ffb87a3}
+  - {slug: bgbeg, quelle: data/items/bgbeg/BJNR006049896.xml, file: gii/2025-09-29/bgbeg.xml, sha256: 245832706c73f4a8f5cbb39a6f70a2aad6814341ff7a31f3f5b7fd3b8fb72604}
+  - {slug: bho, quelle: data/items/bho/BJNR012840969.xml, file: gii/2025-09-29/bho.xml, sha256: 670f8df1ee74e65aedab17cdb54a2e53d1b106a623df16a7d7ccb0133fffd00d}
+  - {slug: energiestg, quelle: data/items/energiestg/BJNR153410006.xml, file: gii/2025-09-29/energiestg.xml, sha256: 4d12d646dfe9a7afd2b5bf34ee851f4a69fda06759e13e69dfc53b6b661d6d3d}
+  - {slug: energiestv, quelle: data/items/energiestv/BJNR175310006.xml, file: gii/2025-09-29/energiestv.xml, sha256: 14a19980d5aa155cc991a156015f3a172199e6001bad358a2d3ced3e795d917d}
+  - {slug: enwg_2005, quelle: data/items/enwg_2005/BJNR197010005.xml, file: gii/2025-09-29/enwg_2005.xml, sha256: b13ebd65b4191a751a97e3f6a4e3888b5c56b2da0beea5b8934d9a5bc26caae4}
+  - {slug: famfg, quelle: data/items/famfg/BJNR258700008.xml, file: gii/2025-09-29/famfg.xml, sha256: aa89037c0ed5266738c4e8b3410e899430446b10454efc8816d2269d70c34a8a}
+  - {slug: famgkg, quelle: data/items/famgkg/BJNR266600008.xml, file: gii/2025-09-29/famgkg.xml, sha256: 8177315f1f3300cff669bcfbd2a56684bd9c59dab113a50fcf3e87a82c35343f}
+  - {slug: fgo, quelle: data/items/fgo/BJNR014770965.xml, file: gii/2025-09-29/fgo.xml, sha256: 7bc369e90acc877925b2e0bd617f9e3315b0fe9d6883b209ea6c5993d393f72a}
+  - {slug: fmstfg, quelle: data/items/fmstfg/BJNR198210008.xml, file: gii/2025-09-29/fmstfg.xml, sha256: 6e0fa50c1618bdfc80dd1ff918fd1cd6d91a5acbfd9721f010af75906399cf68}
+  - {slug: geng, quelle: data/items/geng/BJNR000550889.xml, file: gii/2025-09-29/geng.xml, sha256: 8cb53de5e2bfd2704eae2a13278d3fb417dc5699d694dc55c26e51c773ce62e5}
+  - {slug: gkg_2004, quelle: data/items/gkg_2004/BJNR071810004.xml, file: gii/2025-09-29/gkg_2004.xml, sha256: d5159b3c6d866e9216cc01ec1ed7bc4080901ad06fa4368e98e3d4eff0ca872e}
+  - {slug: gmbhg, quelle: data/items/gmbhg/BJNR004770892.xml, file: gii/2025-09-29/gmbhg.xml, sha256: 7edd80dab48bb8e08c548b856d04e9225d7e75af36b986994898857be853681f}
+  - {slug: gnotkg, quelle: data/items/gnotkg/BJNR258610013.xml, file: gii/2025-09-29/gnotkg.xml, sha256: a5adc1a497fc5978340cd2a1545f6288a10f2964127ee71857cfa9ae6b52f957}
+  - {slug: gvg, quelle: data/items/gvg/BJNR005130950.xml, file: gii/2025-09-29/gvg.xml, sha256: 670a713344f83e3950dcf622b48c065ef14523b3e0d377d2f3bff8404ab3dcc8}
+  - {slug: gwg_2017, quelle: data/items/gwg_2017/BJNR182210017.xml, file: gii/2025-09-29/gwg_2017.xml, sha256: da835db81f9ddfa789aeffbd847e3f24f3336f0be038a8231b5cdbee68e67f8c}
+  - {slug: hgb, quelle: data/items/hgb/BJNR002190897.xml, file: gii/2025-09-29/hgb.xml, sha256: 3e24443f34c22301262728c5a2435dd1c2960029b38c6fdad6e36947b061ffed}
+  - {slug: jvkostg, quelle: data/items/jvkostg/BJNR265500013.xml, file: gii/2025-09-29/jvkostg.xml, sha256: 0aa3c9a58480484dcb43e1755585a846a8b88a67f0b24718b517ea4561c48af8}
+  - {slug: kredwg, quelle: data/items/kredwg/BJNR008810961.xml, file: gii/2025-09-29/kredwg.xml, sha256: fe8b81dcf8757341fd7a8b730f1691bf5a2a770c43fbb9ab2c853a3db2bfbe42}
+  - {slug: luftsig, quelle: data/items/luftsig/BJNR007810005.xml, file: gii/2025-09-29/luftsig.xml, sha256: 4c06c6ddcc079b4ab4b4f6854285ad11b842030e309c75cec71cd42f04b919ec}
+  - {slug: pangv_2022, quelle: data/items/pangv_2022/BJNR492110021.xml, file: gii/2025-09-29/pangv_2022.xml, sha256: 389f565dad3c45985cf03abea8ecf4141c17078352550f05701196e22ff8f393}
+  - {slug: pr_fbv_2015, quelle: data/items/pr_fbv_2015/BJNR093000015.xml, file: gii/2025-09-29/pr_fbv_2015.xml, sha256: f831729de21efebb922d49085cf13556f3358eedb9d50a24315ecfca7a83e36d}
+  - {slug: publg, quelle: data/items/publg/BJNR011890969.xml, file: gii/2025-09-29/publg.xml, sha256: fe2485fe7430aa9c33eef976d9f277231e819de054976dbe0eda9dd0e5ceca4a}
+  - {slug: rdg, quelle: data/items/rdg/BJNR284010007.xml, file: gii/2025-09-29/rdg.xml, sha256: 8436474ae337ee9752a83bedfcb3eadfe5642754a1d20e213f406e0643de4831}
+  - {slug: rvg, quelle: data/items/rvg/BJNR078800004.xml, file: gii/2025-09-29/rvg.xml, sha256: a5be13ab3c080a7c36c0b2255db060616fdf3b0d514ad6175c745c41f77712ec}
+  - {slug: sgb_12, quelle: data/items/sgb_12/BJNR302300003.xml, file: gii/2025-09-29/sgb_12.xml, sha256: 21e28e50c8c72170b670b22826264d647913ee388411f4fd629fee488308e4d3}
+  - {slug: sgb_8, quelle: data/items/sgb_8/BJNR111630990.xml, file: gii/2025-09-29/sgb_8.xml, sha256: 240b4bf5d9704da703f5cdd62ad9874113028a9718656dae7557e874c19120ed}
+  - {slug: sgg, quelle: data/items/sgg/BJNR012390953.xml, file: gii/2025-09-29/sgg.xml, sha256: 4a4741721cf02beabf6be04cd596cc7315687996759969eae3f61d97804f08d2}
+  - {slug: spaefv, quelle: data/items/spaefv/BJNR285800013.xml, file: gii/2025-09-29/spaefv.xml, sha256: 5c9b0d82f86c14ca19b276a77b2b8b13d7cd8a90b511b4f1f280eed41af42228}
+  - {slug: stromstg, quelle: data/items/stromstg/BJNR037810999.xml, file: gii/2025-09-29/stromstg.xml, sha256: 26d935448330926319a1d4bad27ab95594aaac71c5ebbbd9749b9236082226db}
+  - {slug: tkg_2021, quelle: data/items/tkg_2021/BJNR185810021.xml, file: gii/2025-09-29/tkg_2021.xml, sha256: 9ead91777bab755cf430b453ec8b696a2515d4d92cb7121846786e3c706506ef}
+  - {slug: uklag, quelle: data/items/uklag/BJNR317300001.xml, file: gii/2025-09-29/uklag.xml, sha256: f0fa7862f790ab47178cec76b8308e87371036b60a5461ffb941a99b76c5225f}
+  - {slug: uwg_2004, quelle: data/items/uwg_2004/BJNR141400004.xml, file: gii/2025-09-29/uwg_2004.xml, sha256: de41a7af58372bbc69ab77c989c6d05d35e8f26ffed07358beb0ad1c04b01c94}
+  - {slug: vermanlg, quelle: data/items/vermanlg/BJNR248110011.xml, file: gii/2025-09-29/vermanlg.xml, sha256: 5ea2c2d85e12979c9ec9749b66ef443171df6b3863766fee8ef30bbcff766ac8}
+  - {slug: vsbg, quelle: data/items/vsbg/BJNR025410016.xml, file: gii/2025-09-29/vsbg.xml, sha256: bcc57c3897d8762f1acaf45c126824182cac92fdcbb6717068586647bfdfb1d6}
+  - {slug: vsbinfov, quelle: data/items/vsbinfov/BJNR032600016.xml, file: gii/2025-09-29/vsbinfov.xml, sha256: 9e51979316a1f3f2e203b081d33b4c826f20c2da687087167caac9e08b728473}
+  - {slug: vvg_2008, quelle: data/items/vvg_2008/BJNR263110007.xml, file: gii/2025-09-29/vvg_2008.xml, sha256: 011a4f77a408a8798df7d9b320f87ad812bd888d9b6138745238c5f9a17f0dd5}
+  - {slug: vwgo, quelle: data/items/vwgo/BJNR000170960.xml, file: gii/2025-09-29/vwgo.xml, sha256: fc893544e965d001ace2a41bdd73ade6687c75fbb88b359ba854298184e51a41}
+  - {slug: vwvfg, quelle: data/items/vwvfg/BJNR012530976.xml, file: gii/2025-09-29/vwvfg.xml, sha256: e6ec383f76d965aa406cc042798cdd5e079bf9713b8c8511a1bca06a5d543d94}
+  - {slug: wipro, quelle: data/items/wipro/BJNR010490961.xml, file: gii/2025-09-29/wipro.xml, sha256: ae7bf6add06acfe868a587788243f47ca24db30675eefea7ec4b166aedbd06e5}
+  - {slug: wpanrv, quelle: data/items/wpanrv/BJNR152000005.xml, file: gii/2025-09-29/wpanrv.xml, sha256: 53e7a48a3c2e0dbe8218e1ab8753838d945f0e71aa8ba86c1bf61e24a98f0758}
+  - {slug: wphg, quelle: data/items/wphg/BJNR174910994.xml, file: gii/2025-09-29/wphg.xml, sha256: 44431d5bdffeba767743ba2e69a3cee799878374ba8be212e0cebabcc7144c1d}
+  - {slug: wpig, quelle: data/items/wpig/BJNR099010021.xml, file: gii/2025-09-29/wpig.xml, sha256: 67fac096219087ffa4e860c0c464de4bf68f4e5d8df93da2940655ddfff06ad6}
+  - {slug: zag_2018, quelle: data/items/zag_2018/BJNR244610017.xml, file: gii/2025-09-29/zag_2018.xml, sha256: 243ba910b889ad2526cf7fbdac7c3b17614f06b393c2aa0976a67da83922467c}
+  - {slug: zpo, quelle: data/items/zpo/BJNR005330950.xml, file: gii/2025-09-29/zpo.xml, sha256: dc7aab97c35fba87185a7b0aaa46377c93cfd09496d50ca1a2ae69c656225748}
+"2025-10-01":
+  commit: b6b70ba99802bb5228f936dc561c9db42d7dc102
+  gesetze:
+  - {slug: a_g, quelle: data/items/a_g/BJNR113930972.xml, file: gii/2025-10-01/a_g.xml, sha256: d71a6f69b5f1d3677bdacedcf7e5fda031e8fe630f89b0186de7a03e877537eb}
+  - {slug: aentg_2009, quelle: data/items/aentg_2009/BJNR079900009.xml, file: gii/2025-10-01/aentg_2009.xml, sha256: 8d4d0c9b2cd4c8700fab8f14b4c4dd2fe301766b1ea799fcfb5585f216adf984}
+  - {slug: alg, quelle: data/items/alg/BJNR189100994.xml, file: gii/2025-10-01/alg.xml, sha256: 2bb4fa866f71a901c84e4585f459142186a2f3bf1475ea8954aad146c704fcf1}
+  - {slug: amg_1976, quelle: data/items/amg_1976/BJNR024480976.xml, file: gii/2025-10-01/amg_1976.xml, sha256: cfef8b13c5193bdf3748820d7539de293fbb5ee0a5f9e76f60bb5f25c90afe17}
+  - {slug: ao_1977, quelle: data/items/ao_1977/BJNR006130976.xml, file: gii/2025-10-01/ao_1977.xml, sha256: bd50385d16067615cb6c0be8902305ef6e586593f1f9e849129f555c126337c1}
+  - {slug: aoeg_1977, quelle: data/items/aoeg_1977/BJNR033419976.xml, file: gii/2025-10-01/aoeg_1977.xml, sha256: f91fa012f7d4db98d8f1ac3e652267cce1931a86101af5bfa4f8ef23f0d7fd74}
+  - {slug: apog, quelle: data/items/apog/BJNR006970960.xml, file: gii/2025-10-01/apog.xml, sha256: 06f88bed5ccb75f07e7690234650c0f6f60abd35a115ba119c2fbc132345b433}
+  - {slug: arbschg, quelle: data/items/arbschg/BJNR124610996.xml, file: gii/2025-10-01/arbschg.xml, sha256: 5503cb81542b5301cda94f434159a41065dfaac271ea57819903f1b7099b565c}
+  - {slug: aufenthg_2004, quelle: data/items/aufenthg_2004/BJNR195010004.xml, file: gii/2025-10-01/aufenthg_2004.xml, sha256: ff182747af0f43b2fe28d19fe0fee3d0472dc4aad5bfdf3e11bfa7b659e7dfd5}
+  - {slug: awsv, quelle: data/items/awsv/BJNR090500017.xml, file: gii/2025-10-01/awsv.xml, sha256: 35fbacca6c981a72973571a9b0a416811a80c8c38eeb4b86a60ca2ba251f015d}
+  - {slug: bbergg, quelle: data/items/bbergg/BJNR013100980.xml, file: gii/2025-10-01/bbergg.xml, sha256: 5d2e862eee2ffe339c8c6b161ede7b618ea05d1bf2a6ca523ce0cb49114f47b4}
+  - {slug: bdsg_2018, quelle: data/items/bdsg_2018/BJNR209710017.xml, file: gii/2025-10-01/bdsg_2018.xml, sha256: 2d160cbf5b9899ac8d4fb1cca3b32cba2d8b463bee8462012148335f7dae79a2}
+  - {slug: bgb, quelle: data/items/bgb/BJNR001950896.xml, file: gii/2025-10-01/bgb.xml, sha256: 3cd3ae1420a88b805173a38a64ec7c9c680d4ab28b7ecd10e6994fee2ffb87a3}
+  - {slug: bgsg_1994, quelle: data/items/bgsg_1994/BJNR297900994.xml, file: gii/2025-10-01/bgsg_1994.xml, sha256: 8fd9bf1934921cfeefe76bddca4b8e49120262c940e8de2fd684ae771345d78a}
+  - {slug: bho, quelle: data/items/bho/BJNR012840969.xml, file: gii/2025-10-01/bho.xml, sha256: 670f8df1ee74e65aedab17cdb54a2e53d1b106a623df16a7d7ccb0133fffd00d}
+  - {slug: bkag_2018, quelle: data/items/bkag_2018/BJNR135410017.xml, file: gii/2025-10-01/bkag_2018.xml, sha256: eceaba215419f1707dc22b21785705e1153cc446507e380c52d5bcdf905b3288}
+  - {slug: bmg, quelle: data/items/bmg/BJNR108410013.xml, file: gii/2025-10-01/bmg.xml, sha256: 0a5b1af15b3c4e8b79385523f41bedf8c4c24be02a676a8ec09f83ec7eb10c6e}
+  - {slug: bnatschg_2009, quelle: data/items/bnatschg_2009/BJNR254210009.xml, file: gii/2025-10-01/bnatschg_2009.xml, sha256: 6a8ceca0e1ca61e7dbc89cfb1793d8aa4f4ea7061e038a5d5c6452ebaaa550bc}
+  - {slug: bndg, quelle: data/items/bndg/BJNR029790990.xml, file: gii/2025-10-01/bndg.xml, sha256: 31d730de7e96c4ecf9fb46f734eae56868caf7af161d26b1e51fe900af9ad284}
+  - {slug: bverfschg, quelle: data/items/bverfschg/BJNR029700990.xml, file: gii/2025-10-01/bverfschg.xml, sha256: deb87e9c3ff6d09690de888c2f7e524285fca5ae0d29281440e85ac526cf97cb}
+  - {slug: enwg_2005, quelle: data/items/enwg_2005/BJNR197010005.xml, file: gii/2025-10-01/enwg_2005.xml, sha256: b13ebd65b4191a751a97e3f6a4e3888b5c56b2da0beea5b8934d9a5bc26caae4}
+  - {slug: euahig, quelle: data/items/euahig/BJNR180910013.xml, file: gii/2025-10-01/euahig.xml, sha256: a8921ca33ef3d661f322d590b89ab8ef5873fda4752fbbfc53c07bc831a85255}
+  - {slug: fkaustg, quelle: data/items/fkaustg/BJNR253110015.xml, file: gii/2025-10-01/fkaustg.xml, sha256: 6a8a60a0a6a95bdf1033d887b88d83502b5812e294dcfc9c3fd8d98a1c41f8f4}
+  - {slug: fvg_1971, quelle: data/items/fvg_1971/BJNR014270971.xml, file: gii/2025-10-01/fvg_1971.xml, sha256: ebbee681808055b670c2e77c363b8f0a0e19428587724ad4d755473373c91d4d}
+  - {slug: g10_2001, quelle: data/items/g10_2001/BJNR125410001.xml, file: gii/2025-10-01/g10_2001.xml, sha256: cef4e07e7efe5521db66ab4efaf8a6747cacd0ff1a8f86315b5745a8be2068e1}
+  - {slug: gewo, quelle: data/items/gewo/BJNR002450869.xml, file: gii/2025-10-01/gewo.xml, sha256: ab9744995313b54104107261a6650648f584ce6bf1d4ecdee8e99993455a77b0}
+  - {slug: gg, quelle: data/items/gg/BJNR000010949.xml, file: gii/2025-10-01/gg.xml, sha256: fcbd5702a433146924abf619fef5be855b77d88c976c231b69e3934f4d817b50}
+  - {slug: gwb, quelle: data/items/gwb/BJNR252110998.xml, file: gii/2025-10-01/gwb.xml, sha256: 705bc9d5e21b1915ef4b6978648fb5c89131929881ff25f9a5b4d1bca3450915}
+  - {slug: gwg_2017, quelle: data/items/gwg_2017/BJNR182210017.xml, file: gii/2025-10-01/gwg_2017.xml, sha256: da835db81f9ddfa789aeffbd847e3f24f3336f0be038a8231b5cdbee68e67f8c}
+  - {slug: hgb, quelle: data/items/hgb/BJNR002190897.xml, file: gii/2025-10-01/hgb.xml, sha256: 3e24443f34c22301262728c5a2435dd1c2960029b38c6fdad6e36947b061ffed}
+  - {slug: hgrg, quelle: data/items/hgrg/BJNR012730969.xml, file: gii/2025-10-01/hgrg.xml, sha256: c184755f81384a60275982952db9df300d99a6f87740407f0aa2cfe5fe9bd8bc}
+  - {slug: konzvgv, quelle: data/items/konzvgv/BJNR068300016.xml, file: gii/2025-10-01/konzvgv.xml, sha256: 5ce6823537e4bbe15cc2681e7665bd4a43e40666e1df5d7cd14221af37ca36c3}
+  - {slug: kredwg, quelle: data/items/kredwg/BJNR008810961.xml, file: gii/2025-10-01/kredwg.xml, sha256: fe8b81dcf8757341fd7a8b730f1691bf5a2a770c43fbb9ab2c853a3db2bfbe42}
+  - {slug: luftvg, quelle: data/items/luftvg/BJNR006810922.xml, file: gii/2025-10-01/luftvg.xml, sha256: 6dfa52655fccf899d0b576ed3083b4a1a5b70d1d5659f1986a92d3c812e4497d}
+  - {slug: madg, quelle: data/items/madg/BJNR029770990.xml, file: gii/2025-10-01/madg.xml, sha256: d3a1ea636fb473c76cc67f3f3eacaebb3f6619d3537d9f44c22bd8d48083fb16}
+  - {slug: milog, quelle: data/items/milog/BJNR134810014.xml, file: gii/2025-10-01/milog.xml, sha256: 4c1725407f186e0c21ed8c91623afd84bde536b25dca7c4ca31f0a568b081553}
+  - {slug: milomeldv, quelle: data/items/milomeldv/BJNR182500014.xml, file: gii/2025-10-01/milomeldv.xml, sha256: e85651795830454fd769f8c017fcda1f8fdfceb6cba0349169783375e4e4227b}
+  - {slug: owig_1968, quelle: data/items/owig_1968/BJNR004810968.xml, file: gii/2025-10-01/owig_1968.xml, sha256: c5d7df05c3d50d9ecc6caea65bcd5a7b566ddf433ee6fbe95e096e8e4ecf36cc}
+  - {slug: pbefg, quelle: data/items/pbefg/BJNR002410961.xml, file: gii/2025-10-01/pbefg.xml, sha256: 40a2163b49dd7f64d936f51698dcfd96f60e4ee1c4b48868e603559b1eda4fdd}
+  - {slug: psttg, quelle: data/items/psttg/BJNR273010022.xml, file: gii/2025-10-01/psttg.xml, sha256: 3578cd708086529e727424066552d99b306771f0225cceaa343a99466546be0c}
+  - {slug: s_g, quelle: data/items/s_g/BJNR086700994.xml, file: gii/2025-10-01/s_g.xml, sha256: 14b3af341c64cac9436a81491c867b9983ffdefad7b92475ed197ad8212976a3}
+  - {slug: safleischwig, quelle: data/items/safleischwig/BJNR257200017.xml, file: gii/2025-10-01/safleischwig.xml, sha256: 95c103916951625cea6d9e39d4c1ad041acaf1ae313f84711b9ceabae9b63cf9}
+  - {slug: schwarzarbg_2004, quelle: data/items/schwarzarbg_2004/BJNR184210004.xml, file: gii/2025-10-01/schwarzarbg_2004.xml, sha256: 79c246d80b5c8d17c74ee2cd3f8083314a9f3a76e2a44c7c24cb353b63853dd8}
+  - {slug: sektvo_2016, quelle: data/items/sektvo_2016/BJNR065700016.xml, file: gii/2025-10-01/sektvo_2016.xml, sha256: 77a0e4b14690ef9586f32c4f8c9f8b38a4c585d8df5339014a9aa181517572b9}
+  - {slug: sg, quelle: data/items/sg/BJNR001140956.xml, file: gii/2025-10-01/sg.xml, sha256: 4c2e09821b05c6d6a00a46830dfedfbfd68396f555536ddc626589c5b522ccff}
+  - {slug: sgb_1, quelle: data/items/sgb_1/BJNR030150975.xml, file: gii/2025-10-01/sgb_1.xml, sha256: c3492a7aa51886a0f790bd61a997a8c32210c9862408dacb9248b986933bee84}
+  - {slug: sgb_10, quelle: data/items/sgb_10/BJNR114690980.xml, file: gii/2025-10-01/sgb_10.xml, sha256: 0724ed6e98d9576ea02c312e7ad469670c6875d74e1bdf97f06201ef436893e9}
+  - {slug: sgb_3, quelle: data/items/sgb_3/BJNR059500997.xml, file: gii/2025-10-01/sgb_3.xml, sha256: f9a841b18c33edae614ca9a6de3b12bb3519744d46db53d69574d1b141ac5638}
+  - {slug: sgb_4, quelle: data/items/sgb_4/BJNR138450976.xml, file: gii/2025-10-01/sgb_4.xml, sha256: 2df9405912380a37c77c2b94d877f1f0c6e2d1acb73ca37e3bd711a22cfafca3}
+  - {slug: sgb_5, quelle: data/items/sgb_5/BJNR024820988.xml, file: gii/2025-10-01/sgb_5.xml, sha256: 2e1f004e711ccfede77a63fa550f80c077d39f067ec265b4c2f947478b6b0fc8}
+  - {slug: sgb_6, quelle: data/items/sgb_6/BJNR122610989.xml, file: gii/2025-10-01/sgb_6.xml, sha256: 536a6ba648b140d8322660d41ff51c11668f665c548625d7279515654d96091b}
+  - {slug: sgb_7, quelle: data/items/sgb_7/BJNR125410996.xml, file: gii/2025-10-01/sgb_7.xml, sha256: f97a4a54e062ae5f223cddaea9ddeac71eb8b06c1d7280c3aaa172c4ba80bba9}
+  - {slug: stdav, quelle: data/items/stdav/BJNR302100005.xml, file: gii/2025-10-01/stdav.xml, sha256: bcce5325022f77f0af6c5fa5c007dc86f156d68b8328b821dc1cb0f657591325}
+  - {slug: stgb, quelle: data/items/stgb/BJNR001270871.xml, file: gii/2025-10-01/stgb.xml, sha256: ee587a201bfd0d68ecd65213707f1f5332a775db18f4c5864fc66377baf87ddb}
+  - {slug: stpo, quelle: data/items/stpo/BJNR006290950.xml, file: gii/2025-10-01/stpo.xml, sha256: d9708f6998ff9889e9d2cef3f2c580865e3e182e524084229e86fda706708475}
+  - {slug: svhv, quelle: data/items/svhv/BJNR031470977.xml, file: gii/2025-10-01/svhv.xml, sha256: 77f78c602ab960f663a9667a09b7a32931a053d2455d0052af364098583f19c4}
+  - {slug: tamg, quelle: data/items/tamg/BJNR453010021.xml, file: gii/2025-10-01/tamg.xml, sha256: 7e694095ae6816e50f0cf1535a8c834503d32bac72d3d72c92f0fd68cb92cb49}
+  - {slug: ustg_1980, quelle: data/items/ustg_1980/BJNR119530979.xml, file: gii/2025-10-01/ustg_1980.xml, sha256: a5c0223cf795c6b880e0e4424208b9ac763443a60b546c22a7df79d8c966d36c}
+  - {slug: uvpg, quelle: data/items/uvpg/BJNR102050990.xml, file: gii/2025-10-01/uvpg.xml, sha256: 8d724d440dac5a583e28dbc9a0d56cda9087df6107d4ba5bfd12e6b42a677e90}
+  - {slug: vag_2016, quelle: data/items/vag_2016/BJNR043410015.xml, file: gii/2025-10-01/vag_2016.xml, sha256: e85a3fbaa7f8f567ee4ee43920485356a1d97f41cf18d87f2447353c11894aee}
+  - {slug: vergstatvo, quelle: data/items/vergstatvo/BJNR069100016.xml, file: gii/2025-10-01/vergstatvo.xml, sha256: 02077dc89b8236541313cdfb587b42a3b34ec3e05428df0cf848147efb080c4c}
+  - {slug: vgv_2016, quelle: data/items/vgv_2016/BJNR062410016.xml, file: gii/2025-10-01/vgv_2016.xml, sha256: a1cb37f3036222a51cdd4a5b9ac915d6d114d73c253aaa726a1a4b0b580e6f2d}
+  - {slug: vsvgv, quelle: data/items/vsvgv/BJNR150900012.xml, file: gii/2025-10-01/vsvgv.xml, sha256: c934d9dce4f6993ec9019316b1058b0ca53ef352d2a988c263712e5f3fe03207}
+  - {slug: vwgo, quelle: data/items/vwgo/BJNR000170960.xml, file: gii/2025-10-01/vwgo.xml, sha256: fc893544e965d001ace2a41bdd73ade6687c75fbb88b359ba854298184e51a41}
+  - {slug: vwvfg, quelle: data/items/vwvfg/BJNR012530976.xml, file: gii/2025-10-01/vwvfg.xml, sha256: e6ec383f76d965aa406cc042798cdd5e079bf9713b8c8511a1bca06a5d543d94}
+  - {slug: whg_2009, quelle: data/items/whg_2009/BJNR258510009.xml, file: gii/2025-10-01/whg_2009.xml, sha256: 15df32ea183d219c7bba44338cb4e1fd5022bb2ac26d009e8c61d0e2169f9cd9}
+  - {slug: wpg, quelle: data/items/wpg/BJNR18A0B0023.xml, file: gii/2025-10-01/wpg.xml, sha256: 3791f93a6e045b90a22daabdce08340058e9d984a6a5f168b9a1f04186054e0c}
+  - {slug: wpig, quelle: data/items/wpig/BJNR099010021.xml, file: gii/2025-10-01/wpig.xml, sha256: 67fac096219087ffa4e860c0c464de4bf68f4e5d8df93da2940655ddfff06ad6}
+  - {slug: wregg, quelle: data/items/wregg/BJNR273910017.xml, file: gii/2025-10-01/wregg.xml, sha256: 91aecad7e5143ace7c5e0cbe9c95e359eabf7dcc492bb8fbd963d67402c4b561}
+  - {slug: zag_2018, quelle: data/items/zag_2018/BJNR244610017.xml, file: gii/2025-10-01/zag_2018.xml, sha256: 243ba910b889ad2526cf7fbdac7c3b17614f06b393c2aa0976a67da83922467c}
+  - {slug: zfdg_2021, quelle: data/items/zfdg_2021/BJNR040210021.xml, file: gii/2025-10-01/zfdg_2021.xml, sha256: 27497661eb306b03ee270cb9ddbf07013595f243a85a7ca156e7a1341e8b80da}
+  - {slug: zpo, quelle: data/items/zpo/BJNR005330950.xml, file: gii/2025-10-01/zpo.xml, sha256: dc7aab97c35fba87185a7b0aaa46377c93cfd09496d50ca1a2ae69c656225748}
+"2025-10-06":
+  commit: 39b83a31260c82bdeb43fca5a87d8bd86616f9d4
+  gesetze:
+  - {slug: ao_1977, quelle: data/items/ao_1977/BJNR006130976.xml, file: gii/2025-10-06/ao_1977.xml, sha256: bd50385d16067615cb6c0be8902305ef6e586593f1f9e849129f555c126337c1}
+  - {slug: asylblg, quelle: data/items/asylblg/BJNR107410993.xml, file: gii/2025-10-06/asylblg.xml, sha256: f2735d16994a738ff743cd2ec7f1c7af18117f6f63832b2719998a955a6fd08d}
+  - {slug: bgb, quelle: data/items/bgb/BJNR001950896.xml, file: gii/2025-10-06/bgb.xml, sha256: 3cd3ae1420a88b805173a38a64ec7c9c680d4ab28b7ecd10e6994fee2ffb87a3}
+  - {slug: ehrbet_tv, quelle: data/items/ehrbet_tv/BJNR178300002.xml, file: gii/2025-10-06/ehrbet_tv.xml, sha256: da39bb0cef2b805ada123380a767d1415c70460ae4830288158bdfd764998dd7}
+  - {slug: estg, quelle: data/items/estg/BJNR010050934.xml, file: gii/2025-10-06/estg.xml, sha256: 1f52554521859d877b1761477821dee1baafc6e820e1ac0b26362f93eca92d8d}
+  - {slug: fzulg, quelle: data/items/fzulg/BJNR276310019.xml, file: gii/2025-10-06/fzulg.xml, sha256: 4473077517b4995c31f909c008b685b8587f9ee418c2892d8fd09ea172ec4ad7}
+  - {slug: kstg_1977, quelle: data/items/kstg_1977/BJNR025990976.xml, file: gii/2025-10-06/kstg_1977.xml, sha256: 44b7d581e19552e9ea7cf44a3ac087a0e84c3135add54a8f50b185cda0289dd5}
+  - {slug: sgb_12, quelle: data/items/sgb_12/BJNR302300003.xml, file: gii/2025-10-06/sgb_12.xml, sha256: 21e28e50c8c72170b670b22826264d647913ee388411f4fd629fee488308e4d3}
+  - {slug: sgb_2, quelle: data/items/sgb_2/BJNR295500003.xml, file: gii/2025-10-06/sgb_2.xml, sha256: 85b03a5f46e209f07c94f593ca3554a40bbd85e129e397729d2351b632599538}
+  - {slug: ustg_1980, quelle: data/items/ustg_1980/BJNR119530979.xml, file: gii/2025-10-06/ustg_1980.xml, sha256: a5c0223cf795c6b880e0e4424208b9ac763443a60b546c22a7df79d8c966d36c}
+"2025-10-29":
+  commit: 8127208c80b8d8b78106412bbdc1aafecb131641
+  gesetze:
+  - {slug: amg_1976, quelle: data/items/amg_1976/BJNR024480976.xml, file: gii/2025-10-29/amg_1976.xml, sha256: cfef8b13c5193bdf3748820d7539de293fbb5ee0a5f9e76f60bb5f25c90afe17}
+  - {slug: btmg_1981, quelle: data/items/btmg_1981/BJNR106810981.xml, file: gii/2025-10-29/btmg_1981.xml, sha256: 823bf5ebf6cbd28afc19bdc944d2cef8be23104767ad0998d05d72ad973e71e3}
+  - {slug: ifsg, quelle: data/items/ifsg/BJNR104510000.xml, file: gii/2025-10-29/ifsg.xml, sha256: f18e33907b7d5243f67b9fb710f8e3ff810a03ed5b1f8beb35fcdcbbc9188468}
+  - {slug: pflschg_2012, quelle: data/items/pflschg_2012/BJNR014810012.xml, file: gii/2025-10-29/pflschg_2012.xml, sha256: dc02869ead0f45ca2592e765aa9b81aa958ed136ff8dc295f25aaf0d13432bb4}
+  - {slug: tamg, quelle: data/items/tamg/BJNR453010021.xml, file: gii/2025-10-29/tamg.xml, sha256: 7e694095ae6816e50f0cf1535a8c834503d32bac72d3d72c92f0fd68cb92cb49}
+  - {slug: tiergesg, quelle: data/items/tiergesg/BJNR132400013.xml, file: gii/2025-10-29/tiergesg.xml, sha256: 4fc8329b0bf1815ac366169d885a7cb124319690d00034a4325567a0ba03a155}
+"2025-11-03":
+  commit: a14a848929b4d5da91559afa4dee10f72460901e
+  gesetze:
+  - {slug: bbergg, quelle: data/items/bbergg/BJNR013100980.xml, file: gii/2025-11-03/bbergg.xml, sha256: 5d2e862eee2ffe339c8c6b161ede7b618ea05d1bf2a6ca523ce0cb49114f47b4}
+  - {slug: bimschg, quelle: data/items/bimschg/BJNR007210974.xml, file: gii/2025-11-03/bimschg.xml, sha256: 0f12d29247825af570e2f4190ca7728c0e299d280a0171cd57d7c1879511d3fb}
+  - {slug: bpflv_1994, quelle: data/items/bpflv_1994/BJNR275010994.xml, file: gii/2025-11-03/bpflv_1994.xml, sha256: aa53127dc9211a5ff4578110c886174f45efcde6673316d0643cba3b66817f81}
+  - {slug: enwg_2005, quelle: data/items/enwg_2005/BJNR197010005.xml, file: gii/2025-11-03/enwg_2005.xml, sha256: b13ebd65b4191a751a97e3f6a4e3888b5c56b2da0beea5b8934d9a5bc26caae4}
+  - {slug: fstrg, quelle: data/items/fstrg/BJNR009030953.xml, file: gii/2025-11-03/fstrg.xml, sha256: 69b5e9639e1b88f27bb5ea712e2d19b5791c86cac3c55a1c42c84b169f0898f0}
+  - {slug: gwb, quelle: data/items/gwb/BJNR252110998.xml, file: gii/2025-11-03/gwb.xml, sha256: 705bc9d5e21b1915ef4b6978648fb5c89131929881ff25f9a5b4d1bca3450915}
+  - {slug: khentgg, quelle: data/items/khentgg/BJNR142200002.xml, file: gii/2025-11-03/khentgg.xml, sha256: bf397d033a29887c204cd456c59c3e31d91e4599af27fe231eb8cf94f8f1f705}
+  - {slug: khg, quelle: data/items/khg/BJNR010090972.xml, file: gii/2025-11-03/khg.xml, sha256: e6d5f20901564aff5108826ccaf7e9d6d549bd98ea924477021a720f578f407f}
+  - {slug: sgb_11, quelle: data/items/sgb_11/BJNR101500994.xml, file: gii/2025-11-03/sgb_11.xml, sha256: 5890743fd1a2be66ea701b4649b070ba3ee5e828debb3f6aec57685cbbc34ea2}
+  - {slug: sgb_5, quelle: data/items/sgb_5/BJNR024820988.xml, file: gii/2025-11-03/sgb_5.xml, sha256: 9d39c20301960521c5d137c1bfaa9194558170a5e8874f23c188276cac759bf8}
+  - {slug: uvpg, quelle: data/items/uvpg/BJNR102050990.xml, file: gii/2025-11-03/uvpg.xml, sha256: 8d724d440dac5a583e28dbc9a0d56cda9087df6107d4ba5bfd12e6b42a677e90}
+  - {slug: vwgo, quelle: data/items/vwgo/BJNR000170960.xml, file: gii/2025-11-03/vwgo.xml, sha256: fc893544e965d001ace2a41bdd73ade6687c75fbb88b359ba854298184e51a41}
+  - {slug: vwvfg, quelle: data/items/vwvfg/BJNR012530976.xml, file: gii/2025-11-03/vwvfg.xml, sha256: e6ec383f76d965aa406cc042798cdd5e079bf9713b8c8511a1bca06a5d543d94}
+  - {slug: whg_2009, quelle: data/items/whg_2009/BJNR258510009.xml, file: gii/2025-11-03/whg_2009.xml, sha256: 15df32ea183d219c7bba44338cb4e1fd5022bb2ac26d009e8c61d0e2169f9cd9}
+  - {slug: windseeg, quelle: data/items/windseeg/BJNR231000016.xml, file: gii/2025-11-03/windseeg.xml, sha256: 7ff262e30d5d5a4674105525aa20e6798913d2036bdac51d117eb60e3aa9b72f}
+  - {slug: zpo, quelle: data/items/zpo/BJNR005330950.xml, file: gii/2025-11-03/zpo.xml, sha256: dc7aab97c35fba87185a7b0aaa46377c93cfd09496d50ca1a2ae69c656225748}
+"2025-12-01":
+  commit: 1e013f44331a0dd2726306f75febdd9c069d6e41
+  gesetze:
+  - {slug: ao_1977, quelle: data/items/ao_1977/BJNR006130976.xml, file: gii/2025-12-01/ao_1977.xml, sha256: bd50385d16067615cb6c0be8902305ef6e586593f1f9e849129f555c126337c1}
+  - {slug: bdsg_2018, quelle: data/items/bdsg_2018/BJNR209710017.xml, file: gii/2025-12-01/bdsg_2018.xml, sha256: 2d160cbf5b9899ac8d4fb1cca3b32cba2d8b463bee8462012148335f7dae79a2}
+  - {slug: bgb, quelle: data/items/bgb/BJNR001950896.xml, file: gii/2025-12-01/bgb.xml, sha256: a52ec49aebf129e629cfaad54c05933de853c7703899af3f63465ce2d170e932}
+  - {slug: bgebg, quelle: data/items/bgebg/BJNR315410013.xml, file: gii/2025-12-01/bgebg.xml, sha256: e51ae31649a2a6e1c78abf08d35b64398ae0b1bfc16276fd3c91252a95913616}
+  - {slug: bkag_2018, quelle: data/items/bkag_2018/BJNR135410017.xml, file: gii/2025-12-01/bkag_2018.xml, sha256: eceaba215419f1707dc22b21785705e1153cc446507e380c52d5bcdf905b3288}
+  - {slug: famfg, quelle: data/items/famfg/BJNR258700008.xml, file: gii/2025-12-01/famfg.xml, sha256: aa89037c0ed5266738c4e8b3410e899430446b10454efc8816d2269d70c34a8a}
+  - {slug: fvg_1971, quelle: data/items/fvg_1971/BJNR014270971.xml, file: gii/2025-12-01/fvg_1971.xml, sha256: ebbee681808055b670c2e77c363b8f0a0e19428587724ad4d755473373c91d4d}
+  - {slug: gendg, quelle: data/items/gendg/BJNR252900009.xml, file: gii/2025-12-01/gendg.xml, sha256: 872159e2007bb10832eec5f010c3895db205b19aca4cd6ee2d0d7b203e41f4fe}
+  - {slug: irg, quelle: data/items/irg/BJNR020710982.xml, file: gii/2025-12-01/irg.xml, sha256: 67ff0acd83fc61874a2f4b2ecb9d94b7b50e83143e260c8c98436c0c8cb57235}
+  - {slug: mdv, quelle: data/items/mdv/BJNR472800021.xml, file: gii/2025-12-01/mdv.xml, sha256: bfdd2614c6e709e0ad677b1f6c439ae545ea03bfe1494be2e1834418df59b1c2}
+  - {slug: owig_1968, quelle: data/items/owig_1968/BJNR004810968.xml, file: gii/2025-12-01/owig_1968.xml, sha256: c5d7df05c3d50d9ecc6caea65bcd5a7b566ddf433ee6fbe95e096e8e4ecf36cc}
+  - {slug: pbefg, quelle: data/items/pbefg/BJNR002410961.xml, file: gii/2025-12-01/pbefg.xml, sha256: 40a2163b49dd7f64d936f51698dcfd96f60e4ee1c4b48868e603559b1eda4fdd}
+  - {slug: pstg, quelle: data/items/pstg/BJNR012210007.xml, file: gii/2025-12-01/pstg.xml, sha256: 0fadfbede37ee6541cc7ff2f419665c46c67a04bc289e57e1dd8c6137e755953}
+  - {slug: sgb_8, quelle: data/items/sgb_8/BJNR111630990.xml, file: gii/2025-12-01/sgb_8.xml, sha256: 560b938d0c7d602c2be5c789da0303b0e7936d05294c74beb3cdfca7fe319f00}
+  - {slug: urhg, quelle: data/items/urhg/BJNR012730965.xml, file: gii/2025-12-01/urhg.xml, sha256: cd55dd43520870a92a9c5f5858a886be16e612f13dbcd48481f4d4ba7fedab3e}
+  - {slug: vwvfg, quelle: data/items/vwvfg/BJNR012530976.xml, file: gii/2025-12-01/vwvfg.xml, sha256: e6ec383f76d965aa406cc042798cdd5e079bf9713b8c8511a1bca06a5d543d94}
+  - {slug: vwzg_2005, quelle: data/items/vwzg_2005/BJNR235410005.xml, file: gii/2025-12-01/vwzg_2005.xml, sha256: 1ebfd18aa0a6c58343f702e7f6a072e627721af9004162a738416a836aa70e39}
+  - {slug: zfdg_2021, quelle: data/items/zfdg_2021/BJNR040210021.xml, file: gii/2025-12-01/zfdg_2021.xml, sha256: 27497661eb306b03ee270cb9ddbf07013595f243a85a7ca156e7a1341e8b80da}
+  - {slug: zollvg, quelle: data/items/zollvg/BJNR121250992.xml, file: gii/2025-12-01/zollvg.xml, sha256: 625ef1dfb5bb40c533304359631347a6d394f726d1bb1fb877004a96a4da5211}
+  - {slug: zpo, quelle: data/items/zpo/BJNR005330950.xml, file: gii/2025-12-01/zpo.xml, sha256: dc7aab97c35fba87185a7b0aaa46377c93cfd09496d50ca1a2ae69c656225748}
+"2025-12-03":
+  commit: cf99ba492848f08e0a2e61e10dced34ede7f5051
+  gesetze:
+  - {slug: ao_1977, quelle: data/items/ao_1977/BJNR006130976.xml, file: gii/2025-12-03/ao_1977.xml, sha256: bd50385d16067615cb6c0be8902305ef6e586593f1f9e849129f555c126337c1}
+  - {slug: bstatg_1987, quelle: data/items/bstatg_1987/BJNR004620987.xml, file: gii/2025-12-03/bstatg_1987.xml, sha256: 5be464e0e09d3caf80f227fe60c1a3568c39be58cadb61a9f320901c30ab372c}
+  - {slug: estg, quelle: data/items/estg/BJNR010050934.xml, file: gii/2025-12-03/estg.xml, sha256: 1f52554521859d877b1761477821dee1baafc6e820e1ac0b26362f93eca92d8d}
+  - {slug: idnrg, quelle: data/items/idnrg/BJNR059110021.xml, file: gii/2025-12-03/idnrg.xml, sha256: 77a52d85bb024ac507b49297396c179626822fe7396c71fc4aed3488d7e818a7}
+  - {slug: sgb_10, quelle: data/items/sgb_10/BJNR114690980.xml, file: gii/2025-12-03/sgb_10.xml, sha256: 0724ed6e98d9576ea02c312e7ad469670c6875d74e1bdf97f06201ef436893e9}
+  - {slug: ststatg_1995, quelle: data/items/ststatg_1995/BJNR140900995.xml, file: gii/2025-12-03/ststatg_1995.xml, sha256: 29b46d02685466b46dcb4c89584dcf234223fdebb4a4de6f3983c35e8009fd01}
+"2025-12-10":
+  commit: 373de391a46cc55bc0a935badd11f8d4f5fffbde
+  gesetze:
+  - {slug: ao_1977, quelle: data/items/ao_1977/BJNR006130976.xml, file: gii/2025-12-10/ao_1977.xml, sha256: bd50385d16067615cb6c0be8902305ef6e586593f1f9e849129f555c126337c1}
+  - {slug: gg, quelle: data/items/gg/BJNR000010949.xml, file: gii/2025-12-10/gg.xml, sha256: fcbd5702a433146924abf619fef5be855b77d88c976c231b69e3934f4d817b50}
+  - {slug: gvg, quelle: data/items/gvg/BJNR005130950.xml, file: gii/2025-12-10/gvg.xml, sha256: 670a713344f83e3950dcf622b48c065ef14523b3e0d377d2f3bff8404ab3dcc8}
+  - {slug: krwaffkontrg, quelle: data/items/krwaffkontrg/BJNR004440961.xml, file: gii/2025-12-10/krwaffkontrg.xml, sha256: 80d7e54a5f38a5b43ae7e3b7e66f620758672f46b3136f046b5061c77c2f9d81}
+  - {slug: owig_1968, quelle: data/items/owig_1968/BJNR004810968.xml, file: gii/2025-12-10/owig_1968.xml, sha256: c5d7df05c3d50d9ecc6caea65bcd5a7b566ddf433ee6fbe95e096e8e4ecf36cc}
+  - {slug: schwarzarbg_2004, quelle: data/items/schwarzarbg_2004/BJNR184210004.xml, file: gii/2025-12-10/schwarzarbg_2004.xml, sha256: 79c246d80b5c8d17c74ee2cd3f8083314a9f3a76e2a44c7c24cb353b63853dd8}
+  - {slug: stgb, quelle: data/items/stgb/BJNR001270871.xml, file: gii/2025-12-10/stgb.xml, sha256: 10ef69365fdc3f03f4aebc9c5e5b582f3c0483a8e6c2b63a8e0716b36044ade4}
+  - {slug: stpo, quelle: data/items/stpo/BJNR006290950.xml, file: gii/2025-12-10/stpo.xml, sha256: bdb20d590d91b3d3ef504aa4336f0fcf711c3499191c5b2840e045f75668ff3a}
+  - {slug: tkg_2021, quelle: data/items/tkg_2021/BJNR185810021.xml, file: gii/2025-12-10/tkg_2021.xml, sha256: 10f6e1aa6a2620447287d434dbd475dcb371436c9ce0306ef6217d08066465c0}
+  - {slug: ttdsg, quelle: data/items/ttdsg/BJNR198210021.xml, file: gii/2025-12-10/ttdsg.xml, sha256: 5b022b6dcb49961819ae950e425b9991537d7f53d0937309ebc2579abaa45a7c}
+  - {slug: vstgb, quelle: data/items/vstgb/BJNR225410002.xml, file: gii/2025-12-10/vstgb.xml, sha256: 7f9c35d2a5c255191b6a99a27644f6509a91d74e700c2d76b306a5052c3d4003}
+"2026-01-07":
+  commit: 0a0bbaebca3ab92482ba9c69d734c3f82e37121b
+  gesetze:
+  - {slug: afgbv, quelle: data/items/afgbv/BJNR098610022.xml, file: gii/2026-01-07/afgbv.xml, sha256: 0e209246fa9180447ffc1d081646a6937aa81fbe1a7d49f8573b8a47f3cd9897}
+  - {slug: eaeg, quelle: data/items/eaeg/BJNR184210998.xml, file: gii/2026-01-07/eaeg.xml, sha256: 4ae26bb5c943a4e78053ea5455b282bd7f9058e84e33960f82c475b3d782db9a}
+  - {slug: fev_2010, quelle: data/items/fev_2010/BJNR198000010.xml, file: gii/2026-01-07/fev_2010.xml, sha256: c6c9d971b7bc1d59b997daedfa0ee4bfa939fb91ba876b227b9487dcb08f1b98}
+  - {slug: fzv_2023, quelle: data/items/fzv_2023/BJNR0C70B0023.xml, file: gii/2026-01-07/fzv_2023.xml, sha256: 26a8f36a6110be9fc20761925dbba0724e41b8144754495e325954b62e8b1b2e}
+  - {slug: kagb, quelle: data/items/kagb/BJNR198110013.xml, file: gii/2026-01-07/kagb.xml, sha256: ff2a76ca80633f61fa82c0abebd311a69e6b07bd98f44f1db145d4b32edafa6d}
+  - {slug: kbag, quelle: data/items/kbag/BJNR004880951.xml, file: gii/2026-01-07/kbag.xml, sha256: 900498ff54a0452810778c4401ec5543fbebbe4dc4ae2407c32f0e69bc80c7dd}
+  - {slug: kredwg, quelle: data/items/kredwg/BJNR008810961.xml, file: gii/2026-01-07/kredwg.xml, sha256: f7750e95da70c15c639c1a752da679d42c840d0c8c1e82dd59cacc054b42cf39}
+  - {slug: kryptofav, quelle: data/items/kryptofav/BJNR086800022.xml, file: gii/2026-01-07/kryptofav.xml, sha256: 3137d198b4d3e6f99565e23f281a52be1f927b799849d5f99fa2c2e0d430d1b3}
+  - {slug: owig_1968, quelle: data/items/owig_1968/BJNR004810968.xml, file: gii/2026-01-07/owig_1968.xml, sha256: 5892ae6c60c9c6b8bd8ff5fa72fab606464881dda3e92bb7705a637d146f1570}
+  - {slug: pa_g_1986, quelle: data/items/pa_g_1986/BJNR105370986.xml, file: gii/2026-01-07/pa_g_1986.xml, sha256: 549f54720a45c939e4a7484d195d07fe00f28ff1f27e824f1a4a461169782541}
+  - {slug: pauswg, quelle: data/items/pauswg/BJNR134610009.xml, file: gii/2026-01-07/pauswg.xml, sha256: 1a16ea1923e660f2db58b00f17c917615c565c3781d8dff7778c158af2a9e4fc}
+  - {slug: stpo, quelle: data/items/stpo/BJNR006290950.xml, file: gii/2026-01-07/stpo.xml, sha256: 176bb18b46d7ce3815afc272039f1c284dfca4c08e844e7dd2c6382505dc80a9}
+  - {slug: stvg, quelle: data/items/stvg/BJNR004370909.xml, file: gii/2026-01-07/stvg.xml, sha256: b4951e50811b097d20e8c49a16b883cc8f43fa0b32de161a2135fc709b720295}
+  - {slug: wphg, quelle: data/items/wphg/BJNR174910994.xml, file: gii/2026-01-07/wphg.xml, sha256: 3a9bfa225a308e93f178390d64a51c32b37f78b9fcf1496b6a20b6bc44a6a998}
+  - {slug: zfdg_2021, quelle: data/items/zfdg_2021/BJNR040210021.xml, file: gii/2026-01-07/zfdg_2021.xml, sha256: 6b2bd56dfb54cebfa05e8e97b2a858843368f40a346635fd0dbfe220063dd681}
+"2026-01-12":
+  commit: b822c80f62061f45d40a1032536be9d33e136d68
+  gesetze:
+  - {slug: alg, quelle: data/items/alg/BJNR189100994.xml, file: gii/2026-01-12/alg.xml, sha256: 982cc6033987b07373d2db9770faeff115b7f9fc2f2d04dbc1e85f0f1d6a1c9c}
+  - {slug: alttzg_1996, quelle: data/items/alttzg_1996/BJNR107810996.xml, file: gii/2026-01-12/alttzg_1996.xml, sha256: d5cc82040614d911c3734016ead1f114e33cd448ddfee0673a5f5c308acae239}
+  - {slug: aufenthg_2004, quelle: data/items/aufenthg_2004/BJNR195010004.xml, file: gii/2026-01-12/aufenthg_2004.xml, sha256: 1b8a490a6d6185cf4841a2d1d5284cac21ec986a22fcfeadbd03df806ff3dfe5}
+  - {slug: baf_g, quelle: data/items/baf_g/BJNR014090971.xml, file: gii/2026-01-12/baf_g.xml, sha256: 76d232f854e29decc18e4f80e87f6efd2395f96d1149a6e9cec03af065aceec7}
+  - {slug: bgb, quelle: data/items/bgb/BJNR001950896.xml, file: gii/2026-01-12/bgb.xml, sha256: 94e29ad2627f443d819255174868e319091a5442362dd0cfb97d0463f80b0a1c}
+  - {slug: bgebg, quelle: data/items/bgebg/BJNR315410013.xml, file: gii/2026-01-12/bgebg.xml, sha256: e51ae31649a2a6e1c78abf08d35b64398ae0b1bfc16276fd3c91252a95913616}
+  - {slug: bho, quelle: data/items/bho/BJNR012840969.xml, file: gii/2026-01-12/bho.xml, sha256: 934db8303a154126d0b40fa7ae02b73a462dc0613dd61570da60d1437eb341c3}
+  - {slug: bkgg_1996, quelle: data/items/bkgg_1996/BJNR137800995.xml, file: gii/2026-01-12/bkgg_1996.xml, sha256: 3752fe31cfc95dcaf4934683126faf9cbcd8e532368586c062c43fb6dca76ead}
+  - {slug: famfg, quelle: data/items/famfg/BJNR258700008.xml, file: gii/2026-01-12/famfg.xml, sha256: 5ae9bec6235ffc827c006d32fdbb96ec6de308edca88ee3e84566b6bcd07942d}
+  - {slug: gg, quelle: data/items/gg/BJNR000010949.xml, file: gii/2026-01-12/gg.xml, sha256: fcbd5702a433146924abf619fef5be855b77d88c976c231b69e3934f4d817b50}
+  - {slug: gwb, quelle: data/items/gwb/BJNR252110998.xml, file: gii/2026-01-12/gwb.xml, sha256: 6d37974a36120647adef295e2903d1dca1a93a007964f58a6d52b03775a7a17d}
+  - {slug: kvlg_1989, quelle: data/items/kvlg_1989/BJNR025570988.xml, file: gii/2026-01-12/kvlg_1989.xml, sha256: 4e8fafd591b2bafff0fd322098d249c15e739f5c0e92709b951b58d45cc465f8}
+  - {slug: milog, quelle: data/items/milog/BJNR134810014.xml, file: gii/2026-01-12/milog.xml, sha256: d6f4b1d6aa7692ed5ad505cca92afd98116913be98aff5dcecd0159e3cd248a5}
+  - {slug: mzg, quelle: data/items/mzg/BJNR282610016.xml, file: gii/2026-01-12/mzg.xml, sha256: 55871e68f2943de5888987e816d657cd9a1dd106cf6692b1aea44447e01dd66f}
+  - {slug: owig_1968, quelle: data/items/owig_1968/BJNR004810968.xml, file: gii/2026-01-12/owig_1968.xml, sha256: 5892ae6c60c9c6b8bd8ff5fa72fab606464881dda3e92bb7705a637d146f1570}
+  - {slug: rbeg_2021, quelle: data/items/rbeg_2021/BJNR285510020.xml, file: gii/2026-01-12/rbeg_2021.xml, sha256: 35870cf6f4e0c778167f698e9a90f710064eedbdec2f78120ae93ca7c31fcc9f}
+  - {slug: schwarzarbg_2004, quelle: data/items/schwarzarbg_2004/BJNR184210004.xml, file: gii/2026-01-12/schwarzarbg_2004.xml, sha256: 0f4b6d2e902a9b9be3a384a6810935f690becfbaac85e32d86df9a09a5d67b78}
+  - {slug: seg, quelle: data/items/seg/BJNR393300021.xml, file: gii/2026-01-12/seg.xml, sha256: 0ed33f5e8f434fb99f943525e647fb67214b268690ad2fd9208a2f193730dd6a}
+  - {slug: sgb_10, quelle: data/items/sgb_10/BJNR114690980.xml, file: gii/2026-01-12/sgb_10.xml, sha256: af06be9f0c42106796cd435904274bf2fdf4a812449a533e065168fc822762ca}
+  - {slug: sgb_11, quelle: data/items/sgb_11/BJNR101500994.xml, file: gii/2026-01-12/sgb_11.xml, sha256: 83a540c7745cdaacb228641c0c7b29f85f1e6efefbe32df8f3ee464bd1e3b5c9}
+  - {slug: sgb_12, quelle: data/items/sgb_12/BJNR302300003.xml, file: gii/2026-01-12/sgb_12.xml, sha256: 9ce84fc1be9bd8bcb780688bbbe8a15c49b2b1e29309e58bcda260674102a07c}
+  - {slug: sgb_2, quelle: data/items/sgb_2/BJNR295500003.xml, file: gii/2026-01-12/sgb_2.xml, sha256: 54a15bb204dd26f9333810657869c9b47623babefbf1e5ceb8577f5c8ec42f23}
+  - {slug: sgb_3, quelle: data/items/sgb_3/BJNR059500997.xml, file: gii/2026-01-12/sgb_3.xml, sha256: 8d61bf4c600b26f867f3f26c466f1d722cb9973f4bd1bc3a022a367a1cb7a373}
+  - {slug: sgb_4, quelle: data/items/sgb_4/BJNR138450976.xml, file: gii/2026-01-12/sgb_4.xml, sha256: 98ddbd37cb05b5bde9efabe599d94b0fc9f446c7b3ad4bd4404cbcb002674874}
+  - {slug: sgb_5, quelle: data/items/sgb_5/BJNR024820988.xml, file: gii/2026-01-12/sgb_5.xml, sha256: 7832c36517a4cfafeda5062d33f57c36f60e2bebcfb2b70a8a6b95099857f31f}
+  - {slug: sgb_6, quelle: data/items/sgb_6/BJNR122610989.xml, file: gii/2026-01-12/sgb_6.xml, sha256: 075b97f34f4671c4152ddcadec755c227a6da18b3acff6ec6cac1a900ac72280}
+  - {slug: sgb_7, quelle: data/items/sgb_7/BJNR125410996.xml, file: gii/2026-01-12/sgb_7.xml, sha256: 3d81a5f17afa60e0913019d8598cf41ad1108c7706e6ce212bf5926416c29268}
+  - {slug: sgb_8, quelle: data/items/sgb_8/BJNR111630990.xml, file: gii/2026-01-12/sgb_8.xml, sha256: 560b938d0c7d602c2be5c789da0303b0e7936d05294c74beb3cdfca7fe319f00}
+  - {slug: sgb_9_2018, quelle: data/items/sgb_9_2018/BJNR323410016.xml, file: gii/2026-01-12/sgb_9_2018.xml, sha256: 96712a2173589373b19a0af13d9fc75ecfbb646e51bcf11d008aca1bc3098a30}
+  - {slug: uvpg, quelle: data/items/uvpg/BJNR102050990.xml, file: gii/2026-01-12/uvpg.xml, sha256: 72a9b9a9cb09270bcfb2635c08e1ab7148a1ead1e7ea12a35da4ab99c303a4ee}
+  - {slug: wofg, quelle: data/items/wofg/BJNR237610001.xml, file: gii/2026-01-12/wofg.xml, sha256: c9589c6ecb4ddd85d8fdf3ff74a47f839b4c84af410ffd55a61e892f7a916cbd}
+  - {slug: wogg, quelle: data/items/wogg/BJNR185610008.xml, file: gii/2026-01-12/wogg.xml, sha256: fda4c877a589201fdcc003576135c8f7407e48329e329785c5a833c66a9d8978}
+"2026-01-14":
+  commit: 3a7dd0fa9712021fa7e7422dfbd47370e4e30eb3
+  gesetze:
+  - {slug: ao_1977, quelle: data/items/ao_1977/BJNR006130976.xml, file: gii/2026-01-14/ao_1977.xml, sha256: ed996b34eac92f3b53c67ad6749f1d706bebb80ca55267fdb23d0e34593edf9a}
+  - {slug: asylvfg_1992, quelle: data/items/asylvfg_1992/BJNR111260992.xml, file: gii/2026-01-14/asylvfg_1992.xml, sha256: 37003f519bc351154542a280b9a20ebed6fa50f8beb1494525d7c6f751ae09b4}
+  - {slug: bbg_2009, quelle: data/items/bbg_2009/BJNR016010009.xml, file: gii/2026-01-14/bbg_2009.xml, sha256: e4b5de99c93e3b78b98dd5a780e8416506fee4eddeab949c78583bc03e0dab3f}
+  - {slug: bdsg_2018, quelle: data/items/bdsg_2018/BJNR209710017.xml, file: gii/2026-01-14/bdsg_2018.xml, sha256: 2d160cbf5b9899ac8d4fb1cca3b32cba2d8b463bee8462012148335f7dae79a2}
+  - {slug: bfjg, quelle: data/items/bfjg/BJNR317110006.xml, file: gii/2026-01-14/bfjg.xml, sha256: 150944a8fe5c8c69c07be051c3d1475e7a468515ccfe4bd7bc5f8c2a216aa111}
+  - {slug: bkag_2018, quelle: data/items/bkag_2018/BJNR135410017.xml, file: gii/2026-01-14/bkag_2018.xml, sha256: d5ff9edfc300638d73e97944cb06451ffec6a0b814dc201653ed7d8a42a1b5f5}
+  - {slug: bmeldd_v_1_2015, quelle: data/items/bmeldd_v_1_2015/BJNR194500014.xml, file: gii/2026-01-14/bmeldd_v_1_2015.xml, sha256: 990a1d7d623db69baaf93761c6da26fc814aa3aeb5b35a931c5085bfc145c4ac}
+  - {slug: bmelddav_2022, quelle: data/items/bmelddav_2022/BJNR320900021.xml, file: gii/2026-01-14/bmelddav_2022.xml, sha256: 9c628861831c2f4a8ea9f76628446af630d9a55247f4d114e7c60f7396bccdac}
+  - {slug: bmelddigiv, quelle: data/items/bmelddigiv/BJNR068310022.xml, file: gii/2026-01-14/bmelddigiv.xml, sha256: 3a5630b03d9876c172b6be7e60122c4b48af0bc53feb6e891d8d05b31ccaf8aa}
+  - {slug: bmg, quelle: data/items/bmg/BJNR108410013.xml, file: gii/2026-01-14/bmg.xml, sha256: 52300ba40fb4abd12ee6e84471bc912f63d831da29b64a84b782e9794e61732b}
+  - {slug: bwahlg, quelle: data/items/bwahlg/BJNR003830956.xml, file: gii/2026-01-14/bwahlg.xml, sha256: a6e44ffcb5286ac51f5676235f4c7bbec5a08cd450e2fe84f6783922e903b59d}
+  - {slug: bwo_1985, quelle: data/items/bwo_1985/BJNR017690985.xml, file: gii/2026-01-14/bwo_1985.xml, sha256: f0d8bd5edecb0faa66612b7e4221dde4aa688151e448a61957b368b6dd63e830}
+  - {slug: de-mail-g, quelle: data/items/de-mail-g/BJNR066610011.xml, file: gii/2026-01-14/de-mail-g.xml, sha256: de547a638668848e6aa51fd58e7aca84f12bd519327efbbea99aa52ca023d8a3}
+  - {slug: euwo_1988, quelle: data/items/euwo_1988/BJNR014530988.xml, file: gii/2026-01-14/euwo_1988.xml, sha256: 35471c18854fe9cbb9a18442591012f5250298645810443b8c050c36b5368257}
+  - {slug: gewanzv_2014, quelle: data/items/gewanzv_2014/BJNR120800014.xml, file: gii/2026-01-14/gewanzv_2014.xml, sha256: c4b73ea9a1aac5b73d45e37aac0c7e1bae86f34239b90c0ef9e4ec5908fd3bf4}
+  - {slug: gwb, quelle: data/items/gwb/BJNR252110998.xml, file: gii/2026-01-14/gwb.xml, sha256: 6d37974a36120647adef295e2903d1dca1a93a007964f58a6d52b03775a7a17d}
+  - {slug: sgb_1, quelle: data/items/sgb_1/BJNR030150975.xml, file: gii/2026-01-14/sgb_1.xml, sha256: a2af70fad9ae41de9dacc47b239436125c9e66d4a55ad4d1b4c60be6cf2dedf2}
+  - {slug: sgb_10, quelle: data/items/sgb_10/BJNR114690980.xml, file: gii/2026-01-14/sgb_10.xml, sha256: 7354dc63caddf6ab2fb1044ddec7a3c39cffdd514c8ef216181f141528c1df2c}
+  - {slug: stpo, quelle: data/items/stpo/BJNR006290950.xml, file: gii/2026-01-14/stpo.xml, sha256: ff6f7262e74e936129bb033b6e5b4f93384e57658cfe7261247e6207e5d5119d}
+  - {slug: tvgdv, quelle: data/items/tvgdv/BJNR001930970.xml, file: gii/2026-01-14/tvgdv.xml, sha256: 2ae1088f27fe18a45ab634d7c2ef1446bfe3277d933b09b00dd37308a4b4ce67}
+  - {slug: vdg, quelle: data/items/vdg/BJNR274510017.xml, file: gii/2026-01-14/vdg.xml, sha256: 0919c200eb15fd7f6135f42bb92647d50790e3ea4e7c25782afc25fdf79c5e55}
+  - {slug: vwvfg, quelle: data/items/vwvfg/BJNR012530976.xml, file: gii/2026-01-14/vwvfg.xml, sha256: e6ec383f76d965aa406cc042798cdd5e079bf9713b8c8511a1bca06a5d543d94}
+  - {slug: vwzg_2005, quelle: data/items/vwzg_2005/BJNR235410005.xml, file: gii/2026-01-14/vwzg_2005.xml, sha256: 1ebfd18aa0a6c58343f702e7f6a072e627721af9004162a738416a836aa70e39}
+  - {slug: wregv, quelle: data/items/wregv/BJNR080900021.xml, file: gii/2026-01-14/wregv.xml, sha256: ab5ab49ea08d68ab35ed967847d8f4ea7cceba556e8c6917f1a74d7f25f38488}
+"2026-01-21":
+  commit: fb4eddb059799856b5cc00d6ebca318ed90b56eb
+  gesetze:
+  - {slug: ao_1977, quelle: data/items/ao_1977/BJNR006130976.xml, file: gii/2026-01-21/ao_1977.xml, sha256: ed996b34eac92f3b53c67ad6749f1d706bebb80ca55267fdb23d0e34593edf9a}
+  - {slug: arbgg, quelle: data/items/arbgg/BJNR012670953.xml, file: gii/2026-01-21/arbgg.xml, sha256: 4f8f9bfb8b957ba9c0a02bb0ee064cf6bdb5941740c573cee387c0dadd0b87a3}
+  - {slug: famfg, quelle: data/items/famfg/BJNR258700008.xml, file: gii/2026-01-21/famfg.xml, sha256: 5ae9bec6235ffc827c006d32fdbb96ec6de308edca88ee3e84566b6bcd07942d}
+  - {slug: fgo, quelle: data/items/fgo/BJNR014770965.xml, file: gii/2026-01-21/fgo.xml, sha256: 5091c8e94e3bf8c9e23161f20f6accc729f168d4ad1636733eebf0a870730a2e}
+  - {slug: gkg_2004, quelle: data/items/gkg_2004/BJNR071810004.xml, file: gii/2026-01-21/gkg_2004.xml, sha256: 24ca7d6f233ebdbf6c84ecdcbed6b4a251bab272d9d05321926d2d0e2c2246c3}
+  - {slug: gvkostg, quelle: data/items/gvkostg/BJNR062310001.xml, file: gii/2026-01-21/gvkostg.xml, sha256: 9e577c7ca94bc4ad3da1678883d0b587b63f6868612f81161f0d22215834761e}
+  - {slug: jbeitro, quelle: data/items/jbeitro/BJNR002980937.xml, file: gii/2026-01-21/jbeitro.xml, sha256: d143e7a783d5aee9a45d2a52f65037c4e565208d62e4504c36ffac3d1d9c6d8e}
+  - {slug: kredwg, quelle: data/items/kredwg/BJNR008810961.xml, file: gii/2026-01-21/kredwg.xml, sha256: f7750e95da70c15c639c1a752da679d42c840d0c8c1e82dd59cacc054b42cf39}
+  - {slug: markeng, quelle: data/items/markeng/BJNR308210994.xml, file: gii/2026-01-21/markeng.xml, sha256: fc83ca7552fd2d7dec5bdaab1210b808683e5977a64a25b6f15a72b5c90c0950}
+  - {slug: patg, quelle: data/items/patg/BJNR201170936.xml, file: gii/2026-01-21/patg.xml, sha256: 2436ef9ae0002470abd1a64be7a679fa4cb02763513e6d430cfdf51f53a981db}
+  - {slug: rdgeg, quelle: data/items/rdgeg/BJNR284600007.xml, file: gii/2026-01-21/rdgeg.xml, sha256: a2ab24b5442bd88ab3dfc93035bd61627d0c8bc8a9c5468d5b0edbb6015aec8e}
+  - {slug: sgb_10, quelle: data/items/sgb_10/BJNR114690980.xml, file: gii/2026-01-21/sgb_10.xml, sha256: 7354dc63caddf6ab2fb1044ddec7a3c39cffdd514c8ef216181f141528c1df2c}
+  - {slug: sgg, quelle: data/items/sgg/BJNR012390953.xml, file: gii/2026-01-21/sgg.xml, sha256: abff588bc756f9c663d3bfee49dd6d7547862c1fe18455ba69cbe97f99472230}
+  - {slug: vwgo, quelle: data/items/vwgo/BJNR000170960.xml, file: gii/2026-01-21/vwgo.xml, sha256: f5405eaa459adc136cf152e6ab2a6b3fff2dba7bf4424d4bbfa5e03c0ed535e8}
+  - {slug: zpo, quelle: data/items/zpo/BJNR005330950.xml, file: gii/2026-01-21/zpo.xml, sha256: e76776ec1bc2dd25fa5ceba089bb641df907ab74e7293c2631d3015fa942d9b6}
+  - {slug: zvg, quelle: data/items/zvg/BJNR000970897.xml, file: gii/2026-01-21/zvg.xml, sha256: 78b6b7baddb8509d61a13804e7ab6141e25756e02b076ff02484b5a99eff15ee}
+"2026-02-02":
+  commit: b8e51e876ca399cbf3942bbb9ad4ff8081d6ec5e
+  gesetze:
+  - {slug: flrv, quelle: data/items/flrv/BJNR013890990.xml, file: gii/2026-02-02/flrv.xml, sha256: 90ba2cdfe457ee0b62d163772dd6878f442ba971d3ae983b799bed6c762103f5}
+  - {slug: gbo, quelle: data/items/gbo/BJNR001390897.xml, file: gii/2026-02-02/gbo.xml, sha256: 0d07ad605a9c15b95ccd6a1553d9e17c35af78d3bd10b5f5b257dc553d3f0c4f}
+  - {slug: jvkostg, quelle: data/items/jvkostg/BJNR265500013.xml, file: gii/2026-02-02/jvkostg.xml, sha256: 0aa3c9a58480484dcb43e1755585a846a8b88a67f0b24718b517ea4561c48af8}
+  - {slug: owig_1968, quelle: data/items/owig_1968/BJNR004810968.xml, file: gii/2026-02-02/owig_1968.xml, sha256: 5892ae6c60c9c6b8bd8ff5fa72fab606464881dda3e92bb7705a637d146f1570}
+  - {slug: schregdv, quelle: data/items/schregdv/BJNR021690980.xml, file: gii/2026-02-02/schregdv.xml, sha256: edadde89aa6ac1f71ca0f77590aeae66a7f2df9b1f49bb009f4d544674e65c39}
+  - {slug: schrego, quelle: data/items/schrego/BJNR015910940.xml, file: gii/2026-02-02/schrego.xml, sha256: f676f175415ac64b1065af22c6bc26f8e962bac0cf21b51c21ae2cd9e68cf59d}
+  - {slug: schsv_1998, quelle: data/items/schsv_1998/BJNR302300998.xml, file: gii/2026-02-02/schsv_1998.xml, sha256: a116f910288ef9a80cbf0d5fc4957d946a43d641218d9f8ccf2560a0d18fcec1}
+  - {slug: vwvfg, quelle: data/items/vwvfg/BJNR012530976.xml, file: gii/2026-02-02/vwvfg.xml, sha256: e6ec383f76d965aa406cc042798cdd5e079bf9713b8c8511a1bca06a5d543d94}
+"2026-02-11":
+  commit: 67e0567ace602c38b473f1314d3723fef38321dc
+  gesetze:
+  - {slug: aeg_1994, quelle: data/items/aeg_1994/BJNR239600993.xml, file: gii/2026-02-11/aeg_1994.xml, sha256: f9c003890a0c290d0514d8acd3f2be6df8b7a2525bbc6d4a99300c75058b388b}
+  - {slug: akkstelleg, quelle: data/items/akkstelleg/BJNR262500009.xml, file: gii/2026-02-11/akkstelleg.xml, sha256: 2a4458f213e0259fdbb41759429230e2268295b54c9f160530840c14fc6e5f5b}
+  - {slug: altvdv, quelle: data/items/altvdv/BJNR454400002.xml, file: gii/2026-02-11/altvdv.xml, sha256: ba8db19232d6c20df8b24983e527e9645890d46b9e5ca2912d23f9f8c88407da}
+  - {slug: altzertg, quelle: data/items/altzertg/BJNR132200001.xml, file: gii/2026-02-11/altzertg.xml, sha256: 6665a60926d2d096182cfe946e290f456d9575535c131d7361e7cfc74ca67855}
+  - {slug: amg_1976, quelle: data/items/amg_1976/BJNR024480976.xml, file: gii/2026-02-11/amg_1976.xml, sha256: 02664b6e005469ab02d3b4228d2f88198efaff7a5f27e61ce5b6e16c10f4bc44}
+  - {slug: ampreisv, quelle: data/items/ampreisv/BJNR021470980.xml, file: gii/2026-02-11/ampreisv.xml, sha256: b06e686f07a08b4bd9249d9d8f2d12b24ba9cf79e104104c071b4b5ffc51ff2d}
+  - {slug: ao_1977, quelle: data/items/ao_1977/BJNR006130976.xml, file: gii/2026-02-11/ao_1977.xml, sha256: 0b4a3daab4f04bfef4ae506678762a6bc6b3d7e11f37bfcd0cf3e2cdf9956246}
+  - {slug: apobetro_1987, quelle: data/items/apobetro_1987/BJNR005470987.xml, file: gii/2026-02-11/apobetro_1987.xml, sha256: 1b9d4a3bef9559726d7acd96aef6cb6c83c570589e3c1d5f03f6cec56ea5723e}
+  - {slug: apog, quelle: data/items/apog/BJNR006970960.xml, file: gii/2026-02-11/apog.xml, sha256: 344c93278f888b950f23b26b34ff2de2387ccd47c744b5830a8741b320f7c801}
+  - {slug: asylblg, quelle: data/items/asylblg/BJNR107410993.xml, file: gii/2026-02-11/asylblg.xml, sha256: 683d667ff4f33b3e08ef551ec76dcb766672d943f0535e4d338af56f7b6b5d9f}
+  - {slug: atg, quelle: data/items/atg/BJNR008140959.xml, file: gii/2026-02-11/atg.xml, sha256: 6da90389dde09d668a8e89e6ac0ff47f27e62af37bfa3bfa8c384a61303f4d7d}
+  - {slug: aufenthg_2004, quelle: data/items/aufenthg_2004/BJNR195010004.xml, file: gii/2026-02-11/aufenthg_2004.xml, sha256: d4b806c714a850be1b23b7f5af760c1bcdc359adb35d8cfd008f49e4b0001744}
+  - {slug: aufenthv, quelle: data/items/aufenthv/BJNR294510004.xml, file: gii/2026-02-11/aufenthv.xml, sha256: f39d2e98391b0c2e33ed295baea6f3bc1cc4d865ea1aeac4f319c2d4953dc1ae}
+  - {slug: azrg, quelle: data/items/azrg/BJNR226500994.xml, file: gii/2026-02-11/azrg.xml, sha256: 4f775aa61dfd8d5979e741e8366472acb2a08ceccfb20afb8cc06cb0ac1c048a}
+  - {slug: azrg-dv, quelle: data/items/azrg-dv/BJNR069500995.xml, file: gii/2026-02-11/azrg-dv.xml, sha256: 283ae755089c66da375029ccb575d38dd38adb69e63c8ea051f969529e4274eb}
+  - {slug: barchg_2017, quelle: data/items/barchg_2017/BJNR041010017.xml, file: gii/2026-02-11/barchg_2017.xml, sha256: 41af50bd128fca3422534dde7a0a62e30e93551fef1d5101aff3d0086743f4da}
+  - {slug: bausparkg, quelle: data/items/bausparkg/BJNR020970972.xml, file: gii/2026-02-11/bausparkg.xml, sha256: aaca387935a8a0f7731e6f66f08f17a6b24af0cb52a0212a8aa3a8bf95ac2da0}
+  - {slug: beamtvg, quelle: data/items/beamtvg/BJNR024850976.xml, file: gii/2026-02-11/beamtvg.xml, sha256: 13daee536584eceda0f5e8c8d0d2c7d8071e8f720913910209672c0768e748ea}
+  - {slug: bgb, quelle: data/items/bgb/BJNR001950896.xml, file: gii/2026-02-11/bgb.xml, sha256: d6e373a57a6c29dd4afc29b0bbe6ae5b44f9638296d46f10e2cefccd6886b24f}
+  - {slug: bimschg, quelle: data/items/bimschg/BJNR007210974.xml, file: gii/2026-02-11/bimschg.xml, sha256: 1a1350ee35957223a241c02a1694f2eb5355d7b20ed3d1c015510fb06f5fd165}
+  - {slug: bimschv_10_2010, quelle: data/items/bimschv_10_2010/BJNR184900010.xml, file: gii/2026-02-11/bimschv_10_2010.xml, sha256: 203f769c1edd966c7d753b903d624528ba77229630c1d3e90460beb2751437af}
+  - {slug: bimschv_36, quelle: data/items/bimschv_36/BJNR006010007.xml, file: gii/2026-02-11/bimschv_36.xml, sha256: 1b2bf0bb32deaaebfeb2f1bf6592131b1177fd1b6425db236b34283b4b1222ee}
+  - {slug: bimschv_37_2024, quelle: data/items/bimschv_37_2024/BJNR0830A0024.xml, file: gii/2026-02-11/bimschv_37_2024.xml, sha256: ca487b9ebed638d9b5af7400cdb428e8d6a40ef5948f8c332b8dfaddccba9ff7}
+  - {slug: bkgg_1996, quelle: data/items/bkgg_1996/BJNR137800995.xml, file: gii/2026-02-11/bkgg_1996.xml, sha256: b0bce52c70e5347d01708d3621aa6befd8d0abebb31dc83dbfa82f0443cc1967}
+  - {slug: bmg, quelle: data/items/bmg/BJNR108410013.xml, file: gii/2026-02-11/bmg.xml, sha256: 52300ba40fb4abd12ee6e84471bc912f63d831da29b64a84b782e9794e61732b}
+  - {slug: bnatschg_2009, quelle: data/items/bnatschg_2009/BJNR254210009.xml, file: gii/2026-02-11/bnatschg_2009.xml, sha256: d95ecdf660f00089787f3e0119ab56ac7af104afdc7639a5249005fb4b4debfc}
+  - {slug: bswag, quelle: data/items/bswag/BJNR187400993.xml, file: gii/2026-02-11/bswag.xml, sha256: 91e137aa59ee84b9fb8dd04e204297b8084dbc5f14863b9bb168dfa40fe64b50}
+  - {slug: btmg_1981, quelle: data/items/btmg_1981/BJNR106810981.xml, file: gii/2026-02-11/btmg_1981.xml, sha256: 252f80bc5d3c5ab9b0c42199e7d6a2ab2580d03f1b2df0ccdfb28e6d4338f07c}
+  - {slug: depv_2009, quelle: data/items/depv_2009/BJNR090010009.xml, file: gii/2026-02-11/depv_2009.xml, sha256: f3a5a85edc16f01f72e7b0c7a5abaaf4b95725dc58b3e5e81afa1fdf07b46db5}
+  - {slug: energiestg, quelle: data/items/energiestg/BJNR153410006.xml, file: gii/2026-02-11/energiestg.xml, sha256: 49e97f1708fe64912ccd2323d694f77aa1a52c948b8d3adc752efa764d5e943f}
+  - {slug: enwg_2005, quelle: data/items/enwg_2005/BJNR197010005.xml, file: gii/2026-02-11/enwg_2005.xml, sha256: 6417306de6958d8784868d68098eb984fe0e3daa0c387a6ac4c6048e892d3401}
+  - {slug: eregg, quelle: data/items/eregg/BJNR208210016.xml, file: gii/2026-02-11/eregg.xml, sha256: bd97707dde7d8c09c1a072cef9aac42e2c3cd997eac66aae082710de69975832}
+  - {slug: estg, quelle: data/items/estg/BJNR010050934.xml, file: gii/2026-02-11/estg.xml, sha256: 69151e0ba9a903d1b151d5eb4a93b031d1a7054198e7792935f612e648cb716c}
+  - {slug: eugewschvg, quelle: data/items/eugewschvg/BJNR196410014.xml, file: gii/2026-02-11/eugewschvg.xml, sha256: a9afd59471876db60cafce47d2825968fb1b49e3ed3ffe30702e5b34ac7e4e61}
+  - {slug: famfg, quelle: data/items/famfg/BJNR258700008.xml, file: gii/2026-02-11/famfg.xml, sha256: c0c05a5ede84abfa420dbb6a3feb4d8089deea62a29e80b38edf8922a926ab95}
+  - {slug: famgkg, quelle: data/items/famgkg/BJNR266600008.xml, file: gii/2026-02-11/famgkg.xml, sha256: 8cc5a798dc05bd0e98b54bd4ef7a32e9a7fa0f84c839ff763c1fe9c8f8526bfc}
+  - {slug: freiz_gg_eu_2004, quelle: data/items/freiz_gg_eu_2004/BJNR198600004.xml, file: gii/2026-02-11/freiz_gg_eu_2004.xml, sha256: 38f648d7e81a114484f9ea49aa249ccb69809eea9e7be4e4ea47596082ef1467}
+  - {slug: fstrausbaug, quelle: data/items/fstrausbaug/BJNR008730971.xml, file: gii/2026-02-11/fstrausbaug.xml, sha256: 6a4a6486c623f86a7d050c84ff37e285053539469589a3b242b23bddf2d5128e}
+  - {slug: fstrg, quelle: data/items/fstrg/BJNR009030953.xml, file: gii/2026-02-11/fstrg.xml, sha256: 69b5e9639e1b88f27bb5ea712e2d19b5791c86cac3c55a1c42c84b169f0898f0}
+  - {slug: fvg_1971, quelle: data/items/fvg_1971/BJNR014270971.xml, file: gii/2026-02-11/fvg_1971.xml, sha256: 9cc560d286747b20b61b5a21fd2fe66e7a7983d2a19fde189b1c9918105c63a6}
+  - {slug: gendg, quelle: data/items/gendg/BJNR252900009.xml, file: gii/2026-02-11/gendg.xml, sha256: 872159e2007bb10832eec5f010c3895db205b19aca4cd6ee2d0d7b203e41f4fe}
+  - {slug: gewschg, quelle: data/items/gewschg/BJNR351310001.xml, file: gii/2026-02-11/gewschg.xml, sha256: f65765574fb64620f22c18437aec774a7ecb4c1b7e8b2f1501f6389ff64d1fa5}
+  - {slug: gwg_2017, quelle: data/items/gwg_2017/BJNR182210017.xml, file: gii/2026-02-11/gwg_2017.xml, sha256: 2e893c6dd4215d80753867869e85fb15ff54af26f7ab265d62a99f504c3b5e95}
+  - {slug: heilmwerbg, quelle: data/items/heilmwerbg/BJNR006049965.xml, file: gii/2026-02-11/heilmwerbg.xml, sha256: 9e822d39e6b4f553eb2f8b2c50f8e3b4db5451679e3cbafc0be33929b503574e}
+  - {slug: ifsg, quelle: data/items/ifsg/BJNR104510000.xml, file: gii/2026-02-11/ifsg.xml, sha256: 792c1c4c91366c709f18db0b560a6bf65230bbc42c15e868a2a4c076a8d325ca}
+  - {slug: inso, quelle: data/items/inso/BJNR286600994.xml, file: gii/2026-02-11/inso.xml, sha256: b406bf438ec17cac946683c2a10531d22493779440c2f971c8995797bb1e5cbb}
+  - {slug: kagb, quelle: data/items/kagb/BJNR198110013.xml, file: gii/2026-02-11/kagb.xml, sha256: dca0aae3346f6f1d77b84b653bcc950472d96faaba102a26847ce401186dc575}
+  - {slug: kredwg, quelle: data/items/kredwg/BJNR008810961.xml, file: gii/2026-02-11/kredwg.xml, sha256: f7750e95da70c15c639c1a752da679d42c840d0c8c1e82dd59cacc054b42cf39}
+  - {slug: krwg, quelle: data/items/krwg/BJNR021210012.xml, file: gii/2026-02-11/krwg.xml, sha256: 52d50cb43a2cdf608f9d7365133d71b5b9f7f6a0ed8a84acdd8005188048d261}
+  - {slug: luftvg, quelle: data/items/luftvg/BJNR006810922.xml, file: gii/2026-02-11/luftvg.xml, sha256: 6dfa52655fccf899d0b576ed3083b4a1a5b70d1d5659f1986a92d3c812e4497d}
+  - {slug: owig_1968, quelle: data/items/owig_1968/BJNR004810968.xml, file: gii/2026-02-11/owig_1968.xml, sha256: 5892ae6c60c9c6b8bd8ff5fa72fab606464881dda3e92bb7705a637d146f1570}
+  - {slug: pangv_2022, quelle: data/items/pangv_2022/BJNR492110021.xml, file: gii/2026-02-11/pangv_2022.xml, sha256: 34d62f750474506f1ae7eef65baa9fffa936dbf9c26d3145f180922a70d3e29a}
+  - {slug: pbefg, quelle: data/items/pbefg/BJNR002410961.xml, file: gii/2026-02-11/pbefg.xml, sha256: 40a2163b49dd7f64d936f51698dcfd96f60e4ee1c4b48868e603559b1eda4fdd}
+  - {slug: pstg, quelle: data/items/pstg/BJNR012210007.xml, file: gii/2026-02-11/pstg.xml, sha256: 0fadfbede37ee6541cc7ff2f419665c46c67a04bc289e57e1dd8c6137e755953}
+  - {slug: pstv, quelle: data/items/pstv/BJNR226300008.xml, file: gii/2026-02-11/pstv.xml, sha256: 16e9ba75d23f4f9fb57dc1062200b0257ccc7921d30ccf7d61293bfb285061e9}
+  - {slug: ptag, quelle: data/items/ptag/BJNR006610020.xml, file: gii/2026-02-11/ptag.xml, sha256: d9beec3d83a7486b7e0d7a598666b6737b7dc9c24d7ca84fe9e2df8628391eff}
+  - {slug: rog_2008, quelle: data/items/rog_2008/BJNR298610008.xml, file: gii/2026-02-11/rog_2008.xml, sha256: 4208e93a2a95c7d8a505e638e80b7fbb47421884eed3a12a6fc8744496d530d4}
+  - {slug: sgb_10, quelle: data/items/sgb_10/BJNR114690980.xml, file: gii/2026-02-11/sgb_10.xml, sha256: 8b53d1cc13fb22931cef460b7c49504675b01286212e700932dced0e3dd10727}
+  - {slug: sgb_4, quelle: data/items/sgb_4/BJNR138450976.xml, file: gii/2026-02-11/sgb_4.xml, sha256: a85c2229d5630d695b599a8519d673db36f33fa104ee785d454c876c5e51a7e3}
+  - {slug: sgb_5, quelle: data/items/sgb_5/BJNR024820988.xml, file: gii/2026-02-11/sgb_5.xml, sha256: e23815f60c77e9a5f9fcd12440ad278f1f5d95bf136f84e81d0f734ce5d36829}
+  - {slug: sgb_6, quelle: data/items/sgb_6/BJNR122610989.xml, file: gii/2026-02-11/sgb_6.xml, sha256: 004214097f02f32a378dd57b67fb8cc0ddfed7062ab10dabdeb1a827bd2c8e05}
+  - {slug: stag, quelle: data/items/stag/BJNR005830913.xml, file: gii/2026-02-11/stag.xml, sha256: 081196a36fd757b73bf1217b32c012fb61f313f377db8f58d50a19f1c794bc8c}
+  - {slug: stgb, quelle: data/items/stgb/BJNR001270871.xml, file: gii/2026-02-11/stgb.xml, sha256: eb7a3e90b70a1dae515f5861c9440b3d4295fbe03ab820c38008ba71fdf6ebb6}
+  - {slug: tkg_2021, quelle: data/items/tkg_2021/BJNR185810021.xml, file: gii/2026-02-11/tkg_2021.xml, sha256: c44dbda11670471871a9bec633ea7a8daac2bd215dbeaa8716f11dc9b72a8328}
+  - {slug: umwrg, quelle: data/items/umwrg/BJNR281600006.xml, file: gii/2026-02-11/umwrg.xml, sha256: 422e344f78f2e3e2f11e09d05d1da224e8a1d5db2a80aa3edaa2c610c8e9955a}
+  - {slug: uvpg, quelle: data/items/uvpg/BJNR102050990.xml, file: gii/2026-02-11/uvpg.xml, sha256: 72a9b9a9cb09270bcfb2635c08e1ab7148a1ead1e7ea12a35da4ab99c303a4ee}
+  - {slug: vag_2016, quelle: data/items/vag_2016/BJNR043410015.xml, file: gii/2026-02-11/vag_2016.xml, sha256: 63ea87371d9e0afccd68edf0161743e9e6d32695d90111f86e5267928db8230b}
+  - {slug: versausglg, quelle: data/items/versausglg/BJNR070010009.xml, file: gii/2026-02-11/versausglg.xml, sha256: 47855732b989873613507c12a92728e6d29411fc33ed33e4f6b2d0315e46a9d0}
+  - {slug: vvg-infov, quelle: data/items/vvg-infov/BJNR300400007.xml, file: gii/2026-02-11/vvg-infov.xml, sha256: d83675e8f7555f8550a1e5c705e25e8f7c4882fda4f46c6f3380c470a49ec7e7}
+  - {slug: vvg_2008, quelle: data/items/vvg_2008/BJNR263110007.xml, file: gii/2026-02-11/vvg_2008.xml, sha256: 5793d25196d74896a7a257beda575d2e432ad3737130dff361ce2757f28cf3b0}
+  - {slug: vwgo, quelle: data/items/vwgo/BJNR000170960.xml, file: gii/2026-02-11/vwgo.xml, sha256: 14e59f0d90e11a49146d1b79ddfdaaf6b5dfcfa519bd3bbfde9d8fd37a5c957c}
+  - {slug: vwvfg, quelle: data/items/vwvfg/BJNR012530976.xml, file: gii/2026-02-11/vwvfg.xml, sha256: e6ec383f76d965aa406cc042798cdd5e079bf9713b8c8511a1bca06a5d543d94}
+  - {slug: wastrabg, quelle: data/items/wastrabg/BJNR322410016.xml, file: gii/2026-02-11/wastrabg.xml, sha256: d16e266bfed4045a69fbb7a420a6f60695a3736398aeeed1f4340a83b7cc99d8}
+  - {slug: wastrg, quelle: data/items/wastrg/BJNR201730968.xml, file: gii/2026-02-11/wastrg.xml, sha256: 98b0af94624d0e6b65f85307e62bd76fec22f66a8c027b95699be4bd987d7ed8}
+  - {slug: whg_2009, quelle: data/items/whg_2009/BJNR258510009.xml, file: gii/2026-02-11/whg_2009.xml, sha256: 3a5f6650b7aaffaad41d0e34db56c07571abe64cd4e39dafe3df97dcfb2cbe6e}
+  - {slug: wphg, quelle: data/items/wphg/BJNR174910994.xml, file: gii/2026-02-11/wphg.xml, sha256: 3a9bfa225a308e93f178390d64a51c32b37f78b9fcf1496b6a20b6bc44a6a998}
+  - {slug: wpig, quelle: data/items/wpig/BJNR099010021.xml, file: gii/2026-02-11/wpig.xml, sha256: 67fac096219087ffa4e860c0c464de4bf68f4e5d8df93da2940655ddfff06ad6}
+  - {slug: zpo, quelle: data/items/zpo/BJNR005330950.xml, file: gii/2026-02-11/zpo.xml, sha256: b5a40cffc38dfcd6f3bb42613a252a65bcce8bca3b222caa1fea76106328aaad}
+"2026-02-16":
+  commit: 67e0567ace602c38b473f1314d3723fef38321dc
+  gesetze:
+  - {slug: bbaug, quelle: data/items/bbaug/BJNR003410960.xml, file: gii/2026-02-16/bbaug.xml, sha256: 36f1f9caca2c22745b2e7abb45f6c34e1f3a413772800d2e8191bb5ecdda46dd}
+  - {slug: bbergg, quelle: data/items/bbergg/BJNR013100980.xml, file: gii/2026-02-16/bbergg.xml, sha256: c2f605536da950e46c4e68e526603fac9be527d02a44a870c3a664661ba07cc7}
+  - {slug: bimschg, quelle: data/items/bimschg/BJNR007210974.xml, file: gii/2026-02-16/bimschg.xml, sha256: 1a1350ee35957223a241c02a1694f2eb5355d7b20ed3d1c015510fb06f5fd165}
+  - {slug: bnatschg_2009, quelle: data/items/bnatschg_2009/BJNR254210009.xml, file: gii/2026-02-16/bnatschg_2009.xml, sha256: d95ecdf660f00089787f3e0119ab56ac7af104afdc7639a5249005fb4b4debfc}
+  - {slug: krwg, quelle: data/items/krwg/BJNR021210012.xml, file: gii/2026-02-16/krwg.xml, sha256: 52d50cb43a2cdf608f9d7365133d71b5b9f7f6a0ed8a84acdd8005188048d261}
+  - {slug: nabeg, quelle: data/items/nabeg/BJNR169010011.xml, file: gii/2026-02-16/nabeg.xml, sha256: e19a48b9411ef28ab8c3af7772f9d94b512aae7819a765a002358d36db37134c}
+  - {slug: rog_2008, quelle: data/items/rog_2008/BJNR298610008.xml, file: gii/2026-02-16/rog_2008.xml, sha256: 4208e93a2a95c7d8a505e638e80b7fbb47421884eed3a12a6fc8744496d530d4}
+  - {slug: standag_2017, quelle: data/items/standag_2017/BJNR107410017.xml, file: gii/2026-02-16/standag_2017.xml, sha256: 5c41bf9647cb61a4a49348c03d01c128c7a47008bbd6799ca0ae3b052a653b50}
+  - {slug: uig_2005, quelle: data/items/uig_2005/BJNR370410004.xml, file: gii/2026-02-16/uig_2005.xml, sha256: e6404f4157350f96bd3a66bc8f3c6b8c5cb7e93a15d27cbb518a1c50532ecb87}
+  - {slug: umwrg, quelle: data/items/umwrg/BJNR281600006.xml, file: gii/2026-02-16/umwrg.xml, sha256: 422e344f78f2e3e2f11e09d05d1da224e8a1d5db2a80aa3edaa2c610c8e9955a}
+  - {slug: uvpg, quelle: data/items/uvpg/BJNR102050990.xml, file: gii/2026-02-16/uvpg.xml, sha256: 72a9b9a9cb09270bcfb2635c08e1ab7148a1ead1e7ea12a35da4ab99c303a4ee}
+  - {slug: vwgo, quelle: data/items/vwgo/BJNR000170960.xml, file: gii/2026-02-16/vwgo.xml, sha256: 14e59f0d90e11a49146d1b79ddfdaaf6b5dfcfa519bd3bbfde9d8fd37a5c957c}
+  - {slug: vwvfg, quelle: data/items/vwvfg/BJNR012530976.xml, file: gii/2026-02-16/vwvfg.xml, sha256: e6ec383f76d965aa406cc042798cdd5e079bf9713b8c8511a1bca06a5d543d94}
+  - {slug: whg_2009, quelle: data/items/whg_2009/BJNR258510009.xml, file: gii/2026-02-16/whg_2009.xml, sha256: 3a5f6650b7aaffaad41d0e34db56c07571abe64cd4e39dafe3df97dcfb2cbe6e}
+  - {slug: windbg, quelle: data/items/windbg/BJNR135310022.xml, file: gii/2026-02-16/windbg.xml, sha256: d19b4b5e899e2327f98f08447ef74605aea94d7cbc20491ad9d6b8e16329b0a0}
+  - {slug: windseeg, quelle: data/items/windseeg/BJNR231000016.xml, file: gii/2026-02-16/windseeg.xml, sha256: e149acef31721f3d17e29355e76cf79c5696d2b9bf6cb45d8cd50408dda26529}
+"2026-03-12":
+  commit: 67e0567ace602c38b473f1314d3723fef38321dc
+  gesetze:
+  - {slug: ao_1977, quelle: data/items/ao_1977/BJNR006130976.xml, file: gii/2026-03-12/ao_1977.xml, sha256: 0b4a3daab4f04bfef4ae506678762a6bc6b3d7e11f37bfcd0cf3e2cdf9956246}
+  - {slug: bgb, quelle: data/items/bgb/BJNR001950896.xml, file: gii/2026-03-12/bgb.xml, sha256: d6e373a57a6c29dd4afc29b0bbe6ae5b44f9638296d46f10e2cefccd6886b24f}
+  - {slug: bgg, quelle: data/items/bgg/BJNR146800002.xml, file: gii/2026-03-12/bgg.xml, sha256: a776dc404d61f2d90bbfb69668eaa8b52621d5f66caa81fc98ca16feaa8f9a19}
+  - {slug: bvfg, quelle: data/items/bvfg/BJNR002010953.xml, file: gii/2026-03-12/bvfg.xml, sha256: 293bd287a987f885afe1a90f7b0fb2f3b6a95e6d9d459407a20bcc5c4fc1446c}
+  - {slug: estg, quelle: data/items/estg/BJNR010050934.xml, file: gii/2026-03-12/estg.xml, sha256: 69151e0ba9a903d1b151d5eb4a93b031d1a7054198e7792935f612e648cb716c}
+  - {slug: fgo, quelle: data/items/fgo/BJNR014770965.xml, file: gii/2026-03-12/fgo.xml, sha256: 8497d8cf118889e823e143431ae08b376d7cd653c3847cce2cabb137957a650f}
+  - {slug: gewstg, quelle: data/items/gewstg/BJNR009790936.xml, file: gii/2026-03-12/gewstg.xml, sha256: 4d053c94f6215bdcac5950b3673e3496041151f66f63c2ef370c494495479071}
+  - {slug: grestg_1983, quelle: data/items/grestg_1983/BJNR017770982.xml, file: gii/2026-03-12/grestg_1983.xml, sha256: f022fd17b9d593dfa449175b5cde19011890e287a284ba01e50be2d9af3d68e4}
+  - {slug: gwg_2017, quelle: data/items/gwg_2017/BJNR182210017.xml, file: gii/2026-03-12/gwg_2017.xml, sha256: 2e893c6dd4215d80753867869e85fb15ff54af26f7ab265d62a99f504c3b5e95}
+  - {slug: inso, quelle: data/items/inso/BJNR286600994.xml, file: gii/2026-03-12/inso.xml, sha256: b406bf438ec17cac946683c2a10531d22493779440c2f971c8995797bb1e5cbb}
+  - {slug: lag, quelle: data/items/lag/BJNR004460952.xml, file: gii/2026-03-12/lag.xml, sha256: 082bedc57742d2421325039f2c513a0a1332a3aa5889d1357e17fbf7f26b015a}
+  - {slug: lsthvdv, quelle: data/items/lsthvdv/BJNR019060975.xml, file: gii/2026-03-12/lsthvdv.xml, sha256: 5b500c4177881dec61a1000ab1a02ee00f05f4c6c204017ff9f1c01898c77424}
+  - {slug: owig_1968, quelle: data/items/owig_1968/BJNR004810968.xml, file: gii/2026-03-12/owig_1968.xml, sha256: 5892ae6c60c9c6b8bd8ff5fa72fab606464881dda3e92bb7705a637d146f1570}
+  - {slug: partgg, quelle: data/items/partgg/BJNR174410994.xml, file: gii/2026-03-12/partgg.xml, sha256: 9d007f04554adede0e8cdd5e5bfbd07e2ee8be076022040c360dc8a0acc73eae}
+  - {slug: patanwo, quelle: data/items/patanwo/BJNR005570966.xml, file: gii/2026-03-12/patanwo.xml, sha256: f237cacb4aabb291e54e0993d2ecd80b127d5f23b5294e24824327f2915f8b62}
+  - {slug: rdg, quelle: data/items/rdg/BJNR284010007.xml, file: gii/2026-03-12/rdg.xml, sha256: 8436474ae337ee9752a83bedfcb3eadfe5642754a1d20e213f406e0643de4831}
+  - {slug: sgb_12, quelle: data/items/sgb_12/BJNR302300003.xml, file: gii/2026-03-12/sgb_12.xml, sha256: a73fc13fb72e79c721eac3ad029b30abb02815dfc0f0361fdf0b2846be3a53ae}
+  - {slug: sgb_8, quelle: data/items/sgb_8/BJNR111630990.xml, file: gii/2026-03-12/sgb_8.xml, sha256: 560b938d0c7d602c2be5c789da0303b0e7936d05294c74beb3cdfca7fe319f00}
+  - {slug: stberg, quelle: data/items/stberg/BJNR013010961.xml, file: gii/2026-03-12/stberg.xml, sha256: 972fa0de3312dd450518503e4c9d8abb00a47df333470c1ba9c283698c95b91b}
+  - {slug: stgb, quelle: data/items/stgb/BJNR001270871.xml, file: gii/2026-03-12/stgb.xml, sha256: eb7a3e90b70a1dae515f5861c9440b3d4295fbe03ab820c38008ba71fdf6ebb6}
+  - {slug: ustg_1980, quelle: data/items/ustg_1980/BJNR119530979.xml, file: gii/2026-03-12/ustg_1980.xml, sha256: 84ff2616a1d0883d03a3183bad2ed34f49a0c9e2ec2d72d9041f444f8647e7bb}
+  - {slug: vvg_2008, quelle: data/items/vvg_2008/BJNR263110007.xml, file: gii/2026-03-12/vvg_2008.xml, sha256: 5793d25196d74896a7a257beda575d2e432ad3737130dff361ce2757f28cf3b0}
+  - {slug: wipro, quelle: data/items/wipro/BJNR010490961.xml, file: gii/2026-03-12/wipro.xml, sha256: 213576b3b578147fe737340605aba7496d8f083c1dd31d64107429c7460d709e}
+"2026-03-17":
+  commit: b32f59b0fc1fa3662bacd47b848766c67758c2a6
+  gesetze:
+  - {slug: gwb, quelle: data/items/gwb/BJNR252110998.xml, file: gii/2026-03-17/gwb.xml, sha256: 43c5d178cdc10cee5dd08a3bc5001f4257f9eb14f6abb938a6c9f4ca47f166b8}
+  - {slug: owig_1968, quelle: data/items/owig_1968/BJNR004810968.xml, file: gii/2026-03-17/owig_1968.xml, sha256: 5892ae6c60c9c6b8bd8ff5fa72fab606464881dda3e92bb7705a637d146f1570}
+"2026-03-24":
+  commit: 48093d410d3d0eb0f7c4da6fe0b9d31de1e357a2
+  gesetze:
+  - {slug: gwb, quelle: data/items/gwb/BJNR252110998.xml, file: gii/2026-03-24/gwb.xml, sha256: 58632eca0c93b7b2a93655e27ad91f80ab9d54c3f6edd3901632ddd5c68d67ed}
+"2026-04-01":
+  commit: d979aeefa062dc76dd1af954cbfdfb238b0c7be1
+  gesetze:
+  - {slug: agg, quelle: data/items/agg/BJNR189710006.xml, file: gii/2026-04-01/agg.xml, sha256: 358fa81d9a32c4e08f515176bd63641eda0bf2fe7fd34f3bea3e3de336275dbb}
+  - {slug: ahundv, quelle: data/items/ahundv/BJNR243600022.xml, file: gii/2026-04-01/ahundv.xml, sha256: 1f586c39ae88e766020755383e848a8728906d6fdff08de12daab01f901e6f73}
+  - {slug: bgb, quelle: data/items/bgb/BJNR001950896.xml, file: gii/2026-04-01/bgb.xml, sha256: 1a80e0ebe5acac856d12944ecef81124a625aae59c019ae5d217611415f8b6f1}
+  - {slug: bgg, quelle: data/items/bgg/BJNR146800002.xml, file: gii/2026-04-01/bgg.xml, sha256: a776dc404d61f2d90bbfb69668eaa8b52621d5f66caa81fc98ca16feaa8f9a19}
+  - {slug: bitv_2_0, quelle: data/items/bitv_2_0/BJNR184300011.xml, file: gii/2026-04-01/bitv_2_0.xml, sha256: bbfd350866573f10b98b291701d59343a23e507d3f89dabbdcfd9670c501ba51}
+  - {slug: ebpg, quelle: data/items/ebpg/BJNR025800008.xml, file: gii/2026-04-01/ebpg.xml, sha256: 129872848fcf6a94cb8b3928bded6e74b677ca2d8d9892deb1952db4e69c1050}
+  - {slug: envkg_2012, quelle: data/items/envkg_2012/BJNR107010012.xml, file: gii/2026-04-01/envkg_2012.xml, sha256: 3dc1105a843e9e4487187376f82183498332f89df37ec9d0cc7429c00b200a5b}
+  - {slug: gewo, quelle: data/items/gewo/BJNR002450869.xml, file: gii/2026-04-01/gewo.xml, sha256: 0bc2f55597967be63fc5321599dbe2623566289b2433a13a62b70f7289476944}
+  - {slug: gwb, quelle: data/items/gwb/BJNR252110998.xml, file: gii/2026-04-01/gwb.xml, sha256: 3666380db83ec1040a56a1e2ee14458f639d19eb2d836dff1f10994bb3669e62}
+  - {slug: hwo, quelle: data/items/hwo/BJNR014110953.xml, file: gii/2026-04-01/hwo.xml, sha256: b72a8e44013ac00423e6798b0e77dd7d44ff7927303dc68ff7eeb299046e0091}
+  - {slug: khv, quelle: data/items/khv/BJNR265000002.xml, file: gii/2026-04-01/khv.xml, sha256: 8f94842f6ec709bfd530b9e009bc45f654912fc7c0f51bf080c099e63a9a928c}
+  - {slug: m_g_2021, quelle: data/items/m_g_2021/BJNR172310021.xml, file: gii/2026-04-01/m_g_2021.xml, sha256: 51c6d2545167fe6d09d3ab63e055187c0614a7a5b3e96bacbea7b04342b10015}
+  - {slug: partg, quelle: data/items/partg/BJNR007730967.xml, file: gii/2026-04-01/partg.xml, sha256: 0edcb7901b0d8d389193f4739465a9b1f605efe5d6f6f93026fb1fcb1e18d326}
+  - {slug: uag, quelle: data/items/uag/BJNR159100995.xml, file: gii/2026-04-01/uag.xml, sha256: c61159ac078918ef122b9ac2ce02689daa6c33fe4c53f74574e93d74f605a72f}
+  - {slug: uklag, quelle: data/items/uklag/BJNR317300001.xml, file: gii/2026-04-01/uklag.xml, sha256: b6df7040760d9e9d6d81d5f3eb888a7f7ee43086b7de167e1ff247ade2432229}
+  - {slug: woeigg, quelle: data/items/woeigg/BJNR001750951.xml, file: gii/2026-04-01/woeigg.xml, sha256: c58090d4ed5a19ea8610a7cef4a36e1e38ce63e0d3b2ea0925e97eb22ef71565}
+"2026-04-07":
+  commit: 55a2bc7d1ace174033134e47e6c7552185483311
+  gesetze:
+"2026-04-14":
+  commit: 290b534fdf01bb3002a0f62e4d206d08dc28347b
+  gesetze:
+  - {slug: energiestg, quelle: data/items/energiestg/BJNR153410006.xml, file: gii/2026-04-14/energiestg.xml, sha256: ae18b5753aaa34ecdebb4295325ae298632defa5f038827c21eb2b9218320be9}
+  - {slug: energiestv, quelle: data/items/energiestv/BJNR175310006.xml, file: gii/2026-04-14/energiestv.xml, sha256: a793bb2804d177d0f6820fa388c8980e22ca1aecc1295b2377fe214003a916df}
+"2026-04-15":
+  commit: 5932b8cbfb1a2437daf4c6d4a8a9a5bd51fb8b7f
+  gesetze:
+  - {slug: alkopopstg, quelle: data/items/alkopopstg/BJNR185710004.xml, file: gii/2026-04-15/alkopopstg.xml, sha256: 7d2d2bc324d5a4c9008927d4e992ba4d1be7e5ca97d4e742d472b0ffc21fd61d}
+  - {slug: alkstg, quelle: data/items/alkstg/BJNR165100013.xml, file: gii/2026-04-15/alkstg.xml, sha256: 0682355c33e6f8fc73f1b37f72407cb74fcf211bc1b63a29287a02e08a83dbca}
+  - {slug: bgebg, quelle: data/items/bgebg/BJNR315410013.xml, file: gii/2026-04-15/bgebg.xml, sha256: e51ae31649a2a6e1c78abf08d35b64398ae0b1bfc16276fd3c91252a95913616}
+  - {slug: btmg_1981, quelle: data/items/btmg_1981/BJNR106810981.xml, file: gii/2026-04-15/btmg_1981.xml, sha256: 252f80bc5d3c5ab9b0c42199e7d6a2ab2580d03f1b2df0ccdfb28e6d4338f07c}
+  - {slug: ewkfondsg, quelle: data/items/ewkfondsg/BJNR07C0B0023.xml, file: gii/2026-04-15/ewkfondsg.xml, sha256: b1b58b5c298b34f43ea9147b099a6369103c8186976a0976ccbad169e183849a}
+  - {slug: ewkverbotsv, quelle: data/items/ewkverbotsv/BJNR009500021.xml, file: gii/2026-04-15/ewkverbotsv.xml, sha256: 72288adcec8937ce80cb78f7f802dffdb9e0b11c98e69c3248672e42dddb0d87}
+  - {slug: gewabfv_2017, quelle: data/items/gewabfv_2017/BJNR089600017.xml, file: gii/2026-04-15/gewabfv_2017.xml, sha256: 3c149de7cc3c317c7f9f3dc2073dc116e117de63e284502555cdbbbe45d6ef92}
+  - {slug: gewo, quelle: data/items/gewo/BJNR002450869.xml, file: gii/2026-04-15/gewo.xml, sha256: 0bc2f55597967be63fc5321599dbe2623566289b2433a13a62b70f7289476944}
+  - {slug: gwb, quelle: data/items/gwb/BJNR252110998.xml, file: gii/2026-04-15/gwb.xml, sha256: 14a359560500efd802d37cd34738d0cf0d5c3c8bf8d6fd365d0605e54374362b}
+  - {slug: krwg, quelle: data/items/krwg/BJNR021210012.xml, file: gii/2026-04-15/krwg.xml, sha256: 52d50cb43a2cdf608f9d7365133d71b5b9f7f6a0ed8a84acdd8005188048d261}
+  - {slug: owig_1968, quelle: data/items/owig_1968/BJNR004810968.xml, file: gii/2026-04-15/owig_1968.xml, sha256: 5892ae6c60c9c6b8bd8ff5fa72fab606464881dda3e92bb7705a637d146f1570}
+  - {slug: pangv_2022, quelle: data/items/pangv_2022/BJNR492110021.xml, file: gii/2026-04-15/pangv_2022.xml, sha256: 0c8e2ad55578795ba1e1085e63b62c191866c3611a1c90719fa2df7d497261cf}
+  - {slug: stgb, quelle: data/items/stgb/BJNR001270871.xml, file: gii/2026-04-15/stgb.xml, sha256: 7103248e3be0f6084fabcc8853cb6cff6dfcca4a7dcf214eb8bca5e930c753ae}
+  - {slug: uag, quelle: data/items/uag/BJNR159100995.xml, file: gii/2026-04-15/uag.xml, sha256: c61159ac078918ef122b9ac2ce02689daa6c33fe4c53f74574e93d74f605a72f}
+  - {slug: ustatg_2005, quelle: data/items/ustatg_2005/BJNR244610005.xml, file: gii/2026-04-15/ustatg_2005.xml, sha256: 07784a7643720ae9db50cbc8f965ff62ab2bf64fe23cb5de03d10aaf35daa3af}
+  - {slug: verpackg, quelle: data/items/verpackg/BJNR223410017.xml, file: gii/2026-04-15/verpackg.xml, sha256: 46104437a1fb21c9c96bfe2216bc976ac5aad16c9bd968b29280aad19f8cc3e2}
+  - {slug: vwvfg, quelle: data/items/vwvfg/BJNR012530976.xml, file: gii/2026-04-15/vwvfg.xml, sha256: e6ec383f76d965aa406cc042798cdd5e079bf9713b8c8511a1bca06a5d543d94}
+  - {slug: zpo, quelle: data/items/zpo/BJNR005330950.xml, file: gii/2026-04-15/zpo.xml, sha256: e7adbd6702750d989aba79078180279bc9ab4783fc0337ff8b88639d27c70654}
+"2026-04-16":
+  commit: fdf82c49230cdd28a8d21424c4f411f48b88ba71
+  gesetze:
+  - {slug: gg, quelle: data/items/gg/BJNR000010949.xml, file: gii/2026-04-16/gg.xml, sha256: fcbd5702a433146924abf619fef5be855b77d88c976c231b69e3934f4d817b50}
+"2026-04-21":
+  commit: c3e67cb0d4dba4dede5ec3f6e092e43c35be7a10
+  gesetze:
+  - {slug: stgb, quelle: data/items/stgb/BJNR001270871.xml, file: gii/2026-04-21/stgb.xml, sha256: 7103248e3be0f6084fabcc8853cb6cff6dfcca4a7dcf214eb8bca5e930c753ae}
+  - {slug: stpo, quelle: data/items/stpo/BJNR006290950.xml, file: gii/2026-04-21/stpo.xml, sha256: ee3b9d8939b44fa103e30112f79a2f3fc2a89bf26083832b93c3fc793296eb3e}
+"2026-05-04":
+  commit: 55ed9a91867f0dcc14ea5abdf19027f04909a220
+  gesetze:
+  - {slug: luftvstg, quelle: data/items/luftvstg/BJNR188510010.xml, file: gii/2026-05-04/luftvstg.xml, sha256: aad9f0301285d30fc91610716106cf809b794fb0fce60886fc19433a2c7db922}
+"2026-05-05":
+  commit: 5a6813990c0c6f6c81185a31b18f3a9588cd79e4
+  gesetze:
+  - {slug: estg, quelle: data/items/estg/BJNR010050934.xml, file: gii/2026-05-05/estg.xml, sha256: 21444d428ec4e4d1dc7af50b5febb4e3ae4622438a855be77b855d8f84c4ba95}
+"2026-05-06":
+  commit: 1256140d8a03d0c9e602eda2b9fbe6fd74e10888
+  gesetze:
+  - {slug: stgb, quelle: data/items/stgb/BJNR001270871.xml, file: gii/2026-05-06/stgb.xml, sha256: b42506781b5866b66f9a6c707bc540672430e8d467762109e2e40e5028c9abc3}
+"2026-05-11":
+  commit: 62fe956fb2fd07de57b1fb885f273a52b4214678
+  gesetze:
+  - {slug: ao_1977, quelle: data/items/ao_1977/BJNR006130976.xml, file: gii/2026-05-11/ao_1977.xml, sha256: 4259395b6d316def806334d915c566a2673ac01fe8656aba98e6ddc7ae5205e5}
+  - {slug: estg, quelle: data/items/estg/BJNR010050934.xml, file: gii/2026-05-11/estg.xml, sha256: 26534d7376d2f085626f890de4226c9bac8d4de2ec3b01893c22d84c0b74803f}
+  - {slug: pangv_2022, quelle: data/items/pangv_2022/BJNR492110021.xml, file: gii/2026-05-11/pangv_2022.xml, sha256: f70b473852f3c0d67dd3ff1c57db110af9840707a2b138d21bcb6366c52e6710}
+  - {slug: sgb_10, quelle: data/items/sgb_10/BJNR114690980.xml, file: gii/2026-05-11/sgb_10.xml, sha256: edf77167043269da6e3b26764aeb375190ccf7290d07ca83d51519e8e1da1b9b}
+  - {slug: sgb_11, quelle: data/items/sgb_11/BJNR101500994.xml, file: gii/2026-05-11/sgb_11.xml, sha256: 751d6b7ce0be27934ee9364ddca5f5dbec61b6a48194f02bbc403c88eb50474a}
+  - {slug: sgb_6, quelle: data/items/sgb_6/BJNR122610989.xml, file: gii/2026-05-11/sgb_6.xml, sha256: cbf71237b6a2bfc5755d9ea5177140a7b68174691a334928b3a2cb3d8090feb0}
+  - {slug: ststatg_1995, quelle: data/items/ststatg_1995/BJNR140900995.xml, file: gii/2026-05-11/ststatg_1995.xml, sha256: 29b46d02685466b46dcb4c89584dcf234223fdebb4a4de6f3983c35e8009fd01}
+  - {slug: zpo, quelle: data/items/zpo/BJNR005330950.xml, file: gii/2026-05-11/zpo.xml, sha256: bd1b24c94390d129c598185085b2ccacd6d2bef081ed4beb02088e106c02c8fb}
+"2026-05-13":
+  commit: 47c6b00f46532e93b03ee68ccc63ea132c005af9
+  gesetze:
+  - {slug: bbg_2009, quelle: data/items/bbg_2009/BJNR016010009.xml, file: gii/2026-05-13/bbg_2009.xml, sha256: ac4e58b7e65e3ff63c783ba1a6f910b3e41bf6a5921cabbe1b5a355a920333b8}
+  - {slug: bdsg_2018, quelle: data/items/bdsg_2018/BJNR209710017.xml, file: gii/2026-05-13/bdsg_2018.xml, sha256: 2d160cbf5b9899ac8d4fb1cca3b32cba2d8b463bee8462012148335f7dae79a2}
+  - {slug: bgb, quelle: data/items/bgb/BJNR001950896.xml, file: gii/2026-05-13/bgb.xml, sha256: 771a12bd44c336ffb0bfb149f75a5fa9341c73b63f2678954462aa54a6dfc0fb}
+  - {slug: bho, quelle: data/items/bho/BJNR012840969.xml, file: gii/2026-05-13/bho.xml, sha256: 934db8303a154126d0b40fa7ae02b73a462dc0613dd61570da60d1437eb341c3}
+  - {slug: dlinfov, quelle: data/items/dlinfov/BJNR026700010.xml, file: gii/2026-05-13/dlinfov.xml, sha256: c4f1bcfc6f98902066e95bfdadb5cf5f6df05d12a6a314920051acb47566ec4d}
+  - {slug: gdng, quelle: data/items/gdng/BJNR0660B0024.xml, file: gii/2026-05-13/gdng.xml, sha256: e2666a3d1cf777815502a6197e98884c167988fccaf61d7162af77d35a594ef0}
+  - {slug: gendg, quelle: data/items/gendg/BJNR252900009.xml, file: gii/2026-05-13/gendg.xml, sha256: c915e5a0c62c3a1a3800381e309c9218b8687450018361026e7887c3d8eafdf8}
+  - {slug: sgb_5, quelle: data/items/sgb_5/BJNR024820988.xml, file: gii/2026-05-13/sgb_5.xml, sha256: 9b629adbb9b166d84dc08d207b8edbc8064c2b244e8396f46b4e0914e6205fdf}
+  - {slug: strlschg, quelle: data/items/strlschg/BJNR196610017.xml, file: gii/2026-05-13/strlschg.xml, sha256: 7b2fe34df499e40f6117480f06a51e9a22f8f564bf1969079cdcdb0c7fa71b86}
+  - {slug: vvg_2008, quelle: data/items/vvg_2008/BJNR263110007.xml, file: gii/2026-05-13/vvg_2008.xml, sha256: b3cc38da17eddd7c7bac6680a721f37d8aa808ca1908dee87707cc8389d96d0f}
+"2026-05-19":
+  commit: 399e40e9964db353132607f1697c5a03609f6636
+  gesetze:
+  - {slug: abgg, quelle: data/items/abgg/BJNR102970977.xml, file: gii/2026-05-19/abgg.xml, sha256: c40ab768a2e85cdc31efac0b77f8368fcb652db73bd0d918fecdd05ca7fb0eb3}
+  - {slug: euabgg, quelle: data/items/euabgg/BJNR004130979.xml, file: gii/2026-05-19/euabgg.xml, sha256: 781e0144c7adf1706ff17f3d79eca8674410182f4ba50d6ed0359fa9aae5c1d6}
+"2026-05-26":
+  commit: 11b78667a89e6419be8f2e326d1f03880dc39df7
+  gesetze:
+  - {slug: luftsig, quelle: data/items/luftsig/BJNR007810005.xml, file: gii/2026-05-26/luftsig.xml, sha256: 2ab39a9ff1bb29535f1444ba0ba7d3774e48f6868f638e7f2d7ecf02aec9ccd4}
+  - {slug: pa_g_1986, quelle: data/items/pa_g_1986/BJNR105370986.xml, file: gii/2026-05-26/pa_g_1986.xml, sha256: 549f54720a45c939e4a7484d195d07fe00f28ff1f27e824f1a4a461169782541}
+  - {slug: pauswg, quelle: data/items/pauswg/BJNR134610009.xml, file: gii/2026-05-26/pauswg.xml, sha256: 1a16ea1923e660f2db58b00f17c917615c565c3781d8dff7778c158af2a9e4fc}
+  - {slug: amg_1976, quelle: data/items/amg_1976/BJNR024480976.xml, file: gii/2026-05-26/amg_1976.xml, sha256: 38c500dc025637ef1baa4c6e504676a0fa3e7b47d085dfa6a5b12efc74685506}
+  - {slug: bpflv_1994, quelle: data/items/bpflv_1994/BJNR275010994.xml, file: gii/2026-05-26/bpflv_1994.xml, sha256: 27cbd426c9cd54c4a443d02be88d070978bda61add3ea38e24ec6a14df2f3693}
+  - {slug: khentgg, quelle: data/items/khentgg/BJNR142200002.xml, file: gii/2026-05-26/khentgg.xml, sha256: 8e8faaa9fa45b435eb7da9c82c716555bbc6b8de059ef78be10cdc843b9ad3db}
+  - {slug: khg, quelle: data/items/khg/BJNR010090972.xml, file: gii/2026-05-26/khg.xml, sha256: 796e3eef6842afacabe7b6426b5edfa2d1e4b74ebe015be3e0343a7e553c0320}
+  - {slug: kvlg_1989, quelle: data/items/kvlg_1989/BJNR025570988.xml, file: gii/2026-05-26/kvlg_1989.xml, sha256: f02d7f9a382211f45b156e8870a734348b08e3c6c97272d1b080694e4272a881}
+  - {slug: rsav, quelle: data/items/rsav/BJNR005500994.xml, file: gii/2026-05-26/rsav.xml, sha256: 7685507ea950742519de7da2868e64140a70513dae361c8943463c69fdbff802}
+  - {slug: sgb_1, quelle: data/items/sgb_1/BJNR030150975.xml, file: gii/2026-05-26/sgb_1.xml, sha256: 825c5a1c62e51190c41292e423863a21db05cf5f1caa0349f25b9ab21dde5d94}
+  - {slug: sgb_4, quelle: data/items/sgb_4/BJNR138450976.xml, file: gii/2026-05-26/sgb_4.xml, sha256: a78a241128e488427d0e9906e281f9e7c6868eb993d9c618a9f736dab2017161}
+  - {slug: sgb_5, quelle: data/items/sgb_5/BJNR024820988.xml, file: gii/2026-05-26/sgb_5.xml, sha256: 36497b9890259ca8bca6409555f43a4a9a841335cf6babd800a77578d1c15542}
+  - {slug: sgb_6, quelle: data/items/sgb_6/BJNR122610989.xml, file: gii/2026-05-26/sgb_6.xml, sha256: 728c21ed9c48f30e80e63e98270f345f82be99111dade0d6adb12ef8c68a5eba}
+  - {slug: tpg, quelle: data/items/tpg/BJNR263100997.xml, file: gii/2026-05-26/tpg.xml, sha256: 2718655e3826d5964251740b55cf4b37247bb51dff79c80f817ba519eef831d3}
+"2026-06-03":
+  commit: 5e06fffcf3fa45222a07b0e9dc3c858157ad7d91
+  gesetze:
+  - {slug: gewschg, quelle: data/items/gewschg/BJNR351310001.xml, file: gii/2026-06-03/gewschg.xml, sha256: f65765574fb64620f22c18437aec774a7ecb4c1b7e8b2f1501f6389ff64d1fa5}
+  - {slug: gvg, quelle: data/items/gvg/BJNR005130950.xml, file: gii/2026-06-03/gvg.xml, sha256: 85dd3f64e2a953df5b6fdce73e96016764a8960e7562604aea682eb12c8ab125}
+  - {slug: psychpbg, quelle: data/items/psychpbg/BJNR252900015.xml, file: gii/2026-06-03/psychpbg.xml, sha256: 5ff6f7b7ef41a7fb69f15802bc17207e942e2d6ab77a1b21587575754568bdd5}
+  - {slug: rvg, quelle: data/items/rvg/BJNR078800004.xml, file: gii/2026-06-03/rvg.xml, sha256: a1b79e2b6317941e81fc393952a13a4890ab03e65be63f43441ed673f7e06b23}
+  - {slug: stgb, quelle: data/items/stgb/BJNR001270871.xml, file: gii/2026-06-03/stgb.xml, sha256: c498d841a9a21e3557b8ad18b4cf3ad21d34f30fcb720aeae7e525c89e71b5ed}
+  - {slug: stpo, quelle: data/items/stpo/BJNR006290950.xml, file: gii/2026-06-03/stpo.xml, sha256: 17986124263793235af658bb27290cacc510d91faef8938eec339faa8f9d9d6b}
+"2026-06-08":
+  commit: cd4363c6051797d6c45106b4c74430b3e199cbbf
+  gesetze:
+  - {slug: altholzv, quelle: data/items/altholzv/BJNR330210002.xml, file: gii/2026-06-08/altholzv.xml, sha256: 6c49b84fe2d57ef39b6c82aeeb3568ef4c1599545e580ee66873d2175bfa1b4b}
+  - {slug: awg_2013, quelle: data/items/awg_2013/BJNR148210013.xml, file: gii/2026-06-08/awg_2013.xml, sha256: 351949f748baf3b81e39975f4e30573ad1c3ef84108cf1f9c364529517e65833}
+  - {slug: bbaug, quelle: data/items/bbaug/BJNR003410960.xml, file: gii/2026-06-08/bbaug.xml, sha256: 1b8505b9238dbcde15803451db762933a054761d6e61e1fde1afd7a1eb47b4c8}
+  - {slug: bgb, quelle: data/items/bgb/BJNR001950896.xml, file: gii/2026-06-08/bgb.xml, sha256: aa2ef4df730358e96bddcdab371207a9be616636883952563afcd9c0801d77b8}
+  - {slug: bimschv_1_2010, quelle: data/items/bimschv_1_2010/BJNR003800010.xml, file: gii/2026-06-08/bimschv_1_2010.xml, sha256: ce46f9bf9ebddb3954a9a3d199afdba755cafa25c3713b5eb4f9b8d5eac4667d}
+  - {slug: biost-nachv_2021, quelle: data/items/biost-nachv_2021/BJNR512610021.xml, file: gii/2026-06-08/biost-nachv_2021.xml, sha256: 3ab82569e14ab84103d43cd83a49c8686e7581b636af3cdc26308ecef0404421}
+  - {slug: bsig_2025, quelle: data/items/bsig_2025/BJNR12D0B0025.xml, file: gii/2026-06-08/bsig_2025.xml, sha256: 164bf3a704f05ec4c55861d912efb6104945070067c02525c8e422c251064dc1}
+  - {slug: co2kostaufg, quelle: data/items/co2kostaufg/BJNR215400022.xml, file: gii/2026-06-08/co2kostaufg.xml, sha256: 2fdecc616ec200186ca187c25f1e3d1ff46d4de4a8c3e69880699744daa56529}
+  - {slug: eeg_2014, quelle: data/items/eeg_2014/BJNR106610014.xml, file: gii/2026-06-08/eeg_2014.xml, sha256: 6b475e8d427c0aff111472ee6f74dc96eb628a4d2513e230bc100a0a08380c83}
+  - {slug: emog, quelle: data/items/emog/BJNR089800015.xml, file: gii/2026-06-08/emog.xml, sha256: a001673e42e6f48094c64c36c48e0cb0ee6719b964043e39d91e6538aa1edbf5}
+  - {slug: envkg_2012, quelle: data/items/envkg_2012/BJNR107010012.xml, file: gii/2026-06-08/envkg_2012.xml, sha256: 3dc1105a843e9e4487187376f82183498332f89df37ec9d0cc7429c00b200a5b}
+  - {slug: enwg_2005, quelle: data/items/enwg_2005/BJNR197010005.xml, file: gii/2026-06-08/enwg_2005.xml, sha256: 78fe2f0911b2d5ff5a141cd1533dadf80db97c1360279561d75e14c0979946a7}
+  - {slug: geig, quelle: data/items/geig/BJNR035400021.xml, file: gii/2026-06-08/geig.xml, sha256: 05143dbee70b3c9adc25d33ad046f59d86e8f42319e144e3234c7be4e86ebc79}
+  - {slug: heizkostenv, quelle: data/items/heizkostenv/BJNR002610981.xml, file: gii/2026-06-08/heizkostenv.xml, sha256: 54bc9b3b350161d66da16578bbd81917d5189a81c11507a05d89c8357732ff6e}
+  - {slug: messbg, quelle: data/items/messbg/BJNR203410016.xml, file: gii/2026-06-08/messbg.xml, sha256: 8903fa4711eceb65eef68f52d68013964d5992108aa6cbfd37461fe61c306797}
+  - {slug: nav, quelle: data/items/nav/BJNR247710006.xml, file: gii/2026-06-08/nav.xml, sha256: 640c0fc1c9a00e2dcebc2a9573db7e09bc4a072766ccf616cfe306e4974e4b89}
+  - {slug: schfhwg, quelle: data/items/schfhwg/BJNR224210008.xml, file: gii/2026-06-08/schfhwg.xml, sha256: 6f3f9cf88a0e19ec8136f88c576c87b93e42b143a66b9b55f156ff93d9e62114}
+  - {slug: stvg, quelle: data/items/stvg/BJNR004370909.xml, file: gii/2026-06-08/stvg.xml, sha256: 9ab7f33e1076fc89604b768aae1229414732f9aac0ff5975ceae79700bb51d54}
+  - {slug: vwvfg, quelle: data/items/vwvfg/BJNR012530976.xml, file: gii/2026-06-08/vwvfg.xml, sha256: e6ec383f76d965aa406cc042798cdd5e079bf9713b8c8511a1bca06a5d543d94}
+  - {slug: wpg, quelle: data/items/wpg/BJNR18A0B0023.xml, file: gii/2026-06-08/wpg.xml, sha256: 2ffd2226bc31a6441311996a1f5d25ea54edd8ac30e5d416095b9f6a62eae207}
+"2026-06-09":
+  commit: 7591a93c12d14ea12d9adecfafd82a891cd1ef8b
+  gesetze:
+  - {slug: abgg, quelle: data/items/abgg/BJNR102970977.xml, file: gii/2026-06-09/abgg.xml, sha256: c40ab768a2e85cdc31efac0b77f8368fcb652db73bd0d918fecdd05ca7fb0eb3}
+  - {slug: stag, quelle: data/items/stag/BJNR005830913.xml, file: gii/2026-06-09/stag.xml, sha256: cb1fdb6e6c4b12a28532314e557cb6dfa352bda1e06a0e7200d95ef36c8ccc05}
+  - {slug: stgb, quelle: data/items/stgb/BJNR001270871.xml, file: gii/2026-06-09/stgb.xml, sha256: c498d841a9a21e3557b8ad18b4cf3ad21d34f30fcb720aeae7e525c89e71b5ed}
+"2026-06-18":
+  commit: cbe21168c037bd2720d89adf48cbcfedab1a6c3f
+  gesetze:
+  - {slug: aa_g, quelle: data/items/aa_g/BJNR016770991.xml, file: gii/2026-06-18/aa_g.xml, sha256: 4b54ecb266bdf910b37246b409549919272e1372cf24a7c2d0ce1d45b204264d}
+  - {slug: finausglg_2005, quelle: data/items/finausglg_2005/BJNR395600001.xml, file: gii/2026-06-18/finausglg_2005.xml, sha256: 4773e8a28db0c208447ec3f680c05af2f18d6878d258010b8b9bbe05742221cf}
+"2026-07-01":
+  commit: 9795ffbcb5eb81f2a0d7fda40041ede2109f8130
+  gesetze:
+  - {slug: gvg, quelle: data/items/gvg/BJNR005130950.xml, file: gii/2026-07-01/gvg.xml, sha256: 4a6f2f553f46d0de707d2f48da7eccae5047e6ab0f41d56dfb111818e4571072}
+  - {slug: stpo, quelle: data/items/stpo/BJNR006290950.xml, file: gii/2026-07-01/stpo.xml, sha256: f05fcd675291dac57181c08fa88ef61e5d7bd1033156a46629102e3dc51db0a1}
+  - {slug: tierschg, quelle: data/items/tierschg/BJNR012770972.xml, file: gii/2026-07-01/tierschg.xml, sha256: 97f1c4bf8cf136d3e5646dfa27a911e8d8df0e7dce8729f48e4642db90b93c1c}
+"2026-08-12":
+  commit: 4992a5e30b64bb8582fbfe2e50311468fa8777e5
+  gesetze:
+  - {slug: bgb, quelle: data/items/bgb/BJNR001950896.xml, file: gii/2026-08-12/bgb.xml, sha256: ae6d60b6d10664a2ec8100086270ccc725743b2978c69fb9bf3b7837da95fcd0}
+  - {slug: btog, quelle: data/items/btog/BJNR091700021.xml, file: gii/2026-08-12/btog.xml, sha256: d24321cd37b9a91f5747f92a01f666965b73df55e03f4eeb90b9ad5a94a66bb9}
+  - {slug: famfg, quelle: data/items/famfg/BJNR258700008.xml, file: gii/2026-08-12/famfg.xml, sha256: 1fbeb63fd366a1b81c30e9fa56fb68d0ee0487b98c9f3dc5e415e0f506d005e3}
+  - {slug: stgb, quelle: data/items/stgb/BJNR001270871.xml, file: gii/2026-08-12/stgb.xml, sha256: 1f2528c072b16ab170fe1baa63100900494f06731ef096f67cb8895894a4fad0}
+  - {slug: stpo, quelle: data/items/stpo/BJNR006290950.xml, file: gii/2026-08-12/stpo.xml, sha256: 32179d28a23736f4a98b91e37ee61a37676464f836fbd6853a69a1a8ed5b4479}
+  - {slug: vbvg_2023, quelle: data/items/vbvg_2023/BJNR092500021.xml, file: gii/2026-08-12/vbvg_2023.xml, sha256: a6931069f631d27b3fd51d8db3ee693bf282e3579b2bbbfaa3d2d8a5ec26260a}
+  - {slug: waffg_2002, quelle: data/items/waffg_2002/BJNR397010002.xml, file: gii/2026-08-12/waffg_2002.xml, sha256: 4feaa2fd5aa8a7a1e60142adaaaacd125d2ac3ad5662f8f1b3eed208fc798015}
+"2026-08-13":
+  commit: c1cd06a1fe009e361c1ab8d048d11d893e34834e
+  gesetze:
+  - {slug: bmeldd_v_2_2015, quelle: data/items/bmeldd_v_2_2015/BJNR195000014.xml, file: gii/2026-08-13/bmeldd_v_2_2015.xml, sha256: 519eab141f1943e67904cfac9abc70d6a65ffebfe4a752a1a236bc2c2e0d22b4}
+  - {slug: bmg, quelle: data/items/bmg/BJNR108410013.xml, file: gii/2026-08-13/bmg.xml, sha256: e51d94875ced19542d4bff148836c509f1ca97a5c72f06d67fa506d371995c62}
+  - {slug: sgb_5, quelle: data/items/sgb_5/BJNR024820988.xml, file: gii/2026-08-13/sgb_5.xml, sha256: 6272617e28438f820a8610d94f3d1e8cb78cf15cb7661eb0832f4da50af354b3}
+  - {slug: tpg, quelle: data/items/tpg/BJNR263100997.xml, file: gii/2026-08-13/tpg.xml, sha256: a98560ccd058d47da94ac0d00529f2526416021b62feb1171e9d7dced81a587a}
+"2026-08-26":
+  commit: f181c3e58665cf5a18d582e54db9bbe84e38fa4f
+  gesetze:
+  - {slug: stgb, quelle: data/items/stgb/BJNR001270871.xml, file: gii/2026-08-26/stgb.xml, sha256: 1f2528c072b16ab170fe1baa63100900494f06731ef096f67cb8895894a4fad0}
+"2026-09-07":
+  commit: d10a279abca9dd1079ae77c8216ac621628dd574
+  gesetze:
+  - {slug: tabstg_2009, quelle: data/items/tabstg_2009/BJNR187010009.xml, file: gii/2026-09-07/tabstg_2009.xml, sha256: 37b8af85c9b0481e87248285df2de74fa7a9401c376a4761a4fcc0eaa56dc8e8}
+  - {slug: tabstv_2010, quelle: data/items/tabstv_2010/BJNR326300009.xml, file: gii/2026-09-07/tabstv_2010.xml, sha256: d67edf1351e3e7eb79bb2e960222550613413eff3805d80b3bbd847e082252cc}

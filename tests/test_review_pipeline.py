@@ -10,6 +10,7 @@ import pytest
 from backend import config, db, pipeline, review_pipeline
 from backend.analysis.reviewer import ReviewMismatch, apply
 from backend.analysis.schema import Review
+from backend.bill_inputs import ExistingSection
 
 
 @pytest.fixture()
@@ -166,16 +167,14 @@ def test_run_feeds_existing_law_only_when_the_analysis_read_it(conn, monkeypatch
     provided = []
 
     class _Context:
-        def documents(self):
-            return [law | {"pdf_hash": "neu"}]
-
-        def fed(self):
-            return [("SG", "§ 37", "2026-01-01", "§ 37 Text")]
+        def existing_sections(self):
+            return [ExistingSection("sg/__37", "SG", "§ 37", "Titel", None, "20260101",
+                                    "Wortlaut.", "geaendert", ("SG",), (), "neu")]
 
         def summary(self):
-            return {"decision": "vollstaendig"}
+            return {"references": 1}
 
-    def _provide(bill, text, budget, run_dir, attempt, entries):
+    def _provide(bill, text, run_dir, attempt, entries):
         provided.append(bill["id"])
         return _Context()
 
@@ -187,7 +186,8 @@ def test_run_feeds_existing_law_only_when_the_analysis_read_it(conn, monkeypatch
 
     calls = {c["doc"]: c for c in recorded}
     assert provided == ["1"]
-    assert calls["21/1"]["bestandsrecht"] == [("SG", "§ 37", "2026-01-01", "§ 37 Text")]
+    assert calls["21/1"]["bestandsrecht"] == [("SG", "§ 37", "2026-01-01", "§ 37 Titel\nWortlaut.")]
+    assert calls["21/1"]["trace_fields"]["bestandsrecht"]["decision"] == "vollstaendig"
     assert calls["21/2"]["bestandsrecht"] is None
     assert _records(runs_dir)["21-1"]["notes"] == ["Bestandsrecht weicht von dem der Analyse ab"]
 
@@ -214,6 +214,13 @@ def test_a_failed_bill_is_logged_and_the_run_continues(conn, monkeypatch, runs_d
     assert [(e["phase"], e["attempt"]) for e in errors] == [("review", 1), ("review", 2)]
 
 
+def test_run_unknown_bill_stops_before_any_call(conn, monkeypatch):
+    _store(conn, "1", [_finding()])
+    calls = _patch_review(monkeypatch)
+    assert review_pipeline.run(conn, bills=["21/9"]) == pipeline.EXIT_UNKNOWN_BILL
+    assert calls == []
+
+
 def test_run_fails_when_every_review_fails(conn, monkeypatch):
     _store(conn, "1", [_finding()])
     _patch_review(monkeypatch, fail_on={"21/1"})
@@ -222,7 +229,7 @@ def test_run_fails_when_every_review_fails(conn, monkeypatch):
 
 def test_oversize_input_is_skipped(conn, monkeypatch):
     _store(conn, "1", [_finding()])
-    monkeypatch.setattr(review_pipeline.analyzer, "MAX_INPUT_CHARS", 10)
+    monkeypatch.setattr(review_pipeline.global_analysis, "MAX_INPUT_CHARS", 10)
     calls = _patch_review(monkeypatch)
     assert review_pipeline.run(conn) == 0
     assert calls == []

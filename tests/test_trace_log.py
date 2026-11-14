@@ -8,6 +8,8 @@ call's input is in it verbatim, and a raising call still produces a readable
 file.
 """
 
+from types import SimpleNamespace
+
 import pytest
 
 from backend import tracelog
@@ -231,4 +233,27 @@ def test_traced_writes_header_stream_and_footer(tmp_path):
 def test_traced_without_a_path_writes_nothing(tmp_path):
     with tracelog.traced(None, {"doc": "21/1"}) as on_message:
         on_message(AssistantMessage([TextBlock(text="{}")]))
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_trace_set_names_each_call_of_an_attempt(tmp_path):
+    traces = tracelog.TraceSet(tmp_path, "21-1234", {"doc": "21/1234"})
+    assert traces.path() == tmp_path / "21-1234.jsonl"
+    assert traces.path("batch", "art1") == tmp_path / "21-1234.batch-art1.jsonl"
+    assert traces.path("combining") == tmp_path / "21-1234.combining.jsonl"
+    retry = tracelog.TraceSet(tmp_path, "21-1234.attempt-2")
+    assert retry.path("batch", "art1") == tmp_path / "21-1234.attempt-2.batch-art1.jsonl"
+
+    with traces.call("batch", "art1", {"batch": "art1", "doc": "über"}) as on_message:
+        on_message(SimpleNamespace(content="x"))
+    header, messages, footer = tracelog.read(tmp_path / "21-1234.batch-art1.jsonl")
+    assert (header["doc"], header["batch"]) == ("über", "art1")  # the call's fields win
+    assert len(messages) == 1 and footer["ok"] is True
+
+
+def test_a_trace_set_without_a_directory_traces_nothing(tmp_path):
+    traces = tracelog.TraceSet(None, "21-1234")
+    assert traces.path() is None and traces.path("batch", "x") is None
+    with traces.call(fields={"doc": "21/1234"}) as on_message:
+        on_message(SimpleNamespace(content="x"))
     assert list(tmp_path.iterdir()) == []

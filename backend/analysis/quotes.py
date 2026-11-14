@@ -12,7 +12,8 @@ document spells it.
 """
 
 import re
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
+from collections.abc import Sequence
 
 from backend.text import squash, squash_with_index
 
@@ -72,13 +73,17 @@ def _location(doc: Document, pos: int, length: int) -> dict:
     }
 
 
-def locate(quote: str | None, documents: list[Document]) -> dict | None:
+def locate(quote: str | None, documents: list[Document],
+           within: Sequence[tuple[str, int, int]] = ()) -> dict | None:
     """Where ``quote`` stands in ``documents``, or ``None``.
 
     Returns ``document_id``, ``page`` (1-based page of the PDF the match starts
     on) and the excerpt as ``before`` / ``match`` / ``after`` in the document's
-    own wording. The first occurrence in the first document wins; a whole
-    match anywhere beats a match on the quote's head.
+    own wording. A match inside ``within`` — ``(document_id, start, end)``
+    ranges of the text the finding was written on, in order of preference —
+    beats one elsewhere (the same sentence often stands in several parallel
+    laws); else the first occurrence in the first document wins. A whole match
+    beats a match on the quote's head.
     """
     needle = squash(quote or "")
     if len(needle) < MIN_QUOTE_CHARS:
@@ -86,7 +91,14 @@ def locate(quote: str | None, documents: list[Document]) -> dict | None:
     needles = [needle]
     if len(needle) >= _HEAD_MIN_QUOTE_CHARS:
         needles.append(needle[:_HEAD_CHARS])
+    by_id = {doc.document_id: doc for doc in documents}
     for candidate in needles:
+        for document_id, start, end in within:
+            if (doc := by_id.get(document_id)) is None:
+                continue
+            pos = doc.squashed.find(candidate, bisect_left(doc.index, start), bisect_left(doc.index, end))
+            if pos >= 0:
+                return _location(doc, pos, len(candidate))
         for doc in documents:
             pos = doc.squashed.find(candidate)
             if pos >= 0:

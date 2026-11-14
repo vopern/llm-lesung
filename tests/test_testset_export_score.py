@@ -1,13 +1,12 @@
 """The test-set exporter and the anchor scorer (offline, no Claude).
 
 The scorer turns positions into a verdict that gets compared across runs, so the
-tests sit on the cuts: overlap versus near versus miss, a quote that is only
-placeable by its longest run, and a document no run covers.
+tests sit on the cuts: overlap versus near versus miss, and a quote that is only
+placeable by its longest run.
 """
 
 import hashlib
 
-from backend import db
 from eval.testset import export, lint, score
 from tests.test_testset_lint import _case
 
@@ -63,61 +62,6 @@ def test_negative_is_touched_not_counted(tmp_path):
                    forbidden_claim="Streichung sei verfassungswidrig")
     assert (row["verdict"], row["category_match"]) == ("touched", None)
     assert _verdict(tmp_path, [], anchor=None)["verdict"] == "unanchored"
-
-
-def test_score_marks_documents_without_run_and_summarizes(tmp_path):
-    case = _doc(tmp_path)
-    runs = {("lektor", "21/537"): [{"label": "a", "findings": [_finding("§ 10 Absatz 3")]},
-                                   {"label": "b", "findings": [_finding("in Kraft")]}]}
-    rows = score.score([case], runs, tmp_path, near=100)
-    assert [(r["run"], r["verdict"]) for r in rows] == [("a", "hit"), ("b", "miss")]
-    assert score.score([case], {}, tmp_path)[0]["verdict"] == "not_run"
-    summary = score.summarize(rows)["dev"]["all"]
-    assert (summary["scorable"], summary["strict"]) == (2, 0.5)
-
-
-def test_case_is_repaired_only_on_a_run_that_read_its_beschlussempfehlung(tmp_path):
-    case = _doc(tmp_path, repaired_by="21/900")
-    runs = {("lektor", "21/537"): [
-        {"label": "read", "beschlussempfehlungen": ["21/900"], "findings": [_finding("in Kraft")]},
-        {"label": "other", "beschlussempfehlungen": ["21/901"], "findings": []},
-        {"label": "draft", "findings": []}]}
-    rows = score.score([case], runs, tmp_path, near=100)
-    assert [(r["run"], r["kind"], r["verdict"]) for r in rows] == [
-        ("read", score.REPAIRED, "clear"), ("other", "positiv", "miss"),
-        ("draft", "positiv", "miss")]
-    summary = score.summarize(rows)["dev"]
-    assert summary[score.REPAIRED]["all"]["precision"] == 1.0
-    assert summary["all"]["counts"] == {"miss": 2}
-
-
-def test_introduced_case_applies_only_to_a_run_that_read_its_beschlussempfehlung(tmp_path):
-    (tmp_path / "beschlussempfehlung").mkdir()
-    (tmp_path / "beschlussempfehlung" / "21-900.txt").write_text(
-        "In Absatz 9 Satz 14 wird das Wort Frist gestrichen.", encoding="utf-8")
-    case = _doc(tmp_path, introduced_by="21/900", anchor="In Absatz 9 Satz 14")
-    manifest = {"21/537": {"beschlussempfehlungen": [
-        {"doc": "21/900", "file": "beschlussempfehlung/21-900.txt", "sha256": "x"}]}}
-    runs = {("lektor", "21/537"): [
-        {"label": "read", "beschlussempfehlungen": ["21/900"],
-         "findings": [_finding("Absatz 9 Satz 14 wird das Wort")]},
-        {"label": "draft", "findings": [_finding("Absatz 9 Satz 14 wird das Wort")]}]}
-    rows = score.score([case], runs, tmp_path, near=100, manifest=manifest)
-    assert [(r["run"], r["verdict"]) for r in rows] == [("read", "hit")]
-
-
-def test_db_runs_lists_the_beschlussempfehlungen_an_analysis_read():
-    conn = db.connect(":memory:")
-    db.init_db(conn)
-    for bill_id, documents in (("1", [{"typ": "gesetzentwurf", "dokumentnummer": "21/537"},
-                                      {"typ": "beschlussempfehlung", "dokumentnummer": "21/900"}]),
-                               ("2", [])):
-        db.upsert_bill(conn, {"id": bill_id, "dokumentnummer": f"21/53{6 + int(bill_id)}",
-                              "wahlperiode": 21, "titel": "t", "pdf_url": "u"})
-        db.store_analysis(conn, bill_id, "niedrig", "s", "v7", "m", documents, [])
-    runs = score.db_runs(conn, {"21/537", "21/538"})
-    assert runs[("lektor", "21/537")][0]["beschlussempfehlungen"] == ["21/900"]
-    assert runs[("lektor", "21/538")][0]["beschlussempfehlungen"] == []
 
 
 def test_export_groups_cases_into_one_sample_per_document(tmp_path):

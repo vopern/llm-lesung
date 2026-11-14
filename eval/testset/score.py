@@ -28,25 +28,14 @@ Per case:
 ``unanchored``  the case has no anchor, so nothing can be located.
 ``not_run``     no run covers the document.
 
-The stored Lektor analyses are scored here, against the pinned texts rather
-than whatever the pipeline read, so a quote from a different revision shows up
-as ``unlocated``. A case whose repairing Beschlussempfehlung the stored analysis
-read is scored as repaired. Eval harness runs are scored by ``eval.harness report``:
-
-    uv run python -m eval.testset score db
+Eval harness runs are scored with these verdicts by ``eval.harness report``.
 """
 
-import argparse
-import json
-import sqlite3
 from collections import Counter
-from pathlib import Path
 
-from backend import db
 from eval.quotecheck import longest_run, squash
 
 from . import config
-from .lint import FILES, TEXTS, anchor_file, documents, load, load_manifest
 
 POSITIVE = ["hit", "near", "miss", "unanchored", "not_run"]
 NEGATIVE = ["touched", "clear", "fired", "quiet", "unanchored", "not_run"]
@@ -136,39 +125,6 @@ def score_case(case: dict, findings: list[dict], squashed: str,
     return row
 
 
-def score(cases: list[dict], runs: dict[tuple[str, str], list[dict]],
-          texts: Path = TEXTS, near: int = config.NEAR_CHARS,
-          manifest: dict[str, dict] | None = None) -> list[dict]:
-    """One row per case per run; ``runs`` maps ``(suite, doc)`` to its runs.
-
-    A run's optional ``beschlussempfehlungen`` names the ones it read: a case
-    whose ``repaired_by`` is among them is scored as repaired (``behoben``); a
-    case whose ``introduced_by`` is among them is scored against that text, and
-    is left out of a run that did not read it (the defect is not in its input).
-    """
-    rows = []
-    for (suite, file), group in documents(cases).items():
-        doc_runs = runs.get((suite, group[0]["doc"]), [])
-        if not doc_runs:
-            rows += [{"id": c["id"], "kind": c["kind"], "split": c["split"],
-                      "requires_context": c["requires_context"],
-                      "expected_category": c["expected_category"],
-                      "verdict": "not_run", "run": None} for c in group]
-            continue
-        squashed = squash((texts / file).read_text(encoding="utf-8"))
-        for run in doc_runs:
-            read = set(run.get("beschlussempfehlungen", ()))
-            for c in group:
-                text = squashed
-                if c.get("introduced_by") is not None:
-                    if manifest is None or c["introduced_by"] not in read:
-                        continue
-                    text = squash((texts / anchor_file(c, manifest)).read_text(encoding="utf-8"))
-                case = c | {"kind": REPAIRED} if c.get("repaired_by") in read else c
-                rows.append(score_case(case, run["findings"], text, near) | {"run": run["label"]})
-    return rows
-
-
 def repaired_summary(rows: list[dict]) -> dict:
     """Repaired cases: how many the run left alone.
 
@@ -220,71 +176,5 @@ def summarize(rows: list[dict]) -> dict:
     return out
 
 
-def db_runs(conn: sqlite3.Connection, docs: set[str]) -> dict[tuple[str, str], list[dict]]:
-    """The current analysis of every Lektor document that has one, with the
-    Beschlussempfehlungen it read."""
-    runs: dict[tuple[str, str], list[dict]] = {}
-    bills = conn.execute(
-        "SELECT b.id, b.dokumentnummer, a.id AS analysis_id, a.prompt_version, a.model, "
-        "a.analysis_documents FROM bills b JOIN analyses a ON a.id = b.analysis_id "
-        "ORDER BY a.analyzed_at").fetchall()
-    for bill in bills:
-        if bill["dokumentnummer"] not in docs:
-            continue
-        findings = [dict(f) for f in conn.execute(
-            "SELECT category, title, quote FROM findings WHERE analysis_id = ? ORDER BY id",
-            (bill["analysis_id"],))]
-        # Ordered by analysis time, so a re-analysed Drucksache keeps its latest.
-        runs[("lektor", bill["dokumentnummer"])] = [{
-            "label": bill["dokumentnummer"], "prompt_version": bill["prompt_version"],
-            "model": bill["model"], "findings": findings,
-            "beschlussempfehlungen": [d["dokumentnummer"]
-                                      for d in json.loads(bill["analysis_documents"] or "[]")
-                                      if d.get("typ") == "beschlussempfehlung"]}]
-    return runs
-
-
 def _pct(x: float | None) -> str:
     return "  –  " if x is None else f"{x:5.0%}"
-
-
-def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(
-        prog="python -m eval.testset score",
-        description="Passage recall against the anchors. Offline, free.",
-    )
-    parser.add_argument("source", choices=["db"])
-    parser.add_argument("--near", type=int, default=config.NEAR_CHARS)
-    args = parser.parse_args(argv)
-
-    cases = [c for path in FILES["lektor"] for c in load(path)]
-    conn = db.connect()
-    db.init_db(conn)
-    runs = db_runs(conn, {c["doc"] for c in cases})
-
-    rows = score(cases, runs, near=args.near, manifest=load_manifest())
-    summary = summarize(rows)
-    versions = Counter(r["prompt_version"] for rs in runs.values() for r in rs)
-    result = {"source": args.source, "near_chars": args.near, "prompt_versions": dict(versions),
-              "summary": summary, "rows": rows}
-    path = config.score_path(args.source)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    print(f"prompt versions: {dict(versions)}")
-    for split, entry in summary.items():
-        for context in ("all", "none", "context"):
-            e = entry[context]
-            counts = " ".join(f"{v}={e['counts'].get(v, 0)}" for v in POSITIVE)
-            print(f"{split:8} positives {context:8} {counts}  strict {_pct(e['strict'])}"
-                  f"  lenient {_pct(e['lenient'])}  category {e['category_match']}")
-        counts = " ".join(f"{v}={entry['negatives'].get(v, 0)}" for v in NEGATIVE)
-        print(f"{split:8} negatives          {counts}")
-        for context in ("all", "none", "context"):
-            e = entry.get(REPAIRED, {}).get(context)
-            if e:
-                counts = " ".join(f"{v}={e['counts'].get(v, 0)}" for v in ("clear", "touched"))
-                print(f"{split:8} {REPAIRED:9} {context:8} {counts}  precision "
-                      f"{_pct(e['precision'])}  same category {e['touched_same_category']}")
-    print(f"-> {path}")
-    return 0

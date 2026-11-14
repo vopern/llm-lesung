@@ -337,6 +337,8 @@ def test_bill_ids_newest_first(conn):
     db.upsert_bill(conn, _bill("3", aktualisiert="2026-02-01T00:00:00"))
     assert db.bill_ids(conn) == ["2", "3", "1"]
     assert db.bill_ids(conn) == [r["id"] for r in db.list_bills(conn)[0]]
+    assert db.bill_ids(conn, ["21/1", "21/2", "21/9"]) == ["2", "1"]
+    assert db.dokumentnummern(conn) == {"21/1", "21/2", "21/3"}
 
 
 def test_cascade_delete_findings(conn):

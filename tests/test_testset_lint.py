@@ -106,7 +106,7 @@ def test_manifest_entry_holds_only_titel_gesetzentwurf_and_optional_inputs(tmp_p
     assert lint.check_manifest({"21/537": entry}, [case], tmp_path) == []
     assert lint.check_manifest({"21/537": entry | {"sections": [[0, 5]]}}, [case], tmp_path) == [
         "inputs.yaml: 21/537 must hold titel and gesetzentwurf, "
-        "optionally beschlussempfehlungen and bestandsrecht"]
+        "optionally beschlussempfehlungen, bestandsrecht and gii_archiv"]
 
 
 def test_split_is_dev_or_test(tmp_path):

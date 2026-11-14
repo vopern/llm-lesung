@@ -20,7 +20,8 @@ DIP API + Drucksachen-PDFs  →  pipeline (Claude)  →  SQLite  →  FastAPI  �
 
 - **Pipeline** (`backend/pipeline.py`) — a batch CLI: fetch bill metadata from the Bundestag
   DIP API, download the Drucksache PDF, extract text with `pypdf`, analyze with Claude
-  (one structured call per bill), derive the bill risk, and store findings in SQLite.
+  (one structured call per bill; a bill too long for one call in logical batches plus a
+  combining call), derive the bill risk, and store findings in SQLite.
 - **Adversarial pass** (`backend/redteam_pipeline.py`) — a second batch CLI over the stored
   bills: asks what a bad-faith actor gets out of each draft as written and stores the
   exploits beside the findings. It never changes a bill's findings or risk.
@@ -92,26 +93,47 @@ uv run python -m backend.pipeline --limit 5
 
 Flags:
 
-- `--limit N` — analyze at most N bills, newest first; bills skipped as unchanged or oversize don't count (default: all).
+- `--limit N` — analyze at most N bills, newest first; bills skipped as unchanged or too long don't count (default: all).
 - `--force` — re-analyze every bill even if it appears unchanged.
+- `--outdated-prompt` — also re-analyze bills analyzed with an older prompt version, newest
+  first, within `--limit` (`make pipeline LIMIT=20 OUTDATED_PROMPT=on`).
 - `--skip-analysis` — stop after metadata + status refresh (no PDF download, no Claude call).
 - `--bestandsrecht` / `--no-bestandsrecht` — feed the existing law or not, overriding
   `BESTANDSRECHT_CONTEXT` (`make pipeline BESTANDSRECHT=on`).
+- `--pipeline auto|global|batched` — pick the analysis by size (default) or force one,
+  overriding `LEKTOR_PIPELINE`.
+- `--batched` / `--no-batched` — whether `auto` analyzes long bills in batches, overriding
+  `BATCHED_ANALYSIS` (`make pipeline BATCHED=off`).
+- `--bill 21/1234` — process only this Drucksache (also `21-1234` or `1234`); repeatable or
+  comma-separated (`make pipeline BILL=21/1234`). Bills not named are left alone; the named ones
+  are still analyzed only when due, so add `--force` to re-analyze. A number DIP does not list
+  stops the run with exit code 2. The same flag works for the adversarial pass and the reviewer.
 
 Each analysis reads the Gesetzentwurf together with its Beschlussempfehlungen (the committee
 recommendations), so findings describe the draft as amended in committee. Inputs are never
-truncated: a bill whose documents sum to more than 1M characters is skipped and logged.
+truncated. Up to 1M characters of documents, one Claude call reads the whole bill. Longer bills,
+up to `BATCHED_MAX_CHARS` (4M), go to the batched analysis: each document is parsed into its
+structure, the bill is cut into logical batches (Artikel with their Begründung and committee
+version, the general parts), every character lands in a batch, one Claude call reads each batch,
+and a final combining call sees all their findings — no document text — withdraws duplicates
+and unfounded ones, ranks the rest by impact with severities aligned across batches, keeps
+the first `COMBINING_MAX_FINDINGS` (10), or `COMBINING_MIN_SHARE` (55 %) of the findings if that is more, and writes the bill's summary. A failed batch fails the bill's attempt.
+Longer bills — the federal budget bills, over 9M characters — are skipped and logged. Each
+batched bill writes `batches/<doc>.json` to the run folder: the batches, each call's outcome
+and what combining withdrew.
 
 With the Bestandsrecht context on, the analysis also reads the existing §§ the draft amends or
 cites, after the Beschlussempfehlungen: a cheap model call (`BESTANDSRECHT_MODEL`, a few cents)
 lists them, gesetze-im-internet.de supplies their text, and both are frozen per bill under
-`data/gii/frozen/`. They get the characters the documents leave of the 1M; over that only the
-amended §§ are fed, and if those do not fit either, the bill is analyzed without them. Each run
+`data/gii/frozen/`. In one call they get the characters the documents leave of the 1M; over
+that only the amended §§ are fed, and if those do not fit either, the bill is analyzed without
+them. In a batched analysis each batch carries the §§ its part amends or cites. Each run
 logs the decision, and `bestandsrecht/<doc>.json` in the run folder lists what was selected,
 resolved and fed. The extra input raises the cost of each bill it applies to.
 
-Re-runs are idempotent: a bill is analyzed again only when its documents or the prompt version
-changed, and a failed analysis is retried on the next run. Switching the Bestandsrecht context
+Re-runs are idempotent: a bill is analyzed again only when its documents changed, and a failed
+analysis is retried on the next run. A new prompt version re-analyzes nothing by itself; use
+`--outdated-prompt`. Switching the Bestandsrecht context or the analysis pipeline
 re-analyzes nothing by itself; use `--force`. Daily is plenty — the Bundestag does
 not move faster.
 
@@ -124,11 +146,13 @@ and reads only the Gesetzentwurf:
 uv run python -m backend.redteam_pipeline --limit 5
 ```
 
-- `--limit N` — red-team at most N bills whose pass is missing or outdated (default: all).
+- `--limit N` — red-team at most N due bills (default: all).
 - `--force` — red-team every bill even if its stored pass is current.
+- `--outdated-prompt` — also red-team bills whose pass ran with an older prompt version.
+- `--bill 21/1234` — red-team only this stored Drucksache when due; repeatable or comma-separated.
 
-A bill is red-teamed again only when its Gesetzentwurf changed or the adversarial prompt
-version did. The exploits are stored separately from the findings and never enter a bill's
+A bill is red-teamed again only when its Gesetzentwurf changed, or with `--outdated-prompt`
+when the adversarial prompt version did. The exploits are stored separately from the findings and never enter a bill's
 risk.
 
 ### Reviewer
@@ -143,7 +167,7 @@ uv run python -m backend.review_pipeline --limit 5 --min-severity hoch
 ```
 
 - `--limit N` — review at most N bills (one Claude call each).
-- `--bill 21/1234` — review this Drucksache only; repeatable.
+- `--bill 21/1234` — review only this stored Drucksache; repeatable or comma-separated.
 - `--min-severity hoch|mittel` — only bills with a finding at least this severe.
 
 The result goes to `data/pipeline/runs/<UTC stamp>-review/`: `reviews/21-1234.json` per bill
@@ -275,9 +299,11 @@ not the instance runs, so tear down with `make infra-down` rather than stopping 
 
 ## Cost
 
-Claude API usage is the only variable cost: roughly $0.10–0.40 per bill, about $45 for
-a full first run over the current Wahlperiode (~340 bills). After that only new or changed
-bills are analyzed — a handful per sitting week, well under $5/month. Hosting is one small
+Claude API usage is the only variable cost: roughly $0.10–0.40 per bill analyzed in one call,
+about $45 for a full first run over the current Wahlperiode (~340 bills). The bills over 1M
+characters (16 today, up to 2.5M) are analyzed in batches at about $5–8 per million characters,
+roughly $105–150 for all of them. After that only new or changed bills are analyzed — a handful
+per sitting week, well under $5/month. Hosting is one small
 EC2 instance, ~$13/month.
 
 ## License

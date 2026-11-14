@@ -1,7 +1,8 @@
 """Persist the message stream of every Claude call — including the failed ones.
 
 Used by the pipeline (``data/pipeline/runs/<stamp>/traces/``) and the eval
-harness (``data/eval/runs/<tag>/traces/``), both through ``traced``.
+harness (``data/eval/runs/<tag>/traces/``), both through ``traced``; a
+``TraceSet`` names the traces of one attempt's calls.
 
 A run record keeps only the outcome of a call; the stream of
 ``AssistantMessage``, ``ThinkingBlock``, ``ToolUseBlock`` and ``tool_result``
@@ -31,7 +32,8 @@ written one per line.
 
 import json
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -221,6 +223,29 @@ def traced(path: Path | None, fields: dict) -> Iterator[Callable[[Any], None]]:
         return
     with TraceLog(path, fields) as log:
         yield log.message
+
+
+@dataclass(frozen=True)
+class TraceSet:
+    """The traces of one attempt's calls: ``<stem>[.<kind>[-<key>]].jsonl`` under
+    ``directory`` (``21-1234.jsonl``, ``21-1234.attempt-2.batch-art1.jsonl``), each
+    headed by ``header`` and the call's own fields. ``directory`` ``None`` traces
+    nothing."""
+
+    directory: Path | None
+    stem: str
+    header: dict = field(default_factory=dict)
+
+    def path(self, kind: str | None = None, key: str | None = None) -> Path | None:
+        if self.directory is None:
+            return None
+        suffix = "" if kind is None else f".{kind}" + (f"-{key}" if key else "")
+        return self.directory / f"{self.stem}{suffix}.jsonl"
+
+    def call(self, kind: str | None = None, key: str | None = None,
+             fields: dict | None = None) -> AbstractContextManager[Callable[[Any], None]]:
+        """``traced`` for one call; ``kind`` ``None`` is a pipeline's only call."""
+        return traced(self.path(kind, key), self.header | (fields or {}))
 
 
 def read(path: Path) -> tuple[dict, list[dict], dict | None]:

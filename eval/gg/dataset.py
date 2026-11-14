@@ -4,7 +4,7 @@ Three item kinds, all with mechanically checkable ground truth:
 
 ``zitat``        citation -> verbatim Absatz (or Satz). The task as asked for.
 ``reverse``      verbatim phrase -> which Artikel. Harder, and closer to what
-                 the analyzer actually needs: recognising which citation a text belongs to.
+                 the Lektor actually needs: recognising which citation a text belongs to.
 ``nonexistent``  a citation that does not exist ("Artikel 5 Absatz 4"). The
                  only correct answer is an abstention. This is the adversarial
                  half: a model that invents a plausible Absatz here is the same

@@ -60,6 +60,10 @@ EXTRA_ARGS: dict[str, str | None] = {"strict-mcp-config": None}
 ISOLATION_ENV = {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
                  "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1"}
 
+# For a call whose message no later call repeats: the CLI's default 1-hour cache
+# write costs twice the input price and is never read back.
+NO_PROMPT_CACHE_ENV = {"DISABLE_PROMPT_CACHING": "1"}
+
 # The model name of assistant messages the CLI writes itself — usage-limit and
 # API-error notices ("You've hit your session limit · resets …"). They are not
 # model output and must never become rescue material.

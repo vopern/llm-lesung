@@ -1,34 +1,17 @@
-"""Claude-based analysis of a Gesetzentwurf (Contract 3).
+"""The Lektor's prompt: system prompt, notices, answer schema and call options.
 
-One single-turn Claude Agent SDK call per bill (``structured.run``) returns a
-``BillAnalysis`` written as plain-text JSON and validated locally, rescued when
-it does not validate. The SDK drives the bundled Claude Code CLI, so authentication uses whatever Claude Code is logged in with (a claude.ai
-subscription via ``claude login``, or ``ANTHROPIC_API_KEY`` if set). The system
-prompt is the product core: a versioned German instruction (see
-``config.PROMPT_VERSION``) that turns Claude into a systematic legal proofreader.
+A versioned German instruction (``config.PROMPT_VERSION``) that turns Claude
+into a systematic legal proofreader — the product core. Every Lektor call, of
+whichever pipeline, runs with it.
 """
-
-import asyncio
-from collections.abc import Callable
-from pathlib import Path
-from typing import Any
 
 from claude_agent_sdk import ClaudeAgentOptions
 
-from backend import config, tracelog
+from backend import config
 from backend.llm import structured
 
-from .schema import RISK_BEARING_CATEGORIES, BillAnalysis, Finding, Severity
+from .schema import BillAnalysis
 from .style import STYLE_SECTION
-
-# Upper bound on the summed characters of all input documents (Gesetzentwurf
-# plus Beschlussempfehlungen): 500k tokens of Drucksache text at the measured
-# 2.0 chars/token, leaving the rest of the 1M window for prompt, thinking and
-# output. Inputs over it are skipped by the pipeline, never truncated — a cut
-# document yields confident false negatives on the missing part.
-MAX_INPUT_CHARS = 1_000_000
-
-MAX_TURNS = structured.MAX_TURNS
 
 # Placed between the Entwurf and its Beschlussempfehlungen: how the two relate
 # and where findings and quotes may come from.
@@ -78,8 +61,9 @@ rechenfehler).
 4. Unmögliche oder widersprüchliche Daten und Fristen, etwa Inkrafttreten vor \
 der Verkündung (Kategorie: datum).
 5. Unvollständigkeit — in Bezug genommene, aber fehlende Anlagen, nicht \
-definierte, aber verwendete Begriffe sowie Regelungen, die der Entwurf selbst \
-voraussetzt, aber nicht trifft (Kategorie: vollstaendigkeit).
+definierte, aber verwendete Begriffe, Regelungen, die der Entwurf selbst \
+voraussetzt, aber nicht trifft, sowie unbeabsichtigte Nebenwirkungen, auf die weder \
+Regelungstext noch Begründung eingehen (Kategorie: vollstaendigkeit).
 6. Erhebliche Mehrdeutigkeit mit praktischen Folgen für die Anwendung \
 (Kategorie: unklarheit).
 7. Materiell-verfassungsrechtliche Defekte — nur, wenn ein benannter \
@@ -152,7 +136,7 @@ Sätzen zusammen.
 """ + STYLE_SECTION
 
 
-def _output_schema() -> dict:
+def output_schema() -> dict:
     """The ``BillAnalysis`` JSON schema without the root ``title``.
 
     Pydantic stamps the class name as the schema's root ``title``; the model
@@ -165,8 +149,8 @@ def _output_schema() -> dict:
     return schema
 
 
-def _options(model: str | None = None, effort: str | None = None,
-             max_turns: int = MAX_TURNS) -> ClaudeAgentOptions:
+def lektor_options(model: str | None = None, effort: str | None = None,
+                   max_turns: int = structured.MAX_TURNS) -> ClaudeAgentOptions:
     """Options for a single-shot, tool-less analysis; ``structured.run`` adds the schema.
 
     ``effort`` ``None`` uses ``config.ANALYSIS_EFFORT``.
@@ -180,114 +164,3 @@ def _options(model: str | None = None, effort: str | None = None,
         extra_args=structured.EXTRA_ARGS,
         max_turns=max_turns,
     )
-
-
-async def run_query(
-    user_message: str,
-    model: str | None = None,
-    on_message: Callable[[Any], None] | None = None,
-    effort: str | None = None,
-    max_turns: int = MAX_TURNS,
-) -> structured.StructuredRun:
-    """Run one analysis call (``structured.run``); ``.output`` is the ``BillAnalysis``.
-
-    ``on_message`` sees every streamed message as it arrives, so a caller can
-    keep a trace of a call that never returns a result.
-    """
-    return await structured.run(user_message, _options(model, effort, max_turns), BillAnalysis,
-                                _output_schema(), on_message)
-
-
-def build_message(
-    titel: str,
-    dokumentnummer: str,
-    text: str,
-    context_docs: list[tuple[str, str]] | None = None,
-    bestandsrecht: list[tuple[str, str, str, str]] | None = None,
-) -> str:
-    """The user message: the Entwurf, each Beschlussempfehlung, then existing law, verbatim.
-
-    ``context_docs`` is a list of ``(dokumentnummer, text)`` in the order the
-    Beschlussempfehlungen were issued; ``bestandsrecht`` a list of
-    ``(gesetz, paragraph, stand, text)`` excerpts. Without either, the message is
-    the Entwurf alone. The pipeline and the eval harness both build their
-    message here, so an eval measures the shipped input.
-    """
-    return (
-        "Analysiere den folgenden Gesetzentwurf des Deutschen Bundestags.\n\n"
-        + document_blocks(titel, dokumentnummer, text, context_docs, bestandsrecht)
-    )
-
-
-def document_blocks(
-    titel: str,
-    dokumentnummer: str,
-    text: str,
-    context_docs: list[tuple[str, str]] | None = None,
-    bestandsrecht: list[tuple[str, str, str, str]] | None = None,
-) -> str:
-    """The documents of a message as the Lektor reads them; ``build_message`` without its task line."""
-    message = (
-        f"<dokumentnummer>{dokumentnummer}</dokumentnummer>\n"
-        f"<titel>{titel}</titel>\n"
-        "<entwurfstext>\n"
-        f"{text}\n"
-        "</entwurfstext>"
-    )
-    if context_docs:
-        blocks = "".join(
-            f'\n\n<beschlussempfehlung nummer="{nummer}">\n{be_text}\n</beschlussempfehlung>'
-            for nummer, be_text in context_docs
-        )
-        message = f"{message}\n\n{BESCHLUSSEMPFEHLUNG_NOTICE}{blocks}"
-    if bestandsrecht:
-        blocks = "".join(
-            f'\n\n<geltende-fassung gesetz="{gesetz}" paragraph="{paragraph}" stand="{stand}">'
-            f"\n{paragraph_text}\n</geltende-fassung>"
-            for gesetz, paragraph, stand, paragraph_text in bestandsrecht
-        )
-        message = f"{message}\n\n{BESTANDSRECHT_NOTICE}{blocks}"
-    return message
-
-
-def analyze_bill(
-    titel: str,
-    dokumentnummer: str,
-    text: str,
-    context_docs: list[tuple[str, str]] | None = None,
-    trace: Path | None = None,
-    trace_fields: dict | None = None,
-    bestandsrecht: list[tuple[str, str, str, str]] | None = None,
-) -> BillAnalysis:
-    """Analyze a single bill with Claude and return the validated result.
-
-    ``context_docs`` are the bill's Beschlussempfehlungen as
-    ``(dokumentnummer, text)``, ``bestandsrecht`` the existing law as
-    ``(gesetz, paragraph, stand, text)``. Texts are sent whole; the caller keeps
-    their sum within ``MAX_INPUT_CHARS``. With ``trace`` set, the call's message stream is
-    written there (``tracelog.traced``), headed by ``trace_fields``.
-    """
-    user_message = build_message(titel, dokumentnummer, text, context_docs, bestandsrecht)
-    with tracelog.traced(trace, trace_fields or {}) as on_message:
-        return asyncio.run(run_query(user_message, on_message=on_message)).output
-
-
-def derive_risk(findings: list[Finding]) -> Severity:
-    """Derive a bill's overall risk from its risk-bearing findings.
-
-    Only findings whose category is in ``RISK_BEARING_CATEGORIES`` count;
-    ``verfassungsrisiko`` and ``kompetenz`` are reported but never raise the
-    headline risk (docs/RECALL_IMPROVEMENT.md, M1).
-
-    ``hoch`` if any counting finding is ``hoch``, else ``mittel`` if any is
-    ``mittel``, else ``niedrig`` — including the no-findings case and the case
-    of purely constitutional findings.
-    """
-    severities = {
-        f.severity for f in findings if f.category in RISK_BEARING_CATEGORIES
-    }
-    if "hoch" in severities:
-        return "hoch"
-    if "mittel" in severities:
-        return "mittel"
-    return "niedrig"

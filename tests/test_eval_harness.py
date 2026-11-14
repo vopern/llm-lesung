@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from backend import config as backend_config
-from backend.analysis import analyzer, redteam, reviewer
+from backend.analysis import global_analysis, lektor_prompt, red_team, reviewer
 from backend.llm import structured
 from backend.analysis.schema import (BillAnalysis, RedTeamAnalysis, Review, ReviewedFinding,
                                      Verworfen)
@@ -42,7 +42,7 @@ def _fake_query(monkeypatch, findings, sent):
         result = SimpleNamespace(num_turns=1, session_id="s", total_cost_usd=0.5, usage={})
         return structured.StructuredRun(
             BillAnalysis(summary="Zusammenfassung", findings=findings), result, [], None, None)
-    monkeypatch.setattr(analyzer, "run_query", fake)
+    monkeypatch.setattr(global_analysis, "run_query", fake)
 
 
 def _finding(quote, category="vollstaendigkeit", severity="hoch"):
@@ -69,7 +69,7 @@ def test_run_one_sends_the_pipeline_message_and_records_the_result(tmp_path, mon
 
     record = run.run_one(LEKTOR, document, TEXT, "claude-x", "tag", trace)
 
-    assert sent == [(analyzer.build_message("Entwurf eines Gesetzes", "21/537", TEXT), "claude-x")]
+    assert sent == [(global_analysis.build_message("Entwurf eines Gesetzes", "21/537", TEXT), "claude-x")]
     assert record["status"] == "ok" and record["risk"] == "hoch"
     assert record["inputs"] == [{"typ": "gesetzentwurf", "doc": "21/537", "file": "21-537.txt",
                                  "sha256": document["sha256"], "chars": len(TEXT)}]
@@ -85,12 +85,12 @@ def test_effort_reaches_the_query_and_the_record_and_names_the_run(tmp_path, mon
         efforts.append(effort)
         result = SimpleNamespace(num_turns=1, session_id="s", total_cost_usd=0.1, usage={})
         return structured.StructuredRun(BillAnalysis(summary="s", findings=[]), result, [], None, None)
-    monkeypatch.setattr(analyzer, "run_query", fake)
+    monkeypatch.setattr(global_analysis, "run_query", fake)
 
     record = run.run_one(LEKTOR, _document(_doc(tmp_path)), TEXT, "claude-x", "tag", effort="low")
     assert efforts == ["low"] and record["effort"] == "low"
-    assert analyzer._options("claude-x", "low").effort == "low"
-    assert analyzer._options("claude-x").effort == backend_config.ANALYSIS_EFFORT
+    assert lektor_prompt.lektor_options("claude-x", "low").effort == "low"
+    assert lektor_prompt.lektor_options("claude-x").effort == backend_config.ANALYSIS_EFFORT
     assert config.default_tag(LEKTOR, "claude-x") == f"{backend_config.PROMPT_VERSION}-claude-x"
     assert config.default_tag(LEKTOR, "claude-x", "low").endswith("-claude-x-effort-low")
     assert config.default_tag(LEKTOR, "claude-x", None, 1) == config.default_tag(LEKTOR, "claude-x")
@@ -98,13 +98,24 @@ def test_effort_reaches_the_query_and_the_record_and_names_the_run(tmp_path, mon
         "-claude-x-effort-low-turns-2")
     assert config.default_tag(EXPLOIT, "claude-x", "high") == (
         f"{backend_config.REDTEAM_PROMPT_VERSION}-claude-x-effort-high")
+    assert config.default_tag(LEKTOR, "claude-x", "high", retrieved=True,
+                              max_input_chars=1_100_000).endswith("-abgerufen-max-1100k")
 
 
 def test_oversize_input_is_recorded_not_sent(tmp_path, monkeypatch):
     sent = []
     _fake_query(monkeypatch, [], sent)
-    monkeypatch.setattr(analyzer, "MAX_INPUT_CHARS", len(TEXT) - 1)
+    monkeypatch.setattr(global_analysis, "MAX_INPUT_CHARS", len(TEXT) - 1)
     record = run.run_one(LEKTOR, _document(_doc(tmp_path)), TEXT, "claude-x", "tag")
+    assert record["status"] == "oversize" and sent == []
+    assert record["max_input_chars"] == len(TEXT) - 1
+
+
+def test_a_run_may_set_its_own_input_limit(tmp_path, monkeypatch):
+    sent = []
+    _fake_query(monkeypatch, [], sent)
+    record = run.run_one(LEKTOR, _document(_doc(tmp_path)), TEXT, "claude-x", "tag",
+                         max_input_chars=len(TEXT) - 1)
     assert record["status"] == "oversize" and sent == []
 
 
@@ -193,7 +204,7 @@ def test_oracle_feeds_the_pinned_paragraphs_after_the_draft(tmp_path, monkeypatc
     record = run.run_one(LEKTOR, document, TEXT, "claude-x", "tag",
                          excerpts=[(excerpt, "§ 44a Titel")])
 
-    assert sent == [(analyzer.build_message(
+    assert sent == [(global_analysis.build_message(
         "Entwurf eines Gesetzes", "21/537", TEXT,
         bestandsrecht=[("AufenthG", "§ 44a", "2025-06-23", "§ 44a Titel")]), "claude-x")]
     assert record["input_set"] == "entwurf+bestandsrecht"
@@ -207,7 +218,7 @@ def test_oracle_feeds_the_pinned_paragraphs_after_the_draft(tmp_path, monkeypatc
 def test_oversize_counts_the_pinned_paragraphs(tmp_path, monkeypatch):
     sent = []
     _fake_query(monkeypatch, [], sent)
-    monkeypatch.setattr(analyzer, "MAX_INPUT_CHARS", len(TEXT))
+    monkeypatch.setattr(global_analysis, "MAX_INPUT_CHARS", len(TEXT))
     excerpt = {"id": "g/__1", "gesetz": "G", "paragraph": "§ 1", "fassung": "2025-01-01", "file": "f", "sha256": "s"}
     record = run.run_one(LEKTOR, _document(_doc(tmp_path)), TEXT, "claude-x", "tag",
                          excerpts=[(excerpt, "x")])
@@ -234,14 +245,14 @@ def test_precision_run_feeds_the_beschlussempfehlungen_the_pipeline_way(tmp_path
     record = run.run_one(LEKTOR, document, TEXT, "claude-x", "tag",
                          committee=[(pin, "Beschlussempfehlung")])
 
-    assert sent == [(analyzer.build_message(
+    assert sent == [(global_analysis.build_message(
         "Entwurf eines Gesetzes", "21/537", TEXT,
         context_docs=[("21/1634", "Beschlussempfehlung")]), "claude-x")]
     assert record["input_set"] == "entwurf+beschlussempfehlung"
     assert record["inputs"][1] == {"typ": "beschlussempfehlung", "doc": "21/1634",
                                    "file": pin["file"], "sha256": "abc",
                                    "chars": len("Beschlussempfehlung")}
-    monkeypatch.setattr(analyzer, "MAX_INPUT_CHARS", len(TEXT))
+    monkeypatch.setattr(global_analysis, "MAX_INPUT_CHARS", len(TEXT))
     assert run.run_one(LEKTOR, document, TEXT, "claude-x", "tag",
                        committee=[(pin, "x")])["status"] == "oversize"
     assert len(sent) == 1
@@ -312,14 +323,14 @@ def test_beschlussempfehlungen_and_pinned_paragraphs_are_fed_together(tmp_path, 
                        excerpts=[(excerpt, "§ 1 Titel")], committee=[(pin, "BE")])
     alone = run.run_one(LEKTOR, document, TEXT, "claude-x", "tag", committee=[])
 
-    assert sent[0] == (analyzer.build_message(
+    assert sent[0] == (global_analysis.build_message(
         "Entwurf eines Gesetzes", "21/537", TEXT, context_docs=[("21/1634", "BE")],
         bestandsrecht=[("G", "§ 1", "2025-01-01", "§ 1 Titel")]), "claude-x")
     assert both["input_set"] == "entwurf+beschlussempfehlung+bestandsrecht"
     assert [i["typ"] for i in both["inputs"]] == ["gesetzentwurf", "beschlussempfehlung",
                                                   "bestandsrecht"]
     # Without a pinned Beschlussempfehlung the draft is sent alone, as the pipeline does.
-    assert sent[1] == (analyzer.build_message("Entwurf eines Gesetzes", "21/537", TEXT), "claude-x")
+    assert sent[1] == (global_analysis.build_message("Entwurf eines Gesetzes", "21/537", TEXT), "claude-x")
     assert alone["input_set"] == "entwurf"
 
 
@@ -396,6 +407,7 @@ def test_case_sets_name_every_file_of_each_task():
                                     lint.DIR / "cases-lektor-beschlussempfehlungen.yaml",
                                 "aenderungsbefehle":
                                     lint.DIR / "cases-lektor-aenderungsbefehle.yaml",
+                                "synthetic": lint.DIR / "cases-synthetic.yaml",
                                 "lektor": lint.DIR / "cases-lektor.yaml"}
     assert LEKTOR.default_cases == "beschlussempfehlungen"
     assert EXPLOIT.case_sets == {"exploit": lint.DIR / "cases-exploit.yaml"}
@@ -423,7 +435,7 @@ def test_run_one_records_a_rescue_and_its_cost(tmp_path, monkeypatch):
         rescue = SimpleNamespace(session_id="r", total_cost_usd=0.02)
         return structured.StructuredRun(BillAnalysis(summary="s", findings=[]), result, [],
                                         "call", rescue)
-    monkeypatch.setattr(analyzer, "run_query", fake)
+    monkeypatch.setattr(global_analysis, "run_query", fake)
 
     record = run.run_one(LEKTOR, _document(_doc(tmp_path)), TEXT, "claude-x", "tag")
     assert record["status"] == "ok" and record["rescued_by"] == "call"
@@ -471,7 +483,7 @@ def _fake_redteam(monkeypatch, exploits, sent):
         result = SimpleNamespace(num_turns=1, session_id="s", total_cost_usd=0.3, usage={})
         return structured.StructuredRun(
             RedTeamAnalysis(summary="Angriffsfläche", exploits=exploits), result, [], None, None)
-    monkeypatch.setattr(redteam, "run_query", fake)
+    monkeypatch.setattr(red_team, "run_query", fake)
 
 
 def _exploit_case(tmp_path, **overrides):
@@ -485,7 +497,7 @@ def test_exploit_sends_the_redteam_message_whole_and_normalises_exploits(tmp_pat
     record = run.run_one(EXPLOIT, _document(_exploit_case(tmp_path)), TEXT, "claude-x",
                          "tag", effort="high")
 
-    assert sent == [(redteam.build_message("Entwurf eines Gesetzes", "21/537", TEXT),
+    assert sent == [(red_team.build_message("Entwurf eines Gesetzes", "21/537", TEXT),
                      "claude-x", "high")]
     assert "HINWEIS" not in sent[0][0]  # never truncated
     assert record["task"] == "exploit" and record["risk"] == "mittel"
@@ -499,16 +511,16 @@ def test_exploit_sends_the_redteam_message_whole_and_normalises_exploits(tmp_pat
 def test_exploit_oversize_follows_the_lektor_rule(tmp_path, monkeypatch):
     sent = []
     _fake_redteam(monkeypatch, [], sent)
-    monkeypatch.setattr(analyzer, "MAX_INPUT_CHARS", len(TEXT) - 1)
+    monkeypatch.setattr(global_analysis, "MAX_INPUT_CHARS", len(TEXT) - 1)
     record = run.run_one(EXPLOIT, _document(_exploit_case(tmp_path)), TEXT, "claude-x", "tag")
     assert record["status"] == "oversize" and sent == []
 
 
 def test_redteam_options_carry_model_effort_and_turns():
-    options = redteam._options("claude-x", "low", 2)
+    options = red_team._options("claude-x", "low", 2)
     assert (options.model, options.effort, options.max_turns) == ("claude-x", "low", 2)
-    assert redteam._options().effort == backend_config.REDTEAM_EFFORT
-    assert redteam._options().model == backend_config.REDTEAM_MODEL
+    assert red_team._options().effort == backend_config.REDTEAM_EFFORT
+    assert red_team._options().model == backend_config.REDTEAM_MODEL
 
 
 def test_exploit_negative_without_anchor_is_fired_or_quiet(tmp_path, monkeypatch):
@@ -603,22 +615,19 @@ def test_selection_recall_counts_unnamed_paragraphs_apart():
 
 
 def _retrieved(seen, *units):
-    """A ``provide`` serving ``(id, rolle, text)`` units, fitted into the budget it gets."""
-    from dataclasses import replace
-
+    """A ``provide`` serving ``(id, rolle, text)`` units; ``seen`` counts its calls."""
     from backend import bestandsrecht
     from backend.bestandsrecht.reference import Reference, Resolved
     from backend.bestandsrecht.resolve import Resolution
 
-    def provide(titel, text, budget):
-        seen.append(budget)
+    def provide(titel, text):
+        seen.append(titel)
         resolved = [Resolved(i, "§ 1", Reference(gesetz="G", paragraph="§ 1", rolle=rolle,
                                                  beleg="b")) for i, rolle, _ in units]
         fetched = [bestandsrecht.Fetched(i, "G", "§ " + i.split("__")[1], "", None, "20260101",
                                          t, f"sha-{i}") for i, _, t in units]
-        context = bestandsrecht.Context(bestandsrecht.Selected([], [], {"model": "haiku"}),
-                                        Resolution(resolved, [], {}), fetched)
-        return replace(context, fit=bestandsrecht.fit(context, budget))
+        return bestandsrecht.Context(bestandsrecht.Selected([], [], {"model": "haiku"}),
+                                     Resolution(resolved, [], {}), fetched)
     return provide
 
 
@@ -633,8 +642,10 @@ def test_retrieved_feeds_the_pipelines_existing_law_and_records_it(tmp_path, mon
     record = run.run_one(LEKTOR, _document(case), TEXT, "claude-x", "tag",
                          committee=[(pin, "Beschlussempfehlung")], provide=provide)
 
-    assert budgets == [analyzer.MAX_INPUT_CHARS - len(TEXT) - len("Beschlussempfehlung")]
-    assert sent == [(analyzer.build_message(
+    assert len(budgets) == 1
+    assert record["bestandsrecht"]["budget"] == (
+        global_analysis.MAX_INPUT_CHARS - len(TEXT) - len("Beschlussempfehlung"))
+    assert sent == [(global_analysis.build_message(
         "Entwurf eines Gesetzes", "21/537", TEXT,
         context_docs=[("21/1634", "Beschlussempfehlung")],
         bestandsrecht=[("G", "§ 1", "2026-01-01", "§ 1\nText eins."),
@@ -650,7 +661,7 @@ def test_retrieved_feeds_the_pipelines_existing_law_and_records_it(tmp_path, mon
 def test_retrieved_over_budget_follows_the_pipeline_rule(tmp_path, monkeypatch):
     sent, budgets = [], []
     _fake_query(monkeypatch, [], sent)
-    monkeypatch.setattr(analyzer, "MAX_INPUT_CHARS", len(TEXT) + len("§ 1\nText eins."))
+    monkeypatch.setattr(global_analysis, "MAX_INPUT_CHARS", len(TEXT) + len("§ 1\nText eins."))
     provide = _retrieved(budgets, ("g/__1", "geaendert", "Text eins."),
                          ("g/__2", "verwiesen", "Text zwei."))
     record = run.run_one(LEKTOR, _document(_doc(tmp_path)), TEXT, "claude-x", "tag",
@@ -660,7 +671,7 @@ def test_retrieved_over_budget_follows_the_pipeline_rule(tmp_path, monkeypatch):
     assert [i["id"] for i in record["inputs"][1:]] == ["g/__1"]
     assert "Text zwei." not in sent[0][0]
 
-    monkeypatch.setattr(analyzer, "MAX_INPUT_CHARS", len(TEXT) - 1)
+    monkeypatch.setattr(global_analysis, "MAX_INPUT_CHARS", len(TEXT) - 1)
     oversize = run.run_one(LEKTOR, _document(_doc(tmp_path)), TEXT, "claude-x", "tag",
                            provide=provide)
     assert oversize["status"] == "oversize" and len(budgets) == 1  # no selection for it
@@ -788,3 +799,36 @@ def test_review_run_is_named_after_its_source_and_reviewer():
     assert review.default_tag("v7-claude-x-effort-high", "claude-r", "high") == (
         f"v7-claude-x-effort-high-review-{backend_config.REVIEW_PROMPT_VERSION}"
         "-claude-r-effort-high")
+
+
+def test_the_sample_names_the_pipeline_the_selection_picked(tmp_path, monkeypatch):
+    _fake_query(monkeypatch, [], [])
+    _fake_redteam(monkeypatch, [], [])
+    document = _document(_doc(tmp_path))
+    assert run.run_one(LEKTOR, document, TEXT, "c", "t")["pipeline"] == "global"
+    assert run.run_one(EXPLOIT, document, TEXT, "c", "t")["pipeline"] == "red_team"
+    oversize = run.run_one(LEKTOR, document, TEXT, "c", "t", max_input_chars=len(TEXT) - 1)
+    assert (oversize["pipeline"], oversize["status"]) == ("too_long", "oversize")
+
+
+def test_oracle_documents_carry_whether_their_cases_amend_each_paragraph(tmp_path):
+    case = _doc(tmp_path) | {"bestandsrecht": [{"id": "g/__1", "rolle": "geaendert"},
+                                               {"id": "g/__2", "rolle": "nicht_genannt"}]}
+    document = run.select([case], _manifest(case), "all", None, oracle=True)[0]
+    assert document["rollen"] == {"g/__1": "geaendert", "g/__2": "verwiesen"}
+    excerpt = {"id": "g/__1", "gesetz": "G", "paragraph": "§ 1", "fassung": "2025-01-01",
+               "file": "f", "sha256": "s"}
+    (section,) = run.pinned_sections(document, [(excerpt, "§ 1 Text")])
+    assert (section.rolle, section.pinned, section.stand, section.text) == (
+        "geaendert", True, "2025-01-01", "§ 1 Text")
+
+
+def test_retrieved_adds_the_fit_to_the_retrievals_log(tmp_path, monkeypatch):
+    _fake_query(monkeypatch, [], [])
+    log = tmp_path / "bestandsrecht" / "21-537.json"
+    log.parent.mkdir()
+    log.write_text(json.dumps({"ids": ["g/__1"]}), encoding="utf-8")
+    run.run_one(LEKTOR, _document(_doc(tmp_path)), TEXT, "claude-x", "tag",
+                provide=_retrieved([], ("g/__1", "geaendert", "Text eins.")), fit_log=log)
+    logged = json.loads(log.read_text(encoding="utf-8"))
+    assert logged["ids"] == ["g/__1"] and logged["fit"]["fed"] == ["g/__1"]

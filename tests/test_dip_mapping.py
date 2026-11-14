@@ -145,3 +145,10 @@ def test_fetch_beschlussempfehlungen_detail_fetches_only_truncated(monkeypatch):
     monkeypatch.setattr(client, "fetch_drucksache", _detail)
     assert client.fetch_beschlussempfehlungen() == [complete, detailed]
     assert detail_calls == ["2"]
+
+
+def test_is_bill_needs_title_and_vorgang():
+    assert client.is_bill(document_to_bill(SAMPLE_DOC))
+    assert not client.is_bill(document_to_bill({**SAMPLE_DOC, "titel": ""}))
+    assert not client.is_bill(document_to_bill({**SAMPLE_DOC, "titel": "  "}))
+    assert not client.is_bill(document_to_bill({**SAMPLE_DOC, "vorgangsbezug": None}))

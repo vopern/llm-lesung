@@ -10,7 +10,6 @@ is guessed.
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 
 from backend.bestandsrecht.reference import Reference, Resolved, Unresolved
 from backend.gii import client, index
@@ -45,15 +44,24 @@ def _confirm(laws: list[gii_law.Law], ref: Reference) -> tuple[gii_law.Law | Non
     return None, "no match"
 
 
+def live_law(slug: str) -> gii_law.Law:
+    """The law as GII serves it now, through the zip cache."""
+    return gii_law.load(slug, client.zip_path(slug))
+
+
 def resolve(references: list[Reference], entries: list[index.Entry] | None = None,
-            zip_path: Callable[[str], Path] = client.zip_path) -> Resolution:
+            load_law: Callable[[str], gii_law.Law] = live_law,
+            no_candidate: str = "no candidate") -> Resolution:
+    """``entries`` are the laws a reference may resolve to (GII's list by default);
+    ``load_law`` reads one of them by slug; ``no_candidate`` is the reason recorded
+    for a reference none of ``entries`` matches."""
     entries = index.load() if entries is None else entries
     loaded: dict[str, gii_law.Law | str] = {}  # slug -> law, or the download error
 
     def load(slug: str) -> gii_law.Law | str:
         if slug not in loaded:
             try:
-                loaded[slug] = gii_law.load(slug, zip_path(slug))
+                loaded[slug] = load_law(slug)
             except Exception as e:  # noqa: BLE001 — a failed download is a reason, not a crash
                 loaded[slug] = f"download failed: {e}"
         return loaded[slug]
@@ -67,7 +75,7 @@ def resolve(references: list[Reference], entries: list[index.Entry] | None = Non
             got = [load(s) for s in slugs]
             candidates = [g for g in got if isinstance(g, gii_law.Law)]
             if not slugs:
-                by_law[key] = (None, "no candidate")
+                by_law[key] = (None, no_candidate)
             elif not candidates:
                 by_law[key] = (None, next(g for g in got if isinstance(g, str)))
             else:

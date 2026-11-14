@@ -15,7 +15,7 @@ controlled here; every artefact lands in `data/`, which is gitignored.
 | Question | Does the model recall the Grundgesetz unaided? | Does the Lektor find the known drafting defects? Does the red-team pass find what a bad-faith actor gets out of a draft that is handwerklich flawless? |
 | Ground truth | official GG XML, gesetze-im-internet.de | `testset/cases-*.yaml`, splits `dev` and `test` |
 | Scoring | mechanical (string comparison) | mechanical (passage position); whether a hit names the defect stays a hand verdict |
-| Under test | any model id | `backend/analysis/analyzer.py` and `backend/analysis/redteam.py` with their prompts |
+| Under test | any model id | `backend/analysis/global_analysis.py` (prompt in `lektor_prompt.py`) and `backend/analysis/red_team.py` |
 
 ## GG-Recall (`eval/gg`)
 
@@ -37,14 +37,17 @@ alone or (`--beschlussempfehlung`) with its Beschlussempfehlungen as the pipelin
 
 | Task | Pass | Case files (`--cases`) | Finding |
 |---|---|---|---|
-| `lektor` (default) | `analyzer` — drafting defects | `beschlussempfehlungen` (default), `aenderungsbefehle`, `lektor` | a finding |
-| `exploit` | `redteam` — what a bad-faith actor gets out of the draft | `exploit` | an exploit, with actor, steps, gain, effort and the missing safeguard |
+| `lektor` (default) | `global_analysis` or `batched_analysis` — drafting defects | `beschlussempfehlungen` (default), `aenderungsbefehle`, `lektor` | a finding |
+| `exploit` | `red_team` — what a bad-faith actor gets out of the draft | `exploit` | an exploit, with actor, steps, gain, effort and the missing safeguard |
 
 Inputs come from the test set alone: the pinned text, the title and, where a mode feeds them,
 the pinned paragraphs and Beschlussempfehlungen in `testset/inputs.yaml`.
-The message is built by the pass's own `build_message` and sent by its `run_query`, so a run
-measures the shipped prompt and input format. Both tasks follow the same input rule as the
-pipeline: the draft is sent whole, and one over `MAX_INPUT_CHARS` is recorded as `oversize`
+They are built into the pipeline's `BillInputs`; `pipeline_selection` picks the pipeline for
+the task's pass and the pipeline's own function sends it, so a run measures the shipped prompt
+and input format. Both tasks follow the same input rule as the
+pipeline: documents are sent whole, never truncated; a Lektor document over `MAX_INPUT_CHARS`
+is batched (see below), and what the selection finds too long — over `BATCHED_MAX_CHARS`, over
+`MAX_INPUT_CHARS` under `--pipeline global` or for the red team — is recorded as `oversize`
 and not sent.
 
 ```
@@ -122,12 +125,58 @@ Output lands in `data/eval/runs/<task>-<prompt version>-<model>[-effort-<level>]
 
 | File | Content |
 |---|---|
-| `samples/<doc>.json` | one call: inputs with hashes, prompt version, model, turns, cost, risk, the pass's full output; `status` is `ok` or `oversize` (input over `MAX_INPUT_CHARS`, not sent) |
+| `samples/<doc>.json` | one call: inputs with hashes, prompt version, model, turns, cost, risk, the pass's full output; `status` is `ok` or `oversize` (too long for the selected pipeline, not sent) |
 | `samples/<doc>.failed.json` | a call that raised, with its traceback |
 | `traces/<doc>.jsonl` | the message stream of the call, written as it arrives |
 | `summary-<cases>[-<split>].json` | run metadata, run status counts, cost, finding counts, passage recall per split × context and per expected category |
 | `results-<cases>[-<split>].json` | per document: the expectations, the analysis's summary, every finding (with `located`: quote found in the pinned text) and each case's verdict, naming matched findings by index |
 | `report-<cases>[-<split>].html` | one run as a self-contained page: how the test set was mined, headline numbers, recall per category, then every document with each scored case in full — anchor, `story`, `source` — its verdict and all findings |
+
+### Batched analysis (`--pipeline`, `batches`, `combine`)
+
+`--pipeline auto|global|batched` (`EVAL_PIPELINE`) picks the Lektor pipeline. `auto` follows the
+production rule: documents (draft + Beschlussempfehlungen) over the input limit are batched while
+`BATCHED_ANALYSIS` is on, up to `BATCHED_MAX_CHARS`; `--batched-above N` (`EVAL_BATCHED_ABOVE`)
+lowers that threshold and turns batching on. The batched pipeline runs with the `BATCH_*`
+settings and reads the existing §§ unfitted — retrieved or pinned — each batch carrying those its
+text touches. Run directories carry what differs from the default:
+
+| Setting | Run directory |
+|---|---|
+| `--pipeline global\|batched` | `…-pipeline-<name>` |
+| `--batched-above N` | `…-batched-above-<n>k` |
+| `BATCH_CHARS` / `BATCH_WINDOW_TOKENS` / `BATCH_MAX_OUTPUT_TOKENS` not default | `…-batch-<n>k-window-<n>k`, `…-out-<n>k` |
+
+A batched sample names its `pipeline`, lists its `calls` (one per batch, one combining call) and
+sums cost, usage and model time over them; `batched` holds the settings, each batch (chars,
+existing §§ fed and dropped, findings, cost, error), the combination (withdrawn ids with reasons,
+cost) and the manifest's path. Traces: `traces/<doc>.batch-<key>.jsonl` per batch,
+`traces/<doc>.combining.jsonl`; manifest and diagram: `batches/<doc>.json|html`, written after
+every step, so a failed sample (`.failed.json`, with `phase` and `manifest`) still shows where it
+stopped. `report --before-combining` (`EVAL_BEFORE_COMBINING=1`) scores the union of the batch
+findings as the sibling run `…-before-combining` and writes `combining-<cases>.json`: per case
+the verdict before and after combining, and for each finding that hit or touched it whether
+combining withdrew it and why.
+
+`batches` parses the pinned documents and prepares their batches without any Claude call; with
+`--retrieved` it reads only the frozen selection and refuses every model call. Manifests,
+diagrams and `summary.json` (coverage, batch count, existing §§ fed, dropped, never fed) land in
+`data/eval/batches/<BATCHED_VERSION>-<parser>[-batch-…][-entwurf][-abgerufen]/`.
+
+`combine --from <source>` re-runs only the combining call (~$0.15 per document) on stored batch
+findings, into `data/eval/runs/lektor-<source>-combining-<BATCHED_VERSION>/`, scored and compared
+like `--before-combining`. `<source>` is a batched harness run's tag, or a research run directory
+of the agentic branch (`data/agentic/runs/S2c-…`): its batch findings are read from the answers
+in `traces/<doc>.<key>.jsonl`, the batches from `split/<doc>.json` (a run without it: its batch
+traces in start order, described by key), the quotes located in the pinned texts; a replay
+(`…-replay-<x>`) stands for its source run, whose name the derived run carries.
+
+```
+make eval-batches EVAL_ONLY=21/90001,21/90002,21/90003 EVAL_RETRIEVED=1   # free
+make eval-run EVAL_CASES=synthetic EVAL_CONTEXT=all EVAL_BE=1 EVAL_RETRIEVED=1 \
+    EVAL_PIPELINE=batched EVAL_SPLIT=dev                                   # paid, N+1 calls per draft
+make eval-combine EVAL_SOURCE=<tag> EVAL_CASES=synthetic EVAL_CONTEXT=all EVAL_SPLIT=dev
+```
 
 ### Bestandsrecht selection (`select`)
 
@@ -199,12 +248,19 @@ or consolidated them "sinngemäß" — and that were already wrong on the date o
 Drucksache carrying them (positives only). An instruction the Beschlussempfehlung
 introduced names it under `introduced_by` and is anchored in its pinned text; the
 amended paragraph as it read on that Drucksache's date is the case's pinned `bestandsrecht`.
+`cases-synthetic.yaml` (case set `synthetic`) is the long-input set: three real drafts
+under made-up Drucksache numbers (21/90001–90003), each with at least 20 positives live
+after its Beschlussempfehlung. Each case names its `origin` (`real`, `run`, `review`,
+`injected`) and, if planted, the edits under `injection` (`{in, old, new}` on the draft or
+the Beschlussempfehlung). `synthetic.yaml` names each draft's real source and its map of
+Drucksache numbers; `synth` generates the texts from the source pins. Run it whole with
+`--cases synthetic --beschlussempfehlung --retrieved --context all`.
 
 ```
-make eval-fetch    # download the pinned texts into testset/texts/ (once, network)
+make eval-fetch    # download the pinned texts and the law archive, generate the synthetic drafts (once, network)
+make eval-synth    # regenerate the synthetic drafts and pin their hashes, after editing an injection
 make eval-lint     # schema, sha256 of every pinned text, every anchor, splits, canary
 make eval-export   # one JSONL sample per document -> data/testset/export/<suite>/<split>.jsonl
-make eval-score    # passage recall of the findings table -> data/testset/score-db.json
 ```
 
 After the fetch, all free and offline.
@@ -230,6 +286,18 @@ After the fetch, all free and offline.
   these texts are pinned by hand. `herkunft` records the source and any later
   amendment reverted, and `fetch` cannot recreate them. Lint checks every hash and
   that every `bestandsrecht` case has at least one excerpt.
+- **`texts/synthetic/`** — the generated synthetic drafts, their Beschlussempfehlungen
+  (`beschlussempfehlung/`) and their oracle paragraphs (`bestandsrecht/<doc>/`, copied
+  from a hand pin or extracted from the archive), listed in `inputs.yaml` like every
+  draft's inputs. `fetch` never downloads them; `synth` writes the drafts and checks
+  their hashes.
+- **`gii-archiv.yaml`, `texts/gii/<day>/<slug>.xml`** — the existing law at a draft's
+  date for `--retrieved` and `eval-select`: per day one commit of the QuantLaw mirror of
+  gesetze-im-internet.de and only the laws that day's drafts reference, fetched from the
+  mirror and pinned by hash. A draft opts in with `gii_archiv: <day>` in `inputs.yaml`;
+  its retrieval then resolves against that day alone (`not in archive` otherwise) and
+  freezes only the selection. Lint checks the pins and that every case's paragraphs lie
+  in its day, and warns where an oracle paragraph of a real draft differs from the archive.
 - **`texts/beschlussempfehlung/`** — the Beschlussempfehlungen of every Lektor draft
   that has one (any DIP Drucksachentyp containing "Beschlussempfehlung", never the
   separate Bericht), listed in `inputs.yaml` under the draft's `beschlussempfehlungen`
@@ -261,11 +329,8 @@ After the fetch, all free and offline.
   not verbatim by their longest ≥ 40-character run), and the verdict is
   `hit` (overlap), `near` (within `TESTSET_NEAR_CHARS`, default 300), `miss`,
   `unanchored` or `not_run`; negatives are `touched` or `clear` (exploit: `fired` or
-  `quiet` when unanchored). `score db` scores the stored Lektor analyses; a case whose
-  `repaired_by` Beschlussempfehlung the stored analysis read is scored as repaired
-  (`behoben`, `clear`/`touched`, `precision`) instead of as a positive, and a case
-  whose `introduced_by` it did not read is left out. Harness runs
-  are scored by `eval.harness report`. Reported per
+  `quiet` when unanchored). `eval.harness report` applies them to every harness
+  run. Reported per
   split and by `requires_context`. It measures where a run looked, not
   whether it named the defect, and bounds hand recall in neither direction:
   run 2 has two hand MISSes that score as hits (the finding quotes the passage

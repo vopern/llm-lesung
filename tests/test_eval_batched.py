@@ -20,6 +20,7 @@ from backend.analysis.batched_analysis.combining import Combination, Withdrawal
 from backend.analysis.schema import BillAnalysis, Finding
 from backend.bill_inputs import BillInputs
 from backend.llm import structured
+from tests.rubrics import RUBRIC
 from eval.harness import batches, combine, config, report, run, tasks
 from tests import batched_fixtures as fx
 from tests.test_eval_harness import _document, _fake_query, _finding as _finding_dict
@@ -39,7 +40,7 @@ QUOTES = {"art1": "die Angabe „30 Tage“ durch die Angabe „60 Tage“ erset
 
 
 def _finding(key: str) -> Finding:
-    return Finding(severity="mittel", category="referenz", title=f"Befund {key}",
+    return Finding(rubric=RUBRIC["mittel"], category="referenz", title=f"Befund {key}",
                    description=f"Beschreibung {key}.", quote=QUOTES[key])
 
 
@@ -223,7 +224,9 @@ def test_batched_sample_records_its_calls_batches_and_combination(tmp_path, monk
                for x in b["batches"])
     assert b["batches"][0]["existing_fed"] == ["bspg/__2", "bspg/__3"]
     assert b["combination"] == {"withdrawn": [{"id": "F2", "reason": "Grund F2"}],
-                                "ranking": [{"id": i, "rank": n, "severity_before": "mittel",
+                                "ranking": [{"id": i, "rank": n, "rubric_before": RUBRIC["mittel"],
+                                             "rubric": RUBRIC["mittel"],
+                                             "severity_before": "mittel",
                                              "severity": "mittel", "kept": True}
                                             for n, i in enumerate(["F1", "F3", "F4", "F5"], 1)],
                                 "unranked": ["F1", "F3", "F4", "F5"],
@@ -314,7 +317,7 @@ def test_combine_reruns_only_the_combining_call_on_a_stored_run(tmp_path, monkey
                                   "src-combining-b1", out, "claude-x", "high")
 
     assert f.messages == {}  # no batch call
-    assert "F5 · referenz · mittel · Befund BE9998-2" in f.combining_message
+    assert "F5 · referenz · moderate/likely · Befund BE9998-2" in f.combining_message
     assert [x["title"] for x in derived["analysis"]["findings"]] == [
         "Befund art2", "Befund BE9998-1", "Befund BE9998-2"]
     assert [(c["kind"], c["key"]) for c in derived["calls"]][-1] == ("combining", None)
@@ -405,7 +408,7 @@ def test_research_batches_rebuild_the_findings_from_the_traces(tmp_path, monkeyp
     f = fake(withdrawn=["F2"])
     derived = combine.combine_one(sample, manifest, "S2c-tiny", "S2c-tiny-combining-b1",
                                   tmp_path / "derived", "claude-x", "high")
-    assert "F2 · referenz · mittel · Befund art1 · Teil art1 · E/art1/nr1, S. 2" in (
+    assert "F2 · referenz · moderate/likely · Befund art1 · Teil art1 · E/art1/nr1, S. 2" in (
         f.combining_message)
     assert len(derived["analysis"]["findings"]) == 2 and "agentic" not in derived
     assert derived["cost_usd"] == pytest.approx(0.1 * 2 + COST)
@@ -445,9 +448,11 @@ def test_comparison_follows_the_findings_combining_withdrew(tmp_path):
     case = _doc(tmp_path)
     manifest = {"batches": [
         {"key": "a", "outcome": {"findings": [
-            _finding_dict("§ 10 Absatz 3 wird gestrichen.") | {"id": "F1", "batch": "a"}]}},
+            _finding_dict("§ 10 Absatz 3 wird gestrichen.") | {"id": "F1", "batch": "a",
+                                                               "severity": "hoch"}]}},
         {"key": "b", "outcome": {"findings": [
-            _finding_dict("Artikel 9 Inkrafttreten", "datum") | {"id": "F2", "batch": "b"}]}}],
+            _finding_dict("Artikel 9 Inkrafttreten", "datum") | {"id": "F2", "batch": "b",
+                                                                 "severity": "hoch"}]}}],
         "combination": {"ok": True, "cost_usd": 0.2,
                         "withdrawn": [{"id": "F1", "reason": "doppelt"}]}}
     combined = {"doc": "21/537", "status": "ok", "pipeline": "batched",
@@ -470,7 +475,8 @@ def test_comparison_follows_the_findings_combining_withdrew(tmp_path):
     assert comparison["cases"][0]["matched"] == [{"id": "F1", "title": "t", "batch": "a",
                                                   "withdrawn": True, "reason": "doppelt",
                                                   "rank": None, "of": None,
-                                                  "severity": ["hoch", None]}]
+                                                  "severity": ["hoch", None],
+                                                  "rubric": [RUBRIC["hoch"], None]}]
     assert comparison["hit_ranks"] == {case["id"]: None}
 
     manifest["combination"] |= {"withdrawn": [], "findings_out": 2, "ranking": [
@@ -478,5 +484,6 @@ def test_comparison_follows_the_findings_combining_withdrew(tmp_path):
     comparison = combine.compare([case], before, before, {"21/537": manifest})
     assert comparison["cases"][0]["matched"][0] | {"title": "t"} == {
         "id": "F1", "title": "t", "batch": "a", "withdrawn": False, "reason": None,
-        "rank": 2, "of": 2, "severity": ["hoch", "mittel"]}
+        "rank": 2, "of": 2, "severity": ["hoch", "mittel"],
+        "rubric": [RUBRIC["hoch"], None]}
     assert comparison["hit_ranks"] == {case["id"]: 2}

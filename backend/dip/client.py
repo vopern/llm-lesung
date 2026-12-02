@@ -1,7 +1,7 @@
 """DIP API client (Contract 2).
 
 Talks to the Bundestag DIP search API to list Gesetzentwurf and
-Beschlussempfehlung metadata and the status of their Vorgänge. All requests are
+Beschlussempfehlung metadata and the status and date of their Vorgänge. All requests are
 sequential, carry the referer-locked auth headers, and use a 30s timeout. Non-200 responses raise ``RuntimeError``.
 """
 
@@ -76,15 +76,21 @@ def fetch_gesetzentwuerfe(wahlperiode: int = WAHLPERIODE) -> list[dict]:
     return _fetch_drucksachen(GESETZENTWURF_TYP, wahlperiode=wahlperiode)
 
 
-def fetch_beratungsstaende(wahlperiode: int = WAHLPERIODE) -> dict[str, str | None]:
-    """``beratungsstand`` of every Gesetzgebung Vorgang of a Wahlperiode, by Vorgang id.
+def vorgang_fields(doc: dict) -> dict:
+    """The bill columns a Vorgang sets: ``status`` (its ``beratungsstand``) and
+    ``vorgang_datum`` (its ``datum``, the date of its newest document)."""
+    return {"status": doc.get("beratungsstand"), "vorgang_datum": doc.get("datum")}
 
-    One list sweep instead of one :func:`fetch_beratungsstand` call per bill.
+
+def fetch_vorgaenge(wahlperiode: int = WAHLPERIODE) -> dict[str, dict]:
+    """:func:`vorgang_fields` of every Gesetzgebung Vorgang of a Wahlperiode, by Vorgang id.
+
+    One list sweep instead of one :func:`fetch_vorgang` call per bill.
     """
     documents = _fetch_all(
         "/vorgang", {"f.vorgangstyp": "Gesetzgebung", "f.wahlperiode": wahlperiode}
     )
-    return {doc["id"]: doc.get("beratungsstand") for doc in documents if doc.get("id")}
+    return {doc["id"]: vorgang_fields(doc) for doc in documents if doc.get("id")}
 
 
 def fetch_drucksache(document_id: str) -> dict:
@@ -113,17 +119,16 @@ def fetch_beschlussempfehlungen(wahlperiode: int = WAHLPERIODE) -> list[dict]:
     ]
 
 
-def fetch_beratungsstand(vorgang_id: str) -> str | None:
-    """Fetch the ``beratungsstand`` of a Vorgang, or ``None`` if absent."""
+def fetch_vorgang(vorgang_id: str) -> dict:
+    """:func:`vorgang_fields` of one Vorgang; both ``None`` without an id."""
     if not vorgang_id:
-        return None
+        return vorgang_fields({})
     with httpx.Client(
         base_url=config.DIP_BASE_URL,
         headers=config.dip_headers(),
         timeout=_TIMEOUT,
     ) as client:
-        data = _get(client, f"/vorgang/{vorgang_id}")
-    return data.get("beratungsstand")
+        return vorgang_fields(_get(client, f"/vorgang/{vorgang_id}"))
 
 
 def document_to_bill(doc: dict) -> dict:

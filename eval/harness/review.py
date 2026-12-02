@@ -5,8 +5,8 @@ document's pinned inputs — exactly those the sample read — with the sample's
 findings to the reviewer, through ``reviewer.build_message`` and ``run_query``,
 the calls the pass ships with. Each review becomes a derived sample in
 ``lektor-<source>-review-<prompt version>-<model>-effort-<level>/samples/``: the
-Lektor's findings without the rejected ones, each at the reviewer's severity and
-with its original quote, so only the reviewer's decisions move the score. The
+Lektor's findings without the rejected ones, each at the reviewer's rubric and
+severity and with its original quote, so only the reviewer's decisions move the score. The
 sample keeps the Lektor's fields; the call and each finding's outcome are under
 ``review``. Samples the source did not complete are copied as they are.
 
@@ -66,28 +66,35 @@ def pinned_inputs(record: dict) -> tuple[str, list[tuple[str, str]], list[tuple[
     return text, committee, excerpts
 
 
-def reviewed_analysis(analysis: dict, outcomes: list[reviewer.FindingOutcome]) -> dict:
-    """The Lektor's analysis without the rejected findings, at the reviewer's severities."""
-    kept = [f | {"severity": o.severity_to}
-            for f, o in zip(LEKTOR.findings(analysis), outcomes) if o.outcome != "invalid"]
+def reviewed_analysis(analysis: dict, reviewed: reviewer.Reviewed) -> dict:
+    """The Lektor's analysis without the rejected findings, each with the rubric and
+    severity of the kept finding it went into."""
+    kept_as = {i: f for f in reviewed.findings for i in f.source_ids}
+    kept = [f | {"rubric": kept_as[o.id].rubric.model_dump(), "severity": o.severity_to}
+            for f, o in zip(LEKTOR.findings(analysis), reviewed.outcomes)
+            if o.outcome != "invalid"]
     return analysis | {"findings": kept}
 
 
 def outcome_record(index: int, o: reviewer.FindingOutcome,
-                   kept: ReviewedFinding | None) -> dict:
-    """One candidate's outcome; ``fundstueck`` and ``tragweite`` from the kept finding
-    it went into (``None`` when rejected)."""
+                   kept: ReviewedFinding | None, source_rubric: dict | None = None) -> dict:
+    """One candidate's outcome; ``highlight``, ``affected`` and the ``rubric`` from
+    the kept finding it went into (``None`` when rejected); ``from_rubric`` the
+    Lektor's own (``None`` for a finding rated before the rubric)."""
     return {"index": index, "id": o.id, "outcome": o.outcome, "from": o.severity_from,
+            "from_rubric": source_rubric,
             "to": o.severity_to, "combined_with": list(o.combined_with),
-            "begruendung": o.begruendung,
-            "fundstueck": kept.fundstueck if kept else None,
-            "tragweite": kept.tragweite if kept else None}
+            "reasoning": o.reasoning,
+            "highlight": kept.highlight if kept else None,
+            "affected": kept.affected if kept else None,
+            "rubric": kept.rubric.model_dump() if kept else None}
 
 
 def review_one(record: dict, source: str, model: str, effort: str,
                trace: Path | None = None) -> dict:
     """Review one ``ok`` source sample. Returns the derived sample."""
-    items = reviewer.candidates(LEKTOR.findings(record["analysis"]))
+    sources = LEKTOR.findings(record["analysis"])
+    items = reviewer.candidates(sources)
     text, committee, excerpts = pinned_inputs(record)
     meta = {"source": source, "prompt_version": backend_config.REVIEW_PROMPT_VERSION,
             "model": model, "effort": effort}
@@ -105,19 +112,29 @@ def review_one(record: dict, source: str, model: str, effort: str,
         result = asyncio.run(reviewer.run_query(message, model, on_message=on_message,
                                                 effort=effort))
     reviewed = reviewer.apply(items, result.output)
-    analysis = reviewed_analysis(record["analysis"], reviewed.outcomes)
-    kept_as = {i: f for f in reviewed.findings for i in f.quellen}
+    analysis = reviewed_analysis(record["analysis"], reviewed)
+    kept_as = {i: f for f in reviewed.findings for i in f.source_ids}
     return record | {
         "risk": LEKTOR.risk(analysis),
         "analysis": analysis,
         "review": meta | {
             "seconds": round(time.time() - started, 1),
             **structured.record_fields(result),
-            "outcomes": [outcome_record(i, o, kept_as.get(o.id))
+            "outcomes": [outcome_record(i, o, kept_as.get(o.id), sources[i].get("rubric"))
                          for i, o in enumerate(reviewed.outcomes)],
-            "findings": [f.model_dump() for f in reviewed.findings],
+            "findings": [f.model_dump() | {"severity": f.severity} for f in reviewed.findings],
         },
     }
+
+
+def rubric_agreement(outcomes) -> dict:
+    """Over kept findings both rated: how often the reviewer's rubric equals the
+    Lektor's, as a whole and per axis — whether the Lektor can rate its own findings."""
+    pairs = [(o["from_rubric"], o["rubric"]) for o in outcomes
+             if o.get("from_rubric") and o.get("rubric")]
+    axes = sorted({k for a, b in pairs for k in a} & {k for a, b in pairs for k in b})
+    return {"rated": len(pairs), "same": sum(a == b for a, b in pairs),
+            **{axis: sum(a.get(axis) == b.get(axis) for a, b in pairs) for axis in axes}}
 
 
 def _shift(o: dict) -> str:
@@ -128,9 +145,9 @@ def _shift(o: dict) -> str:
 
 
 def _flags(outcomes) -> dict:
-    """``fundstueck`` of kept findings: ``flagged`` / ``not``; rejected ones apart."""
-    return dict(Counter("rejected" if o["fundstueck"] is None else
-                        "flagged" if o["fundstueck"] else "not" for o in outcomes))
+    """``highlight`` of kept findings: ``flagged`` / ``not``; rejected ones apart."""
+    return dict(Counter("rejected" if o["highlight"] is None else
+                        "flagged" if o["highlight"] else "not" for o in outcomes))
 
 
 def compare(cases: list[dict], before: list[dict], after: list[dict],
@@ -156,13 +173,16 @@ def compare(cases: list[dict], before: list[dict], after: list[dict],
         "matched": dict(Counter(_shift(m) for r in rows if r["before"] in MATCHED
                                 for m in r["matched"])),
         "findings": dict(Counter(_shift(o) for o in outcomes)),
-        "fundstueck": {
+        "highlight": {
             "hit": _flags(m for r in rows if r["before"] in ("hit", "near") for m in r["matched"]),
             "touched": _flags(m for r in rows if r["before"] == "touched" for m in r["matched"]),
-            "all": _flags(o for o in outcomes if "fundstueck" in o),
+            "all": _flags(o for o in outcomes if "highlight" in o),
         },
         "findings_by_severity": {s: dict(Counter(_shift(o) for o in outcomes if o["from"] == s))
                                  for s in SEVERITY_ORDER},
+        "rubric": dict(Counter("/".join(o["rubric"].values()) for o in outcomes
+                               if o.get("rubric"))),
+        "rubric_agreement": rubric_agreement(outcomes),
         "cost_usd": round(sum(r["review"].get("cost_usd") or 0 for r in reviewed.values()
                               if "review" in r), 2),
         "cases": rows,
@@ -174,13 +194,15 @@ def _print(comparison: dict, path: Path) -> None:
     print(f"verdicts   {comparison['verdicts']}")
     print(f"matched    {comparison['matched']}  (outcomes of findings that hit/near/touched a case)")
     print(f"findings   {comparison['findings']}")
-    flags = comparison["fundstueck"]
-    print(f"fundstueck on hits {flags['hit']}  on touched negatives {flags['touched']}  "
+    print(f"rubric     {comparison['rubric']}  (rubric of kept findings)")
+    print(f"agreement  {comparison['rubric_agreement']}  (reviewer's rubric = Lektor's)")
+    flags = comparison["highlight"]
+    print(f"highlight on hits {flags['hit']}  on touched negatives {flags['touched']}  "
           f"all {flags['all']}")
     for row in comparison["cases"]:
         if row["before"] in MATCHED or row["before"] != row["after"]:
             shifts = ", ".join(f"{m['id']} {_shift(m)} {m['from']}->{m['to'] or '–'}"
-                               + (" Fundstück" if m.get("fundstueck") else "")
+                               + (" highlight" if m.get("highlight") else "")
                                for m in row["matched"])
             print(f"  {row['id']:24} {row['doc']:8} {row['before']:>8} -> {row['after']:8} {shifts}")
     print(f"-> {path}")

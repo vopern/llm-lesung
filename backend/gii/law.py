@@ -39,13 +39,14 @@ class Law:
     units: tuple[Unit, ...] = field(repr=False)
 
     def unit(self, paragraph: str) -> Unit | None:
-        """The unit a citation names: "§ 3", "Art. 5", "§ 8a"."""
+        """The unit a citation names: "§ 3", "Art. 5", "§ 8a", "§ 3 Absatz 2 Satz 1"."""
         wanted = unit_id(paragraph)
         return next((u for u in self.units if u.id == wanted), None)
 
     def expand(self, paragraph: str) -> list[Unit]:
         """"§§ 8a bis 20b" → every unit from § 8a to § 20b; a single § → itself."""
-        m = re.fullmatch(r"(§§|Art(?:t|ikel)?\.?)\s*(\S+)\s+bis\s+(\S+)", paragraph.strip())
+        paragraph = enclosing(paragraph)
+        m = re.fullmatch(r"(§§|Art(?:t|ikel)?\.?)\s*(\S+)\s+bis\s+(\S+)", paragraph)
         if not m:
             unit = self.unit(paragraph)
             if unit:
@@ -62,8 +63,18 @@ class Law:
         return list(self.units[i:j + 1]) if i <= j else []
 
 
+_SUBUNIT = re.compile(
+    r"\s+(?:Absatz|Abs\b|Unterabsatz|Satz|S\.|Halbsatz|Nummer|Nr\b|Buchstabe|Buchst\b|lit\b)")
+
+
+def enclosing(paragraph: str) -> str:
+    """The § or Artikel a citation lies in: "§ 257 Absatz 3 Satz 1" → "§ 257",
+    "Art. 229 § 6 Abs. 2" → "Art. 229 § 6"."""
+    return _SUBUNIT.split(paragraph.strip(), maxsplit=1)[0]
+
+
 def unit_id(enbez: str) -> str:
-    s = re.sub(r"\(.*", "", enbez).strip()
+    s = re.sub(r"\(.*", "", enclosing(enbez)).strip()
     s = re.sub(r"\s*§+\s*", "__", s)
     s = re.sub(r"^Art(?:ikel)?\.?\s*", "art_", s)
     return re.sub(r"[^a-z0-9_]", "_", s.lower().replace(" ", "_"))

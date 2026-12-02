@@ -81,11 +81,12 @@ def _patch_review(monkeypatch, fail_on=(), answer=None):
         if dokumentnummer in fail_on:
             raise ReviewMismatch("missing: F2")
         review = answer(items) if answer else Review.model_validate({
-            "befunde": [{"quellen": ["F1"], "severity": "mittel", "category": "referenz",
-                         "title": "Verweis leer", "description": "Neu.", "quote": None,
-                         "begruendung": "Auslegung repariert es wohl.",
-                         "tragweite": "Alle Antragsteller.", "fundstueck": True}],
-            "verworfen": [{"id": c.id, "begruendung": "Nicht belegt."} for c in items[1:]],
+            "findings": [{"source_ids": ["F1"], "affected": "Alle Antragsteller.",
+                         "rubric": {"impact": "moderate", "likelihood": "likely"},
+                         "highlight": True,
+                         "category": "referenz", "title": "Verweis leer", "description": "Neu.",
+                         "quote": None, "reasoning": "Auslegung repariert es wohl nicht sicher."}],
+            "rejected": [{"id": c.id, "reasoning": "Nicht belegt."} for c in items[1:]],
         })
         return apply(items, review)
 
@@ -133,7 +134,6 @@ def test_run_reads_the_analysis_documents_and_writes_the_review(conn, monkeypatc
     assert call["text"] == "Text aus https://example.org/1.pdf."
     assert call["context_docs"] == [("21/900", "Text aus https://example.org/900.pdf.")]
     assert call["bestandsrecht"] is None
-    assert (call["urheber"], call["status"]) == ("Bundesregierung", "Beschlussempfehlung liegt vor")
     assert call["trace_fields"]["pass"] == "reviewer"
     assert call["trace_fields"]["reviewed_analysis"]["prompt_version"] == "v7"
 
@@ -146,8 +146,10 @@ def test_run_reads_the_analysis_documents_and_writes_the_review(conn, monkeypatc
     assert record["rejected"][0]["source"]["title"] == "Frist"
     assert record["notes"] == []
 
-    assert (record["findings"][0]["fundstueck"], record["findings"][0]["tragweite"]) == (
-        True, "Alle Antragsteller.")
+    kept = record["findings"][0]
+    assert (kept["highlight"], kept["affected"], kept["severity"]) == (
+        True, "Alle Antragsteller.", "mittel")
+    assert kept["rubric"] == {"impact": "moderate", "likelihood": "likely"}
     assert not list(runs_dir.glob("*-review/summary.md"))
 
 

@@ -12,6 +12,7 @@ import json
 import os
 import sqlite3
 from datetime import datetime, timezone
+from pathlib import Path
 
 from backend import config
 
@@ -25,6 +26,7 @@ CREATE TABLE IF NOT EXISTS bills (
   datum         TEXT,                    -- ISO date of the Drucksache
   aktualisiert  TEXT,                    -- DIP 'aktualisiert' timestamp
   status        TEXT,                    -- vorgang 'beratungsstand', may be NULL
+  vorgang_datum TEXT,                    -- vorgang 'datum': ISO date of its newest document
   vorgang_id    TEXT,
   pdf_url       TEXT NOT NULL,
   pdf_hash      TEXT,                    -- DIP-provided pdf_hash
@@ -59,6 +61,7 @@ CREATE TABLE IF NOT EXISTS findings (
   title       TEXT NOT NULL,             -- short German headline
   description TEXT NOT NULL,             -- German explanation
   quote       TEXT,                      -- verbatim excerpt from the bill, may be NULL
+  rubric      TEXT,                      -- JSON: the model's rating (analysis.rubric.Rubric), severity derived from it; NULL = rated before the rubric
   -- where the quote stands in the documents the analysis read; all NULL when not located:
   quote_document_id TEXT,                -- DIP drucksache id
   quote_page  INTEGER,                   -- 1-based page of the PDF
@@ -153,11 +156,16 @@ _BILL_COLUMNS = [
     "datum",
     "aktualisiert",
     "status",
+    "vorgang_datum",
     "vorgang_id",
     "pdf_url",
     "pdf_hash",
     "text_chars",
 ]
+
+# Newest first: the Vorgang's last document, then DIP's last change to the
+# Drucksache (bills without a ``vorgang_datum`` come last).
+_NEWEST_FIRST = "b.vorgang_datum DESC, b.aktualisiert DESC, b.datum DESC, b.id DESC"
 
 # A bill with its current run of each pass under the column names the bill
 # row carried before runs had a table of their own.
@@ -197,6 +205,44 @@ def connect(db_path: str | None = None) -> sqlite3.Connection:
     return conn
 
 
+def connect_read_only(db_path: str | None = None) -> sqlite3.Connection:
+    """A connection that cannot change the database: the web server's.
+
+    The file is opened with SQLite's ``mode=ro``. A missing file is served as an
+    empty database (in memory, with the schema), so the site runs before the
+    first pipeline run; nothing is created on disk.
+    """
+    path = db_path if db_path is not None else config.DB_PATH
+    if path == ":memory:" or not os.path.exists(path):
+        conn = connect(":memory:")
+        init_db(conn)
+        return conn
+    conn = sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=ro", uri=True,
+                           check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def schema_gaps(conn: sqlite3.Connection) -> list[str]:
+    """The tables and columns ``init_db`` would create that ``conn``'s database
+    lacks — what a database file older than the code is missing."""
+    reference = connect(":memory:")
+    try:
+        init_db(reference)
+        tables = [r["name"] for r in reference.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")]
+        gaps = []
+        for table in tables:
+            have = _columns(conn, table)
+            if not have:
+                gaps.append(table)
+            else:
+                gaps += [f"{table}.{c}" for c in sorted(_columns(reference, table) - have)]
+        return gaps
+    finally:
+        reference.close()
+
+
 def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
     return {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
 
@@ -209,10 +255,14 @@ def init_db(conn: sqlite3.Connection) -> None:
     still carry their results is migrated (see ``_migrate_to_analyses``).
     """
     conn.executescript(SCHEMA)
+    if "vorgang_datum" not in _columns(conn, "bills"):
+        conn.execute("ALTER TABLE bills ADD COLUMN vorgang_datum TEXT")
     columns = _columns(conn, "findings")
     for column, sql_type in _LOCATION_COLUMNS.values():
         if column not in columns:
             conn.execute(f"ALTER TABLE findings ADD COLUMN {column} {sql_type}")
+    if "rubric" not in columns:
+        conn.execute("ALTER TABLE findings ADD COLUMN rubric TEXT")
     for table in ("findings", "exploits"):
         if "analysis_id" not in _columns(conn, table):
             conn.execute(
@@ -363,7 +413,8 @@ def store_analysis(
     ``documents`` lists the documents the run read (``analysis_documents``),
     ``trace`` the trace file of the call; ``analyzed_at`` is now (UTC). A
     finding's optional ``location`` (``document_id``, ``page``, ``before``,
-    ``match``, ``after``) says where its quote stands. Earlier runs and their
+    ``match``, ``after``) says where its quote stands, its optional ``rubric``
+(a dict) is stored as JSON. Earlier runs and their
     findings are kept. One transaction; returns the run's id.
     """
     with conn:
@@ -371,7 +422,8 @@ def store_analysis(
             conn, bill_id, "lektor", risk, summary, prompt_version, model, documents, trace
         )
         location_columns = [column for column, _ in _LOCATION_COLUMNS.values()]
-        columns = ["bill_id", "analysis_id", "severity", "category", "title", "description", "quote"]
+        columns = ["bill_id", "analysis_id", "severity", "category", "title", "description", "quote",
+                   "rubric"]
         columns += location_columns
         conn.executemany(
             f"INSERT INTO findings ({', '.join(columns)}) "
@@ -385,6 +437,7 @@ def store_analysis(
                     f.get("title"),
                     f.get("description"),
                     f.get("quote"),
+                    json.dumps(f["rubric"], ensure_ascii=False) if f.get("rubric") else None,
                     *((f.get("location") or {}).get(key) for key in _LOCATION_COLUMNS),
                 )
                 for f in findings
@@ -511,8 +564,8 @@ def list_bills(
     Filtered optionally by ``risk``, ``status``, a substring ``q`` of the
     title or the Drucksache number (SQLite LIKE — case-insensitive for ASCII
     only, so umlauts match case-sensitively) and/or ``verfassung`` (only bills with a finding in the
-    categories excluded from ``risk``). Ordered newest first (by ``aktualisiert`` then
-    ``datum``). Returns ``(rows, total)``.
+    categories excluded from ``risk``). Ordered newest first (by ``vorgang_datum``, then
+    ``aktualisiert`` and ``datum``). Returns ``(rows, total)``.
     """
     where = []
     params: list = []
@@ -561,7 +614,7 @@ def list_bills(
         LEFT JOIN findings f ON f.bill_id = b.id AND f.analysis_id = b.analysis_id
         {where_sql}
         GROUP BY b.id
-        ORDER BY b.aktualisiert DESC, b.datum DESC, b.id DESC
+        ORDER BY {_NEWEST_FIRST}
         LIMIT ? OFFSET ?
         """,
         cat_params + params + [page_size, offset],
@@ -579,7 +632,7 @@ def bill_ids(conn: sqlite3.Connection, dokumentnummern: list[str] | None = None)
         where = f"WHERE dokumentnummer IN ({', '.join('?' * len(dokumentnummern))})"
         params = list(dokumentnummern)
     rows = conn.execute(
-        f"SELECT id FROM bills {where} ORDER BY aktualisiert DESC, datum DESC, id DESC", params
+        f"SELECT id FROM bills b {where} ORDER BY {_NEWEST_FIRST}", params
     ).fetchall()
     return [r["id"] for r in rows]
 
@@ -657,13 +710,16 @@ def get_bill(
         bill[key] = json.loads(bill[key]) if bill.get(key) else []
     location_columns = ", ".join(column for column, _ in _LOCATION_COLUMNS.values())
     finding_rows = conn.execute(
-        f"SELECT id, severity, category, title, description, quote, {location_columns} "
-        "FROM findings WHERE bill_id = ? AND analysis_id IS ? ORDER BY id",
+        f"SELECT id, severity, category, title, description, quote, rubric, {location_columns} "
+        "FROM findings WHERE bill_id = ? AND analysis_id IS ? "
+        # most severe first; within a severity the order the run stored them in
+        "ORDER BY CASE severity WHEN 'hoch' THEN 0 WHEN 'mittel' THEN 1 ELSE 2 END, id",
         (bill_id, bill["analysis_id"]),
     ).fetchall()
     bill["findings"] = [
         {
             **{key: f[key] for key in ("id", "severity", "category", "title", "description", "quote")},
+            "rubric": json.loads(f["rubric"]) if f["rubric"] else None,
             "location": _location(f),
         }
         for f in finding_rows
@@ -727,7 +783,7 @@ def get_feedback_target(conn: sqlite3.Connection, kind: str, target_id: int) -> 
     if kind == "finding":
         sql = (
             "SELECT b.id AS bill_id, b.dokumentnummer, f.id AS finding_id, f.category, "
-            "f.severity, f.title, f.quote, x.id AS analysis_id, x.prompt_version, x.model, "
+            "f.severity, f.rubric, f.title, f.quote, x.id AS analysis_id, x.prompt_version, x.model, "
             "x.analyzed_at, x.analysis_trace AS trace, x.id IS b.analysis_id AS current "
             "FROM findings f JOIN analyses x ON x.id = f.analysis_id "
             "JOIN bills b ON b.id = f.bill_id WHERE f.id = ?"
@@ -744,7 +800,10 @@ def get_feedback_target(conn: sqlite3.Connection, kind: str, target_id: int) -> 
     row = conn.execute(sql, (target_id,)).fetchone()
     if row is None:
         return None
-    return {**dict(row), "current": bool(row["current"])}
+    target = {**dict(row), "current": bool(row["current"])}
+    if target.get("rubric"):
+        target["rubric"] = json.loads(target["rubric"])
+    return target
 
 
 def lektor_runs(conn: sqlite3.Connection) -> list[dict]:
@@ -755,7 +814,7 @@ def lektor_runs(conn: sqlite3.Connection) -> list[dict]:
         "SELECT a.id, a.bill_id, b.dokumentnummer, a.analysis_documents, a.analysis_trace "
         "FROM analyses a "
         "JOIN bills b ON b.id = a.bill_id WHERE a.pass = 'lektor' "
-        "ORDER BY b.aktualisiert DESC, b.datum DESC, b.id DESC, a.id DESC"
+        f"ORDER BY {_NEWEST_FIRST}, a.id DESC"
     ).fetchall()
     result = []
     for run in runs:
@@ -831,9 +890,39 @@ def counts(conn: sqlite3.Connection) -> dict:
     return result
 
 
-def distinct_statuses(conn: sqlite3.Connection) -> list[str]:
-    """Return the distinct non-NULL bill statuses, alphabetically."""
-    rows = conn.execute(
-        "SELECT DISTINCT status FROM bills WHERE status IS NOT NULL ORDER BY status"
-    ).fetchall()
-    return [r["status"] for r in rows]
+# DIP's Beratungsstand values in procedural order, latest step first. Parallel outcomes
+# (consent law vs. objection law, the entry paths) stand side by side.
+STATUS_STEPS = (
+    "Verkündet",
+    "Bundesrat hat zugestimmt",
+    "Bundesrat hat Vermittlungsausschuss nicht angerufen",
+    "Im Vermittlungsverfahren",
+    "Verabschiedet",
+    "Beschlussempfehlung liegt vor",
+    "Überwiesen",
+    "Dem Bundestag zugeleitet - Noch nicht beraten",
+    "Noch nicht beraten",
+    "1. Durchgang im Bundesrat abgeschlossen",
+)
+# Procedures that ended without a law.
+ENDED_STATUSES = (
+    "Abgelehnt",
+    "Bundesrat hat Zustimmung versagt",
+    "Für erledigt erklärt",
+)
+
+
+def distinct_statuses(conn: sqlite3.Connection) -> tuple[list[str], list[str]]:
+    """Return the distinct non-NULL bill statuses as (in process, ended).
+
+    In-process statuses follow ``STATUS_STEPS``; values it does not know follow them
+    alphabetically. Ended ones follow ``ENDED_STATUSES``.
+    """
+    present = {
+        r["status"]
+        for r in conn.execute("SELECT DISTINCT status FROM bills WHERE status IS NOT NULL")
+    }
+    steps = [s for s in STATUS_STEPS if s in present]
+    ended = [s for s in ENDED_STATUSES if s in present]
+    unknown = sorted(present - set(steps) - set(ended))
+    return steps + unknown, ended

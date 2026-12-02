@@ -368,7 +368,7 @@ a:hover {
   min-width: 260px;
 }
 
-.col-updated {
+.col-last-step {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -689,6 +689,12 @@ a:hover {
   letter-spacing: 0.03em;
 }
 
+.finding-rubric {
+  margin: -2px 0 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 .finding-title {
   font-size: 1.02rem;
   margin: 0 0 6px;
@@ -970,6 +976,11 @@ a:hover {
   margin: 28px 0 8px;
 }
 
+.prose h3 {
+  font-size: 1rem;
+  margin: 20px 0 6px;
+}
+
 .prose p {
   margin: 0 0 12px;
 }
@@ -989,8 +1000,55 @@ a:hover {
   text-decoration: underline;
 }
 
-.eval-reports {
+.eval-reports,
+.eval-page ul {
   padding-left: 20px;
+}
+
+.eval-page li {
+  margin-bottom: 8px;
+}
+
+.eval-summary {
+  border-collapse: collapse;
+  margin: 8px 0 16px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.eval-summary th,
+.eval-summary td {
+  border-bottom: 1px solid var(--border);
+  padding: 10px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.eval-summary thead th {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.eval-summary tbody th {
+  width: 8.5rem;
+}
+
+.eval-summary tbody td:last-child {
+  white-space: nowrap;
+}
+
+.eval-summary tbody + tbody {
+  border-top: 2px solid var(--border);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 /* Responsive */
@@ -1005,6 +1063,42 @@ a:hover {
 
   .detail-title {
     font-size: 1.35rem;
+  }
+
+  .eval-summary,
+  .eval-summary tbody,
+  .eval-summary tr,
+  .eval-summary th,
+  .eval-summary td {
+    display: block;
+  }
+
+  .eval-summary thead {
+    display: none;
+  }
+
+  .eval-summary tbody th {
+    width: auto;
+    padding-top: 16px;
+    border-bottom: none;
+  }
+
+  .eval-summary td {
+    border-bottom: none;
+    padding: 4px 8px;
+  }
+
+  .eval-summary td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .eval-summary tr {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
   }
 }
 

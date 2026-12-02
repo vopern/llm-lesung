@@ -56,14 +56,16 @@ def key(name: str) -> str:
     return " ".join(re.sub(r"(?:es|en|e|s|n)$", "", w) for w in words)
 
 
-def abk_key(abk: str) -> str:
-    """"SVG 2025" and "SVG" compare equal; so do "SGB V" and "SGB 5"."""
+def abk_key(abk: str, fold_case: bool = True) -> str:
+    """"SVG 2025" and "SVG" compare equal; so do "SGB V" and "SGB 5"; with
+    ``fold_case`` also "BbG" and "BBG"."""
     roman = {"I": "1", "II": "2", "III": "3", "IV": "4", "V": "5", "VI": "6", "VII": "7",
              "VIII": "8", "IX": "9", "X": "10", "XI": "11", "XII": "12", "XIV": "14"}
     words = [roman.get(w, w) for w in abk.replace(".", "").split()]
     if len(words) > 1 and re.fullmatch(r"(?:19|20)\d\d", words[-1]):
         words = words[:-1]
-    return " ".join(words).lower()
+    key = " ".join(words)
+    return key.lower() if fold_case else key
 
 
 def candidates(entries: list[Entry], abk: str | None, name: str | None) -> list[str]:

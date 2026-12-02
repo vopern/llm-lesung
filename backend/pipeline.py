@@ -17,10 +17,10 @@ share only the database file.
 
 Per bill the job is:
 
-1. Fetch Gesetzentwurf metadata from DIP, refresh the Vorgang ``status`` and
-   upsert it into the DB. There is one Gesetzentwurf per lawmaking Vorgang;
-   the statuses come from one sweep over the Vorgänge per run, and a bill the
-   sweep does not cover (or every bill, when it fails) fetches its own.
+1. Fetch Gesetzentwurf metadata from DIP, refresh the Vorgang's ``status`` and
+   ``vorgang_datum`` and upsert it into the DB. There is one Gesetzentwurf per
+   lawmaking Vorgang; both come from one sweep over the Vorgänge per run, and a
+   bill the sweep does not cover (or every bill, when it fails) fetches its own.
    The Beschlussempfehlungen DIP lists for that Vorgang (one sweep per run) are
    catalogued in ``bill_documents``; when the sweep fails, the stored catalog
    stands in.
@@ -491,7 +491,7 @@ def _attempt_bill(
 ) -> dict:
     """One attempt of the slow, thread-safe work for one bill.
 
-    Does the DIP status fetch (unless the run's sweep set ``status``), the
+    Does the DIP Vorgang fetch (unless the run's sweep set ``status``), the
     analysis decision, the PDF downloads + text extraction and the Claude
     call. ``related`` are the bill's
     Beschlussempfehlungen (``bill_documents`` rows). Touches no SQLite; all
@@ -518,7 +518,7 @@ def _attempt_bill(
     outcome: dict = {"bill": bill, "phase": "metadata"}
     try:
         if "status" not in bill:
-            bill["status"] = dip_client.fetch_beratungsstand(bill.get("vorgang_id"))
+            bill.update(dip_client.fetch_vorgang(bill.get("vorgang_id")))
 
         # Preserve a previously extracted text length across metadata-only
         # refreshes (the upsert would otherwise reset it to NULL).
@@ -594,7 +594,7 @@ def _attempt_bill(
         analysis = result.analysis
         outcome["analysis"] = analysis
         outcome["findings"] = locate_findings(
-            [f.model_dump() for f in analysis.findings], inputs,
+            [f.model_dump() | {"severity": f.severity} for f in analysis.findings], inputs,
             batched_analysis.quote_ranges(result.record) if result.pipeline == "batched" else None,
         )
         outcome["risk"] = derive_risk(analysis.findings)
@@ -672,19 +672,19 @@ def _fetch_related(errors: errorlog.ErrorLog) -> dict[str, list[dict]] | None:
     return dip_client.index_by_vorgang(documents, BESCHLUSSEMPFEHLUNG)
 
 
-def _fetch_statuses(errors: errorlog.ErrorLog) -> dict[str, str | None]:
-    """``beratungsstand`` by Vorgang id; empty if the sweep failed.
+def _fetch_vorgaenge(errors: errorlog.ErrorLog) -> dict[str, dict]:
+    """``status`` and ``vorgang_datum`` by Vorgang id; empty if the sweep failed.
 
-    A failed sweep is logged and recorded; every bill then fetches its own status.
+    A failed sweep is logged and recorded; every bill then fetches its own Vorgang.
     """
     try:
-        statuses = dip_client.fetch_beratungsstaende()
+        vorgaenge = dip_client.fetch_vorgaenge()
     except Exception as exc:  # noqa: BLE001 — a DIP outage must not abort the run
         errors.record({}, "vorgaenge", 1, 1, exc)
-        log.error("Vorgang sweep failed, fetching statuses per bill: %s", exc)
+        log.error("Vorgang sweep failed, fetching each bill's Vorgang: %s", exc)
         return {}
-    log.info("Fetched the status of %d Vorgang/Vorgänge", len(statuses))
-    return statuses
+    log.info("Fetched %d Vorgang/Vorgänge", len(vorgaenge))
+    return vorgaenge
 
 
 def _related_for(
@@ -832,7 +832,7 @@ def run(
         documents = [d for d in documents if d.get("dokumentnummer") in bills]
     entries = gii_index.load() if context_on else None
     related = _fetch_related(errors)
-    statuses = _fetch_statuses(errors)
+    vorgaenge = _fetch_vorgaenge(errors)
 
     fetched = 0
     analyzed = 0
@@ -861,8 +861,8 @@ def run(
             # its metadata. All SQLite access stays on this thread; workers
             # only get plain dicts.
             existing = db.get_bill(conn, bill.get("id"))
-            if bill.get("vorgang_id") in statuses:
-                bill["status"] = statuses[bill["vorgang_id"]]
+            if bill.get("vorgang_id") in vorgaenge:
+                bill.update(vorgaenge[bill["vorgang_id"]])
             futures.append(
                 pool.submit(
                     _process_bill,

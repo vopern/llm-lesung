@@ -3,7 +3,8 @@
 A task names everything that differs between them — the case files, the pass
 ``pipeline_selection`` picks a pipeline for, the prompt version, the default model and effort, and how the pass's output
 becomes the ``category`` / ``severity`` / ``title`` / ``description`` / ``quote``
-findings the scorer and the report read. Everything else — inputs, splits,
+findings the scorer and the report read; a Lektor finding's severity is derived
+from its ``rubric`` with the current matrix. Everything else — inputs, splits,
 samples, traces, scoring, the report — is shared.
 """
 
@@ -12,9 +13,10 @@ from dataclasses import dataclass
 
 from backend import config as backend_config
 from backend.analysis import global_analysis, red_team
-from backend.analysis.output import derive_risk
+from backend.analysis.output import risk_of
 from backend.analysis.pipeline_selection import Pass
-from backend.analysis.schema import Finding, Severity
+from backend.analysis.rubric import Rubric, severity
+from backend.analysis.schema import Severity
 from eval.testset.lint import FILES
 
 SEVERITY_ORDER = ["niedrig", "mittel", "hoch"]
@@ -42,11 +44,14 @@ class Task:
 
 
 def _lektor_findings(analysis: dict) -> list[dict]:
-    return analysis["findings"]
+    """The findings with the severity their ``rubric`` gives under the current
+    matrix; a finding rated before the rubric keeps its stored severity."""
+    return [f | {"severity": severity(Rubric.model_validate(f["rubric"]))} if f.get("rubric")
+            else f for f in analysis["findings"]]
 
 
 def _lektor_risk(analysis: dict) -> Severity:
-    return derive_risk([Finding(**f) for f in analysis["findings"]])
+    return risk_of((f["category"], f["severity"]) for f in _lektor_findings(analysis))
 
 
 def _exploit_description(e: dict) -> str:

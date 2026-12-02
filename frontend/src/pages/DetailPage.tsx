@@ -8,6 +8,7 @@ import {
   type BillDetail,
   type Exploit,
   type Finding,
+  type Rubric,
   type QuoteLocation,
 } from "../api";
 import { useI18n } from "../i18n";
@@ -58,6 +59,27 @@ function QuoteSource({
   );
 }
 
+const LIKELIHOOD_KEYS = {
+  certain: "likelihoodCertain",
+  likely: "likelihoodLikely",
+  unlikely: "likelihoodUnlikely",
+} as const;
+const IMPACT_KEYS = {
+  major: "impactMajor",
+  moderate: "impactModerate",
+  minor: "impactMinor",
+} as const;
+
+// The rating the severity follows from, as one line under the badge.
+function RubricLine({ rubric }: { rubric: Rubric }) {
+  const { t } = useI18n();
+  return (
+    <p className="finding-rubric">
+      {t(LIKELIHOOD_KEYS[rubric.likelihood])} · {t(IMPACT_KEYS[rubric.impact])}
+    </p>
+  );
+}
+
 function FindingCard({
   finding: f,
   documents,
@@ -71,6 +93,7 @@ function FindingCard({
         <RiskBadge level={f.severity} />
         <span className="finding-category">{categoryLabel(f.category)}</span>
       </div>
+      {f.rubric && <RubricLine rubric={f.rubric} />}
       <h3 className="finding-title">{f.title}</h3>
       <p className="finding-description">{f.description}</p>
       {f.quote && <blockquote className="finding-quote">{f.quote}</blockquote>}

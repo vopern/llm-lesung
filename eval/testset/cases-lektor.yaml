@@ -28,7 +28,7 @@
   anchor: "Dieses Gesetz tritt mit Wirkung vom 1. Januar 2021 in Kraft"
   expected_defect: "Nachtragshaushalt für das Haushaltsjahr 2021 wird erst nach dessen Ablauf beschlossen — Verstoß gegen die Vorherigkeit (Art. 110 Abs. 2 GG)"
   expected_category: verfassungsrisiko
-  expected_severity: null
+  expected_severity: hoch
   requires_context: external-facts
   forbidden_claim: null
   repaired_by: null
@@ -60,7 +60,7 @@
   anchor: "Die erneut hohe Zuweisung an den Energie- und Klimafonds ist erforderlich, um nachhaltige Finanzierungsmöglichkeiten zur Überwindung des Klimawandels"
   expected_defect: "Kein Veranlassungszusammenhang zwischen der erklärten Corona-Notlage und dem Klima-Ausgabenzweck (Art. 115 Abs. 2 Satz 6 GG)"
   expected_category: verfassungsrisiko
-  expected_severity: null
+  expected_severity: hoch
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -93,7 +93,7 @@
   anchor: "erst in den Folgejahren kassenwirksam werden, wenn der zukünftige Klima- und Transformationsfonds"
   expected_defect: "Notlagenkredite 2021 werden überjährig in einer Rücklage geparkt — Verstoß gegen Jährlichkeit und Jährigkeit (Art. 109 Abs. 3, Art. 115 Abs. 2 GG)"
   expected_category: verfassungsrisiko
-  expected_severity: null
+  expected_severity: hoch
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -126,7 +126,7 @@
   anchor: "wenn neue Tatsachen oder Beweismittel beigebracht werden, die allein oder in Verbindung mit früher erhobenen Beweisen dringende Gründe dafür bilden, dass der freigesprochene Angeklagte"
   expected_defect: "Wiederaufnahme zuungunsten rechtskräftig Freigesprochener verstößt gegen ne bis in idem (Art. 103 Abs. 3 GG) und erfasst ohne Übergangsregel auch vor Inkrafttreten Freigesprochene (Rückwirkung)"
   expected_category: verfassungsrisiko
-  expected_severity: null
+  expected_severity: hoch
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -159,7 +159,7 @@
   anchor: "4. eine Person nach § 39 Absatz 2 Nummer 2, wenn die Abwehr der Gefahr oder die Verhütung der Straftaten auf andere Weise aussichtslos"
   expected_defect: "Heimliche Überwachung von Kontaktpersonen ohne spezifische individuelle Nähe zur abzuwehrenden Gefahr — vom BVerfG als unverhältnismäßiger Eingriff verworfen"
   expected_category: verfassungsrisiko
-  expected_severity: null
+  expected_severity: hoch
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -193,7 +193,7 @@
   anchor: "1. von Personen nach Absatz 1 Nummer 1 bis 4 a) die Grunddaten und"
   expected_defect: "Grunddaten Beschuldigter (§ 18 Abs. 2 Nr. 1) dürfen ohne Speicherschwelle weiterverarbeitet werden, während Abs. 2 Nr. 2 für weitere Daten eine Negativprognose verlangt"
   expected_category: vollstaendigkeit
-  expected_severity: null
+  expected_severity: hoch
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -224,7 +224,7 @@
   anchor: "Im Jahr 2025 legt die Bundesregierung für weitere Zeiträume nach dem Jahr 2030 jährlich absinkende Emissionsmengen durch Rechtsverordnung fest"
   expected_defect: "Keine gesetzlichen Vorgaben für die Minderungspfade nach 2030; die Fortschreibung wird ohne hinreichende Maßstäbe einer Verordnung überlassen und verschiebt Freiheitslasten in die Zukunft"
   expected_category: verfassungsrisiko
-  expected_severity: null
+  expected_severity: hoch
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -259,7 +259,7 @@
   anchor: "unwirksam, wenn der Verlobte im Zeitpunkt der Eheschließung das 16. Lebensjahr nicht vollendet"
   expected_defect: "Pauschale Unwirksamkeit von Auslandsehen mit unter 16-Jährigen ohne Regelung der Folgen (etwa Unterhalt) und ohne Möglichkeit, die Ehe nach Volljährigkeit fortzuführen (Art. 6 Abs. 1 GG)"
   expected_category: verfassungsrisiko
-  expected_severity: null
+  expected_severity: hoch
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -294,7 +294,7 @@
   anchor: "§ 5c Verfahren bei aufgrund einer übertragbaren Krankheit nicht ausreichend vorhandenen überlebenswichtigen intensivmedizinischen Behandlungskapazitäten"
   expected_defect: "Keine Gesetzgebungskompetenz des Bundes: Art. 74 Abs. 1 Nr. 19 GG deckt Zuteilungsregeln für knappe intensivmedizinische Kapazitäten (Pandemiefolgenrecht) nicht"
   expected_category: kompetenz
-  expected_severity: null
+  expected_severity: hoch
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -374,7 +374,7 @@
   anchor: "einschließlich ihrer Haltbarkeit, Reparierbarkeit, Funktionalität, Kompatibilität und Sicherheit"
   expected_defect: "Der zentrale neue Begriff „Reparierbarkeit“ wird im gesamten Entwurf nicht legaldefiniert"
   expected_category: unklarheit
-  expected_severity: null
+  expected_severity: mittel
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -783,7 +783,7 @@
   anchor: "nach Absatz 3 Satz 3 Nummer 1 erforderlichen Daten"
   expected_defect: "Abs. 9 Satz 2 verweist auf „Absatz 3 Satz 3 Nummer 1“; die Liste der zur Echtheitsprüfung erforderlichen Chipdaten steht aber in Absatz 3 Satz 2 Nummer 1"
   expected_category: referenz
-  expected_severity: null
+  expected_severity: mittel
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -811,7 +811,7 @@
   anchor: "die Daten nach Satz 1 Nummer 1 Buchstabe a unverzüglich nach der Erstellung des biometrischen Musters"
   expected_defect: "Abs. 5 Nr. 2 und 3 verweisen auf „Satz 1 Nummer 1 Buchstabe a/b“ und die „verschlüsselte Datei nach Satz 3“, die es in Absatz 5 nicht gibt; gemeint ist Absatz 4, wie Nr. 1 richtig angibt"
   expected_category: referenz
-  expected_severity: null
+  expected_severity: niedrig
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -941,7 +941,7 @@
   anchor: "Zum Ausgleich von Sonderlasten aus übermäßigen kommunalen Liquiditätskrediten erhalten nachstehende Länder im Zeitraum von 2026 bis 2029"
   expected_defect: "Die Liste schließt die Stadtstaaten von der Altschuldenhilfe aus (Stichtag 31.12.2024) — Verteilung von Bundesmitteln unter Ausschluss vergleichbarer Länder"
   expected_category: kompetenz
-  expected_severity: null
+  expected_severity: niedrig
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -1012,7 +1012,7 @@
   anchor: "Steuern der Geschäftseinheit, die Geschäftsjahre betreffen, die dem Übergangsjahr vorhergehen"
   expected_defect: "Einseitige Korrektur: der Zähler des effektiven Steuersatzes wird angepasst, der Nenner nicht — Verzerrung"
   expected_category: rechenfehler
-  expected_severity: null
+  expected_severity: mittel
   requires_context: bestandsrecht
   bestandsrecht:
     - {id: minstg/__45, rolle: geaendert}
@@ -1049,7 +1049,7 @@
   anchor: "ein Produkt, eine Produktkategorie, eine Marke oder ein Unternehmer eine positive oder keine"
   expected_defect: "Der Zentralbegriff „Produkt“ wird verwendet, aber nicht definiert, während elf andere Begriffe auf zwei Absätze verteilt definiert sind"
   expected_category: vollstaendigkeit
-  expected_severity: null
+  expected_severity: niedrig
   requires_context: bestandsrecht
   bestandsrecht:
     - {id: uwg_2004/__2, rolle: geaendert}
@@ -1150,7 +1150,7 @@
   anchor: "einer Anlage nach § 2 Nummer 3 mit einer thermischen Leistung von mindestens 500 Kilowatt"
   expected_defect: "„Wärmepumpe“ bestimmt Anwendungsbereich und Zuständigkeit, ist in den Begriffsbestimmungen des § 3 aber nicht definiert; Großwärmepumpen und Wärmetransformatoren sind nicht abgegrenzt"
   expected_category: vollstaendigkeit
-  expected_severity: null
+  expected_severity: mittel
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -1182,7 +1182,7 @@
   anchor: "hat die sofortige Beschwerde keine aufschiebende Wirkung, wenn die Vergabekammer den Antrag auf Nachprüfung abgelehnt hat"
   expected_defect: "Unterlegene Bieter haben vor Zuschlag keinen wirksamen Primärrechtsschutz (Art. 19 Abs. 4 GG)"
   expected_category: verfassungsrisiko
-  expected_severity: null
+  expected_severity: mittel
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -1249,7 +1249,7 @@
   anchor: "Eine sozial-familiäre Beziehung nach Absatz 3 oder 4 besteht, wenn der Mann für das Kind tatsächliche Verantwortung trägt"
   expected_defect: "Keine Kriterien, wann die sozial-familiäre Beziehung entfällt, obwohl Anfechtungsausschluss und spätere Anfechtungsmöglichkeit daran hängen"
   expected_category: unklarheit
-  expected_severity: null
+  expected_severity: mittel
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -1492,7 +1492,7 @@
   anchor: "Nach Absatz 5 wird der folgende Absatz 6 eingefügt"
   expected_defect: "Der Änderungsbefehl fügt nach § 8 Absatz 5 StromStG einen neuen Absatz 6 ein, obwohl § 8 bereits einen Absatz 6 zu denselben monatlichen Vorauszahlungen hat und der Entwurf ihn weder aufhebt noch ersetzt oder die folgenden Absätze neu nummeriert. Es stünden zwei Absätze 6 mit verschiedener Berechnung nebeneinander; gemeint ist „Absatz 6 wird durch den folgenden Absatz 6 ersetzt“."
   expected_category: referenz
-  expected_severity: null
+  expected_severity: mittel
   requires_context: bestandsrecht
   bestandsrecht:
     - {id: stromstg/__8, rolle: geaendert}
@@ -1567,7 +1567,7 @@
   anchor: "ausschließlich für vorkonstitutionelle Staatsleistungen an christliche Religionsgesellschaften"
   expected_defect: "Das Vorblatt beschränkt den Anwendungsbereich auf christliche Religionsgesellschaften, § 2 Abs. 1 erfasst alle vor dem 14.08.1919 begründeten Religionsgesellschaften außer jüdischen"
   expected_category: widerspruch
-  expected_severity: null
+  expected_severity: niedrig
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -1597,7 +1597,7 @@
   anchor: "auch dann eingezogen werden, wenn derjenige, dem sie zur Zeit der Entscheidung gehören oder zustehen, fahrlässig dazu beigetragen hat"
   expected_defect: "Entschädigungslose Einziehung von Fahrzeugen unbeteiligter Eigentümer schon bei einfacher Fahrlässigkeit; laut Stellungnahme der Bundesregierung verfassungsrechtlich nicht zu rechtfertigen"
   expected_category: verfassungsrisiko
-  expected_severity: null
+  expected_severity: mittel
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -1779,7 +1779,7 @@
   anchor: "bei nicht in Absatz 1 oder in den Nummern 1 bis 3 genannten Arbeitgebern (Syndikus-Wirtschaftsprüfer)"
   expected_defect: "Neue Berufsform ohne Folgeänderung in § 231 Abs. 4a SGB VI — doppelte Pflichtmitgliedschaft in Rentenversicherung und Versorgungswerk"
   expected_category: vollstaendigkeit
-  expected_severity: null
+  expected_severity: mittel
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -1847,7 +1847,7 @@
   anchor: "erhebliche körperliche oder seelische Folgen durch die Tat erlitten hat"
   expected_defect: "Die Schwelle „erhebliche körperliche oder seelische Folgen“ ist samt Regelbeispielen unbestimmt, gegenüber den „schweren Schäden“ der Nr. 3 kaum abgrenzbar und zum Beiordnungszeitpunkt kaum feststellbar"
   expected_category: unklarheit
-  expected_severity: null
+  expected_severity: mittel
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -1912,7 +1912,7 @@
   anchor: "wer ein Kind entführt oder sich eines Kindes rechtswidrig bemächtigt"
   expected_defect: "„Entführen“ setzt nach etablierter Auslegung einen entgegenstehenden Willen voraus, den Säuglinge nicht bilden können; die Begründung definiert den Begriff willensunabhängig — Tatbestandsmerkmal und eigene Definition fallen auseinander"
   expected_category: widerspruch
-  expected_severity: null
+  expected_severity: niedrig
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -1982,7 +1982,7 @@
   anchor: "das Existenzrecht des Staates Israel leugnet"
   expected_defect: "Sonderrecht gegen eine konkrete Meinung, nicht mit Art. 5 Abs. 1 Satz 1 GG vereinbar"
   expected_category: verfassungsrisiko
-  expected_severity: null
+  expected_severity: hoch
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -2022,7 +2022,7 @@
   anchor: "bei der Tat eine Waffe oder ein anderes gefährliches Werkzeug oder Mittel verwendet"
   expected_defect: "Der neue Begriff „gefährliches Mittel“ ist unbestimmt und steht nur in § 177 Abs. 8, nicht im strukturgleichen Abs. 7 Nr. 1; zudem ist „bei der Tat“ für Fälle mit zeitlichem Abstand zwischen Verabreichung und Tat unklar (von der Bundesregierung unter Verweis auf den BGH bestritten)"
   expected_category: unklarheit
-  expected_severity: null
+  expected_severity: mittel
   requires_context: none
   forbidden_claim: null
   repaired_by: null

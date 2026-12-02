@@ -12,27 +12,28 @@ from backend.analysis.schema import (
     Category,
     Finding,
 )
+from tests.rubrics import RUBRIC
 
 
 SAMPLE_ANALYSIS = {
     "summary": "Der Entwurf enthält einen fehlerhaften Verweis und einen Rechenfehler.",
     "findings": [
         {
-            "severity": "hoch",
+            "rubric": RUBRIC["hoch"],
             "category": "referenz",
             "title": "Verweis auf nicht existierenden Absatz",
             "description": "§ 3 verweist auf § 5 Absatz 4, der Paragraf hat aber nur drei Absätze.",
             "quote": "wird nach Maßgabe des § 5 Absatz 4 gewährt",
         },
         {
-            "severity": "mittel",
+            "rubric": RUBRIC["mittel"],
             "category": "rechenfehler",
             "title": "Summe stimmt nicht",
             "description": "Die Einzelbeträge 100 und 250 ergeben 350, im Text stehen 300.",
             "quote": "insgesamt 300 Euro (100 Euro und 250 Euro)",
         },
         {
-            "severity": "niedrig",
+            "rubric": RUBRIC["niedrig"],
             "category": "unklarheit",
             "title": "Unklarer Begriff",
             "description": "Der Begriff wird verwendet, aber nicht definiert.",
@@ -53,7 +54,7 @@ def test_bill_analysis_validates_from_realistic_dict():
 
 def test_quote_may_be_none():
     finding = Finding(
-        severity="niedrig",
+        rubric=RUBRIC["niedrig"],
         category="vollstaendigkeit",
         title="Fehlende Anlage",
         description="Anlage 2 wird in Bezug genommen, ist dem Entwurf aber nicht beigefügt.",
@@ -62,13 +63,12 @@ def test_quote_may_be_none():
     assert finding.quote is None
 
 
-def test_invalid_severity_rejected():
-    bad = dict(SAMPLE_ANALYSIS)
+def test_invalid_rubric_rejected():
     bad = {
         "summary": "x",
         "findings": [
             {
-                "severity": "kritisch",  # not a valid Severity
+                "rubric": {"impact": "kritisch", "likelihood": "likely"},  # not a valid level
                 "category": "referenz",
                 "title": "t",
                 "description": "d",
@@ -85,7 +85,7 @@ def test_invalid_category_rejected():
         "summary": "x",
         "findings": [
             {
-                "severity": "hoch",
+                "rubric": RUBRIC["hoch"],
                 "category": "tippfehler",  # not a valid Category
                 "title": "t",
                 "description": "d",
@@ -99,7 +99,7 @@ def test_invalid_category_rejected():
 
 def _finding(severity, category="referenz"):
     return Finding(
-        severity=severity,
+        rubric=RUBRIC[severity],
         category=category,
         title="t",
         description="d",
@@ -129,14 +129,14 @@ def test_constitutional_categories_validate():
             "summary": "x",
             "findings": [
                 {
-                    "severity": "hoch",
+                    "rubric": RUBRIC["hoch"],
                     "category": "verfassungsrisiko",
                     "title": "Sonderrecht gegen eine bestimmte Meinung",
                     "description": "Art. 5 Abs. 2 GG: die Norm richtet sich gegen eine Meinung.",
                     "quote": "wer das Existenzrecht leugnet",
                 },
                 {
-                    "severity": "mittel",
+                    "rubric": RUBRIC["mittel"],
                     "category": "kompetenz",
                     "title": "Neue Kommunalaufgabe ohne Kostenregelung",
                     "description": "Art. 84 Abs. 1 Satz 7 GG: Aufgabe unmittelbar auf Gemeinden.",

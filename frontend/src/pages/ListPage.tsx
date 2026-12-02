@@ -187,6 +187,15 @@ export function ListPage() {
               {s}
             </option>
           ))}
+          {data && data.ended_statuses.length > 0 && (
+            <optgroup label={t("endedStatuses")}>
+              {data.ended_statuses.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
       </div>
 
@@ -204,9 +213,9 @@ export function ListPage() {
                 <tr>
                   <th>{t("colNumber")}</th>
                   <th>{t("colTitle")}</th>
-                  <th>{t("colStatus")}</th>
                   <th>{t("colFindings")}</th>
-                  <th>{t("colUpdated")}</th>
+                  <th>{t("colStatus")}</th>
+                  <th>{t("colLastStep")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -226,11 +235,11 @@ export function ListPage() {
                       </Link>
                     </td>
                     <td className="col-title">{b.titel}</td>
-                    <td className="col-status">{b.status ?? "–"}</td>
                     <td className="col-findings">
                       <FindingChips bill={b} />
                     </td>
-                    <td className="col-updated">{formatDate(b.aktualisiert)}</td>
+                    <td className="col-status">{b.status ?? "–"}</td>
+                    <td className="col-last-step">{formatDate(b.vorgang_datum)}</td>
                   </tr>
                 ))}
               </tbody>

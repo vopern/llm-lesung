@@ -73,6 +73,7 @@ def client(tmp_path, monkeypatch):
                 "title": "Falscher Verweis",
                 "description": "Verweis auf § 5 geht ins Leere.",
                 "quote": "gemäß § 5 Absatz 3",
+                "rubric": {"impact": "major", "likelihood": "certain"},
             },
             {
                 "severity": "mittel",
@@ -130,7 +131,8 @@ def test_list_shape_and_fields(client):
     resp = client.get("/api/bills")
     assert resp.status_code == 200
     body = resp.json()
-    assert set(body.keys()) == {"items", "total", "page", "page_size", "counts", "statuses"}
+    assert set(body.keys()) == {"items", "total", "page", "page_size", "counts", "statuses",
+                                 "ended_statuses"}
     assert body["total"] == 3
     assert body["page"] == 1
     assert body["page_size"] == 20
@@ -144,6 +146,7 @@ def test_list_shape_and_fields(client):
         "risk",
         "datum",
         "aktualisiert",
+        "vorgang_datum",
         "finding_count",
         "findings_hoch",
         "findings_mittel",
@@ -234,8 +237,11 @@ def test_detail_includes_findings(client):
         "title",
         "description",
         "quote",
+        "rubric",
         "location",
     }
+    assert finding["rubric"] == {"impact": "major", "likelihood": "certain"}
+    assert bill["findings"][1]["rubric"] is None  # rated before the rubric
 
 
 def test_detail_includes_analysis_documents(client):
@@ -394,7 +400,8 @@ def test_list_counts_and_statuses_ignore_the_filter(client):
         "total": 3,
         "verfassung": 0,
     }
-    assert body["statuses"] == ["Beschlossen", "Überwiesen"]
+    assert body["statuses"] == ["Überwiesen", "Beschlossen"]
+    assert body["ended_statuses"] == []
 
 
 def test_meta_endpoint_gone(client):
@@ -657,6 +664,7 @@ def test_feedback_on_a_finding_is_appended_with_its_snapshot(client, feedback_di
         "kind": "finding", "verdict": "down", "text": "§ 5 gibt es.",
         "bill_id": "10", "dokumentnummer": "21/10", "category": "referenz",
         "severity": "hoch", "title": "Falscher Verweis", "quote": "gemäß § 5 Absatz 3",
+        "rubric": {"impact": "major", "likelihood": "certain"},
         "prompt_version": config.PROMPT_VERSION, "model": config.ANALYSIS_MODEL,
         "trace": "20260101-000000/traces/21-10.jsonl",
         "finding_id": finding["id"], "analysis_id": client.get("/api/bills/10").json()["analysis_id"],
@@ -832,3 +840,25 @@ def test_sitemap_lastmod_is_the_latest_page_change(client):
     body = client.get("/sitemap.xml").text
     assert "<loc>http://testserver/bill/10</loc><lastmod>2026-04-02</lastmod>" in body
     assert "<loc>http://testserver/bill/20</loc><lastmod>2026-05-03</lastmod>" in body
+
+
+def test_server_start_neither_migrates_nor_creates_the_database(tmp_path, monkeypatch, caplog):
+    path = tmp_path / "old.db"
+    conn = db.connect(str(path))
+    db.init_db(conn)
+    conn.execute("ALTER TABLE findings DROP COLUMN rubric")
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr(config, "DB_PATH", str(path))
+    with caplog.at_level("ERROR"), TestClient(app) as c:
+        assert c.get("/api/bills").status_code == 200
+    conn = db.connect(str(path))
+    assert "rubric" not in {r["name"] for r in conn.execute("PRAGMA table_info(findings)")}
+    conn.close()
+    assert "findings.rubric" in caplog.text
+
+    missing = tmp_path / "missing.db"
+    monkeypatch.setattr(config, "DB_PATH", str(missing))
+    with TestClient(app) as c:
+        assert c.get("/api/bills").json()["items"] == []
+    assert not missing.exists()

@@ -30,7 +30,7 @@ REJECTED = ("Output does not match required schema: root: must have required pro
             "'summary', root: must have required property 'findings', "
             "root: must NOT have additional properties")
 
-FINDING = {"severity": "mittel", "category": "widerspruch",
+FINDING = {"rubric": {"impact": "moderate", "likelihood": "likely"}, "category": "widerspruch",
            "title": "Widerspruch zur Übergangsregelung",
            "description": "Die Begründung beschreibt eine Übergangsregelung, die im Normtext fehlt.",
            "quote": "§ 3 Absatz 2 gilt ab dem 1. Januar 2027."}
@@ -320,7 +320,7 @@ def test_the_rescue_gets_the_whole_answer(monkeypatch):
 
 def test_an_answer_written_as_prose_is_rescued(monkeypatch):
     text = ("Zusammenfassung: Der Entwurf ist überwiegend stimmig.\n\n"
-            f"Befund (mittel, widerspruch): {FINDING['title']}\n{FINDING['description']}\n"
+            f"Befund (moderate, likely, widerspruch): {FINDING['title']}\n{FINDING['description']}\n"
             f"Zitat: {FINDING['quote']}")
     prompts = _fake_query(monkeypatch, _answered(text), _rescued(_analysis()))
     run = _run()

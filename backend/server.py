@@ -50,6 +50,7 @@ _LIST_FIELDS = (
     "risk",
     "datum",
     "aktualisiert",
+    "vorgang_datum",
     "finding_count",
     "findings_hoch",
     "findings_mittel",
@@ -60,10 +61,14 @@ _LIST_FIELDS = (
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Ensure the schema exists once at startup."""
-    conn = db.connect(config.DB_PATH)
+    """Check the database at startup without changing it: the server never
+    migrates. A file older than the code is logged; the pipeline CLIs and
+    ``make push-db`` run the migrations."""
+    conn = db.connect_read_only(config.DB_PATH)
     try:
-        db.init_db(conn)
+        if gaps := db.schema_gaps(conn):
+            log.error("Database %s lacks %s: run the pipeline or `make push-db` to migrate it",
+                      config.DB_PATH, ", ".join(gaps))
     finally:
         conn.close()
     yield
@@ -104,9 +109,10 @@ async def noindex_eval(request: Request, call_next):
 def get_conn():
     """Per-request database connection (FastAPI dependency).
 
-    Reads ``config.DB_PATH`` at call time so tests can monkeypatch it.
+    Read-only (``db.connect_read_only``). Reads ``config.DB_PATH`` at call time
+    so tests can monkeypatch it.
     """
-    conn = db.connect(config.DB_PATH)
+    conn = db.connect_read_only(config.DB_PATH)
     try:
         yield conn
     finally:
@@ -137,13 +143,15 @@ def api_bills(
         page_size=page_size,
     )
     items = [{field: row[field] for field in _LIST_FIELDS} for row in rows]
+    statuses, ended_statuses = db.distinct_statuses(conn)
     return {
         "items": items,
         "total": total,
         "page": page,
         "page_size": page_size,
         "counts": db.counts(conn),
-        "statuses": db.distinct_statuses(conn),
+        "statuses": statuses,
+        "ended_statuses": ended_statuses,
     }
 
 
@@ -474,7 +482,7 @@ def _page_title_description(path: str) -> tuple[str | None, str] | None:
     bill_id = path.removeprefix("bill/")
     if bill_id == path:
         return _PAGES.get(path, (None, _DEFAULT_DESCRIPTION))
-    conn = db.connect(config.DB_PATH)
+    conn = db.connect_read_only(config.DB_PATH)
     try:
         head = db.get_bill_head(conn, bill_id)
     finally:

@@ -22,6 +22,8 @@ export interface Bill {
   risk: Risk | null;
   datum: string | null;
   aktualisiert: string | null;
+  // Date of the Vorgang's newest document (DIP Vorgang `datum`).
+  vorgang_datum: string | null;
   // All findings, constitutional ones included.
   finding_count: number;
   // Risk-bearing findings only, so these reconcile with `risk`.
@@ -39,7 +41,8 @@ export interface BillsResponse {
   page_size: number;
   // Over all bills, whatever the filter: the stat tiles and the status options.
   counts: Counts;
-  statuses: string[];
+  statuses: string[]; // in procedural order, latest step first
+  ended_statuses: string[]; // procedures that ended without a law
 }
 
 // Where a finding's quote stands in the documents the analysis read.
@@ -58,7 +61,15 @@ export interface Finding {
   title: string;
   description: string;
   quote: string | null;
+  rubric: Rubric | null; // the model's rating the severity follows from; null: rated before it
   location: QuoteLocation | null; // null: no quote, or not found
+}
+
+// A finding's rating on the severity rubric: how much it would matter if it
+// takes effect, and whether the wording takes effect as enacted.
+export interface Rubric {
+  impact: "major" | "moderate" | "minor";
+  likelihood: "certain" | "likely" | "unlikely";
 }
 
 // One attack from the adversarial pass: what a bad-faith actor gets out of the

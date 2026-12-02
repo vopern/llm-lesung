@@ -32,12 +32,21 @@ def test_candidates_match_abbreviations_across_year_and_numbering_and_titles_acr
     assert index.abk_key("SGB V") == index.abk_key("SGB 5")
 
 
+def test_abbreviations_keep_their_case_unless_folded():
+    assert index.abk_key("BbG") == index.abk_key("BBG")
+    assert index.abk_key("BbG", fold_case=False) != index.abk_key("BBG", fold_case=False)
+    assert index.abk_key("SGB V 2025", fold_case=False) == index.abk_key("SGB 5", fold_case=False)
+
+
 def test_unit_ids_are_gii_page_names():
     assert law.unit_id("§ 8a") == "__8a"
     assert law.unit_id("Art. 5") == "art_5"
     assert law.unit_id("Art 229 § 1") == "art_229__1"
     assert law.unit_id("Anlage") == "anlage"
     assert law.unit_id("Anlage 2 (zu § 3)") == "anlage_2"
+    assert law.unit_id("§ 257 Absatz 3 Satz 1") == "__257"
+    assert law.unit_id("§ 4 Abs. 5 S. 1 Nr. 10 Satz 3") == "__4"
+    assert law.unit_id("Art. 229 § 6 Absatz 2") == "art_229__6"
 
 
 def test_a_law_carries_its_citations_stand_and_units_with_plain_text(tmp_path):
@@ -58,6 +67,17 @@ def test_ranges_expand_through_the_laws_own_order(tmp_path):
     assert wpflg.expand("§ 7") == []
     egbgb = law.load("bgbeg", write_zip(tmp_path, "bgbeg", EGBGB))
     assert [u.id for u in egbgb.expand("Art. 229")] == ["art_229__1", "art_229__2"]
+
+
+def test_a_citation_below_the_section_expands_to_its_enclosing_unit(tmp_path):
+    wpflg = law.load("wehrpflg", write_zip(tmp_path, "wehrpflg", WPFLG))
+    for paragraph in ("§ 3 Absatz 1 Satz 2", "§ 3 Abs. 1 S. 2", "§ 3 Nummer 2 Buchstabe a",
+                      "§ 3 Nr. 2 Buchst. a", "§ 3 Absatz 1 lit. b", "§ 3 Absatz 1 Nummer 1 bis 2"):
+        assert [u.id for u in wpflg.expand(paragraph)] == ["__3"], paragraph
+    assert wpflg.expand("§ 7 Absatz 1") == []
+    egbgb = law.load("bgbeg", write_zip(tmp_path, "bgbeg", EGBGB))
+    assert [u.id for u in egbgb.expand("Art. 229 § 2 Absatz 1")] == ["art_229__2"]
+    assert [u.id for u in egbgb.expand("Art. 229 Absatz 1")] == ["art_229__1", "art_229__2"]
 
 
 def test_draft_citations_take_the_year_from_the_date_or_the_gazette():

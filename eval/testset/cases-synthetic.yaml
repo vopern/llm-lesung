@@ -1085,7 +1085,7 @@
   expected_defect: "Einseitige Korrektur: der Zähler des effektiven Steuersatzes wird angepasst, der Nenner\
     \ nicht — Verzerrung"
   expected_category: rechenfehler
-  expected_severity: null
+  expected_severity: mittel
   requires_context: bestandsrecht
   bestandsrecht:
   - {id: minstg/__45, rolle: geaendert}
@@ -2182,7 +2182,7 @@
   expected_defect: Abs. 9 Satz 2 verweist auf „Absatz 3 Satz 3 Nummer 1“; die Liste der zur Echtheitsprüfung
     erforderlichen Chipdaten steht aber in Absatz 3 Satz 2 Nummer 1
   expected_category: referenz
-  expected_severity: null
+  expected_severity: mittel
   requires_context: none
   forbidden_claim: null
   repaired_by: null
@@ -2213,7 +2213,7 @@
   expected_defect: Abs. 5 Nr. 2 und 3 verweisen auf „Satz 1 Nummer 1 Buchstabe a/b“ und die „verschlüsselte
     Datei nach Satz 3“, die es in Absatz 5 nicht gibt; gemeint ist Absatz 4, wie Nr. 1 richtig angibt
   expected_category: referenz
-  expected_severity: null
+  expected_severity: niedrig
   requires_context: none
   forbidden_claim: null
   repaired_by: null

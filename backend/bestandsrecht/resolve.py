@@ -3,9 +3,9 @@
 The lookup is lazy: GII's list of laws gives candidates by abbreviation and
 title, only the candidates' zips are fetched, and a candidate is confirmed in
 this order: (1) the Eingangsformel's citation against the law's Ausfertigung and
-Neubekanntmachungen, (2) the abbreviation against ``amtabk``/``jurabk``, (3) the
-name against Kurz- or Langtitel. A step decides only on exactly one law; nothing
-is guessed.
+Neubekanntmachungen, (2) the abbreviation against ``amtabk``/``jurabk``, case
+kept ("BbG" is not "BBG"), (3) the name against Kurz- or Langtitel. A step
+decides only on exactly one law; nothing is guessed.
 """
 
 from collections.abc import Callable
@@ -31,8 +31,8 @@ def _confirm(laws: list[gii_law.Law], ref: Reference) -> tuple[gii_law.Law | Non
     citations = gii_law.draft_citations(ref.fundstelle)
     steps = [
         [law for law in laws if citations & law.citations],
-        [law for law in laws if ref.abk and index.abk_key(ref.abk) in
-         {index.abk_key(a) for a in (law.amtabk, *law.jurabk) if a}],
+        [law for law in laws if ref.abk and index.abk_key(ref.abk, fold_case=False) in
+         {index.abk_key(a, fold_case=False) for a in (law.amtabk, *law.jurabk) if a}],
         [law for law in laws if index.key(ref.gesetz) in
          {index.key(t) for t in (law.kurzue, law.langue) if t}],
     ]

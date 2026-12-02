@@ -1,5 +1,7 @@
 """Round-trip tests for the SQLite storage layer (in-memory, no network)."""
 
+import sqlite3
+
 import pytest
 
 from backend import db
@@ -95,6 +97,30 @@ def test_store_analysis_and_findings(conn):
     assert len(bill["findings"]) == 2
     assert bill["findings"][0]["category"] == "referenz"
     assert bill["findings"][1]["quote"] is None
+
+
+def test_store_analysis_keeps_the_rubric_as_json_and_the_api_shape(conn):
+    db.upsert_bill(conn, _bill("100"))
+    rubric = {"impact": "major", "likelihood": "certain"}
+    db.store_analysis(conn, "100", "hoch", "S", "v", "m", [],
+                      [_finding(rubric=rubric), _finding(title="alt")])
+    rows = conn.execute("SELECT rubric FROM findings ORDER BY id").fetchall()
+    assert [r["rubric"] for r in rows] == ['{"impact": "major", "likelihood": "certain"}', None]
+    first, second = db.get_bill(conn, "100")["findings"]
+    assert (first["rubric"], second["rubric"]) == (rubric, None)
+    assert db.get_feedback_target(conn, "finding", first["id"])["rubric"] == rubric
+
+
+def test_get_bill_lists_findings_most_severe_first_keeping_stored_order_within(conn):
+    db.upsert_bill(conn, _bill("100"))
+    findings = [
+        {"severity": sev, "category": "unklarheit", "title": title, "description": "D", "quote": None}
+        for sev, title in (("niedrig", "n1"), ("mittel", "m1"), ("hoch", "h1"),
+                           ("niedrig", "n2"), ("mittel", "m2"))
+    ]
+    db.store_analysis(conn, "100", "hoch", "S", "v", "m", [], findings)
+    titles = [f["title"] for f in db.get_bill(conn, "100")["findings"]]
+    assert titles == ["h1", "m1", "m2", "n1", "n2"]
 
 
 def test_reanalysis_keeps_the_earlier_run_and_its_finding_ids(conn):
@@ -202,6 +228,7 @@ def test_init_db_migrates_a_bills_table_from_before_the_later_columns():
     assert (bill["risk"], bill["prompt_version"], bill["analyzed_at"]) == ("hoch", "v1", "2026-01-01 10:00:00")
     assert bill["analysis_documents"] == []
     assert bill["redteamed_at"] is None
+    assert bill["vorgang_datum"] is None
     db.store_redteam(c, "1", "s", "v5", "m", [], [_exploit()])
     assert [{k: v for k, v in e.items() if k != "id"} for e in db.get_bill(c, "1")["exploits"]] == [_exploit()]
     c.close()
@@ -341,6 +368,14 @@ def test_bill_ids_newest_first(conn):
     assert db.dokumentnummern(conn) == {"21/1", "21/2", "21/3"}
 
 
+def test_bills_ordered_by_vorgang_datum_first(conn):
+    db.upsert_bill(conn, _bill("1", vorgang_datum="2026-05-01", aktualisiert="2026-01-01T00:00:00"))
+    db.upsert_bill(conn, _bill("2", vorgang_datum="2026-02-01", aktualisiert="2026-06-01T00:00:00"))
+    db.upsert_bill(conn, _bill("3", vorgang_datum=None, aktualisiert="2026-07-01T00:00:00"))
+    assert db.bill_ids(conn) == ["1", "2", "3"]
+    assert [r["id"] for r in db.list_bills(conn)[0]] == ["1", "2", "3"]
+
+
 def test_cascade_delete_findings(conn):
     db.upsert_bill(conn, _bill("100"))
     db.store_analysis(conn, "100", "hoch", "s", "v", "m", [], [_finding()])
@@ -470,7 +505,15 @@ def test_distinct_statuses(conn):
     db.upsert_bill(conn, _bill("2", status="Verabschiedet"))
     db.upsert_bill(conn, _bill("3", status="Überwiesen"))
     db.upsert_bill(conn, _bill("4", status=None))
-    assert db.distinct_statuses(conn) == ["Verabschiedet", "Überwiesen"]
+    db.upsert_bill(conn, _bill("5", status="Für erledigt erklärt"))
+    db.upsert_bill(conn, _bill("6", status="Zurückgezogen"))
+    db.upsert_bill(conn, _bill("7", status="Abgelehnt"))
+    db.upsert_bill(conn, _bill("8", status="Verkündet"))
+    db.upsert_bill(conn, _bill("9", status="Anderer Stand"))
+    assert db.distinct_statuses(conn) == (
+        ["Verkündet", "Verabschiedet", "Überwiesen", "Anderer Stand", "Zurückgezogen"],
+        ["Abgelehnt", "Für erledigt erklärt"],
+    )
 
 
 def test_list_bills_severity_counts(conn):
@@ -597,7 +640,8 @@ def test_init_db_adds_location_columns_to_an_older_findings_table():
     )
     db.init_db(c)
     columns = {row["name"] for row in c.execute("PRAGMA table_info(findings)")}
-    assert {"quote_document_id", "quote_page", "quote_before", "quote_match", "quote_after"} <= columns
+    assert {"quote_document_id", "quote_page", "quote_before", "quote_match", "quote_after",
+            "rubric"} <= columns
     c.close()
 
 
@@ -865,3 +909,34 @@ def test_backup_copies_the_database(tmp_path, monkeypatch):
     copy = db.backup(str(tmp_path / "backups"))
     assert db.get_bill(db.connect(copy), "1")["titel"] == "Entwurf 1"
 
+
+
+def test_a_read_only_connection_cannot_change_the_file(tmp_path):
+    path = str(tmp_path / "ro.db")
+    c = db.connect(path)
+    db.init_db(c)
+    c.close()
+    ro = db.connect_read_only(path)
+    assert ro.execute("SELECT COUNT(*) AS n FROM bills").fetchone()["n"] == 0
+    with pytest.raises(sqlite3.OperationalError, match="readonly"):
+        ro.execute("INSERT INTO bills (id) VALUES ('1')")
+    ro.close()
+
+
+def test_a_missing_file_is_read_as_an_empty_database_and_not_created(tmp_path):
+    path = tmp_path / "missing.db"
+    ro = db.connect_read_only(str(path))
+    assert db.list_bills(ro) == ([], 0)
+    assert db.schema_gaps(ro) == []
+    ro.close()
+    assert not path.exists()
+
+
+def test_schema_gaps_names_what_an_older_file_lacks():
+    c = db.connect(":memory:")
+    db.init_db(c)
+    assert db.schema_gaps(c) == []
+    c.execute("ALTER TABLE findings DROP COLUMN rubric")
+    c.execute("DROP TABLE bill_documents")
+    assert set(db.schema_gaps(c)) == {"findings.rubric", "bill_documents"}
+    c.close()

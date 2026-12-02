@@ -152,3 +152,15 @@ def test_is_bill_needs_title_and_vorgang():
     assert not client.is_bill(document_to_bill({**SAMPLE_DOC, "titel": ""}))
     assert not client.is_bill(document_to_bill({**SAMPLE_DOC, "titel": "  "}))
     assert not client.is_bill(document_to_bill({**SAMPLE_DOC, "vorgangsbezug": None}))
+
+
+def test_vorgang_fields_and_sweep(monkeypatch):
+    vorgang = {"id": "335473", "beratungsstand": "Verabschiedet", "datum": "2026-11-17"}
+    assert client.vorgang_fields(vorgang) == {
+        "status": "Verabschiedet", "vorgang_datum": "2026-11-17"
+    }
+    assert client.vorgang_fields({}) == {"status": None, "vorgang_datum": None}
+    monkeypatch.setattr(client, "_fetch_all", lambda path, params: [vorgang, {"titel": "ohne id"}])
+    assert client.fetch_vorgaenge() == {
+        "335473": {"status": "Verabschiedet", "vorgang_datum": "2026-11-17"}
+    }

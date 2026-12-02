@@ -1,6 +1,6 @@
 """The batch messages for the synthetic drafts 21/90001–90003 equal, byte for
-byte, the user messages of the S2c research control run, and the window
-``sizing`` computes under the current prompt equals the research's. A batch
+byte, the user messages of the S2c research control run, prepared at the
+research's window (the current prompt is longer, so ``sizing`` gives less). A batch
 carrying the Bempf is left out: its Maßgaben (21/90003, no synopsis) and every
 Bericht's entries are now read with the Artikel they change or explain, which
 also moves the Artikel batches' bounds; the research read them apart.
@@ -51,8 +51,8 @@ def test_batch_messages_equal_the_research_run(doc, monkeypatch):
     existing = tuple(_existing(entry["titel"], text, doc, str(entry["gii_archiv"]), monkeypatch))
     inputs = BillInputs(entry["titel"], doc, text, bempfs, existing)
 
-    window = sizing.window_chars(inputs, WINDOW_TOKENS)
-    assert window == GOLDEN[doc]["limits"][1]
+    window = GOLDEN[doc]["limits"][1]
+    assert sizing.window_chars(inputs, WINDOW_TOKENS) < window
 
     parser = get_parser()
     draft = parser.parse_draft(text, doc)

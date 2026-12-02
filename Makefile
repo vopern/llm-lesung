@@ -13,23 +13,37 @@ BILL ?=
 BILL_ARGS = $(if $(BILL),--bill $(BILL),)
 # BESTANDSRECHT=on|off overrides BESTANDSRECHT_CONTEXT for one run,
 # BATCHED=on|off BATCHED_ANALYSIS.
+# FORCE=on analyzes every selected bill, due or not (narrow it with BILL or LIMIT).
+# DB=dev points every local target at data/dev.db and its runs at data/pipeline/runs-dev/
+# (the server too: make dev DB=dev); backup-db skips it, push-db refuses it.
+DB ?=
+ifneq ($(DB),)
+export LLM_LESUNG_DB     := data/$(DB).db
+export PIPELINE_RUNS_DIR := data/pipeline/runs-$(DB)
+endif
 BESTANDSRECHT ?=
 BATCHED ?=
 PIPELINE_ARGS = $(if $(filter on,$(BESTANDSRECHT)),--bestandsrecht,) \
                 $(if $(filter off,$(BESTANDSRECHT)),--no-bestandsrecht,) \
                 $(if $(filter on,$(BATCHED)),--batched,) \
                 $(if $(filter off,$(BATCHED)),--no-batched,) \
-                $(if $(filter on,$(OUTDATED_PROMPT)),--outdated-prompt,)
-REDTEAM_ARGS = $(if $(filter on,$(OUTDATED_PROMPT)),--outdated-prompt,)
+                $(if $(filter on,$(OUTDATED_PROMPT)),--outdated-prompt,) \
+                $(if $(filter on,$(FORCE)),--force,)
+REDTEAM_ARGS = $(if $(filter on,$(OUTDATED_PROMPT)),--outdated-prompt,) \
+               $(if $(filter on,$(FORCE)),--force,)
 
 setup:            ## install backend + frontend deps
 	uv sync
 	cd frontend && npm install
 
 backup-db:        ## copy the database to data/backups/llm-lesung-<stamp>.db
+ifneq ($(DB),)
+	@echo "DB=$(DB): no backup of $(LLM_LESUNG_DB)."
+else
 	uv run python -c "from backend import db; print(db.backup() or 'No database yet.')"
+endif
 
-pipeline: backup-db ## analyze at most LIMIT due bills (default 5), e.g. make pipeline LIMIT=20 [OUTDATED_PROMPT=on] [BATCHED=off] [BILL=21/1234]
+pipeline: backup-db ## analyze at most LIMIT due bills (default 5), e.g. make pipeline LIMIT=20 [OUTDATED_PROMPT=on] [BATCHED=off] [BESTANDSRECHT=on] [FORCE=on] [BILL=21/1234] [DB=dev]
 	uv run python -m backend.pipeline --limit $(LIMIT) $(PIPELINE_ARGS) $(BILL_ARGS)
 
 pipeline-all: backup-db ## analyze the full legislative period (~340 bills, ~$$45)
@@ -194,6 +208,7 @@ deploy:           ## build the image locally, ship it to the instance, restart (
 	echo "Deployed: http://$$HOST$${TUNNEL_TOKEN:+ (tunnel running)}"
 
 push-db:          ## upload data/llm-lesung.db to the instance (atomic, no restart)
+	$(if $(DB),$(error push-db uploads data/llm-lesung.db only; unset DB))
 	uv run python -c "from backend import db; db.init_db(db.connect())"
 	@$(RESOLVE_HOST); \
 	rsync -avz -e "ssh -i $(SSH_KEY)" data/llm-lesung.db ec2-user@$$HOST:/app/data/llm-lesung.db.tmp && \

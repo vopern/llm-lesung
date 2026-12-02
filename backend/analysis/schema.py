@@ -1,8 +1,8 @@
 """Pydantic models for the Claude analysis of a Gesetzentwurf.
 
 These are the structured-output contract (Contract 3): Claude returns a
-``BillAnalysis`` whose findings use the fixed German severity/category
-vocabulary, so the pipeline can store them verbatim in the ``findings`` table.
+``BillAnalysis`` whose findings use the fixed German category vocabulary and a
+rating on the rubric (``rubric.py``), from which their severity follows.
 """
 
 from typing import Annotated, Literal
@@ -11,8 +11,8 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict
 
 from backend.text import ascii_umlauts
 
-# Severity of a single finding and, by extension, the bill's overall risk.
-Severity = Literal["hoch", "mittel", "niedrig"]
+from .rubric import Rubric, Severity
+from .rubric import severity as rubric_severity
 
 # The kind of drafting problem a finding describes.
 Category = Literal[
@@ -48,11 +48,15 @@ class Finding(BaseModel):
     # which the structured-output enforcement requires on every object.
     model_config = ConfigDict(extra="forbid")
 
-    severity: Severity
     category: CategoryField
     title: str  # kurze deutsche Überschrift
     description: str  # deutsche Erläuterung, konkret, mit Bezug auf die Fundstelle
     quote: str | None  # wörtliches Zitat aus dem Entwurfstext (oder None)
+    rubric: Rubric  # the model's rating; the severity follows from it
+
+    @property
+    def severity(self) -> Severity:
+        return rubric_severity(self.rubric)
 
 
 class BillAnalysis(BaseModel):
@@ -121,27 +125,32 @@ class ReviewedFinding(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    quellen: list[str]
-    tragweite: str | None  # wen es trifft, Betrag/Fallzahl laut Dokumenten; 1 Satz
-    fundstueck: bool
-    severity: Severity
+    source_ids: list[str]
+    affected: str | None  # wen es trifft, Betrag/Fallzahl laut Dokumenten; 1 Satz
+    rubric: Rubric
+    highlight: bool
     category: CategoryField
     title: str
     description: str
     quote: str | None  # wörtliches Zitat aus den Dokumenten (oder None)
-    begruendung: str  # warum zutreffend, warum dieser Schweregrad; <= 3 Sätze
-    # ``quellen`` names the input findings (``F1``, …) it stands for; more than one
-    # means findings combined. ``tragweite`` and ``fundstueck`` (highlight candidate)
-    # come before the legal severity, so its downgrades do not anchor them.
+    reasoning: str  # warum zutreffend, warum diese likelihood und dieser impact; <= 3 Sätze
+    # ``source_ids`` names the input findings (``F1``, …) it stands for; more than one
+    # means findings combined. ``rubric`` rates impact before likelihood, so doubt
+    # about the effect does not anchor it; the highlight flag comes last. The
+    # severity is not the model's.
+
+    @property
+    def severity(self) -> Severity:
+        return rubric_severity(self.rubric)
 
 
-class Verworfen(BaseModel):
+class Rejected(BaseModel):
     """An input finding the reviewer rejects as invalid."""
 
     model_config = ConfigDict(extra="forbid")
 
     id: str
-    begruendung: str  # <= 3 Sätze
+    reasoning: str  # <= 3 Sätze
 
 
 class Review(BaseModel):
@@ -149,5 +158,5 @@ class Review(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    befunde: list[ReviewedFinding]
-    verworfen: list[Verworfen]
+    findings: list[ReviewedFinding]
+    rejected: list[Rejected]

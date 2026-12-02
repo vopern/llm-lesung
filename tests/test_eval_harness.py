@@ -14,10 +14,11 @@ from backend import config as backend_config
 from backend.analysis import global_analysis, lektor_prompt, red_team, reviewer
 from backend.llm import structured
 from backend.analysis.schema import (BillAnalysis, RedTeamAnalysis, Review, ReviewedFinding,
-                                     Verworfen)
+                                     Rejected)
 from eval import page
 from eval.harness import config, html, report, review, run, selection, tasks
 from eval.testset import about, lint
+from tests.rubrics import RUBRIC
 from tests.test_testset_export_score import TEXT, _doc
 from tests.test_testset_lint import _case
 
@@ -46,7 +47,7 @@ def _fake_query(monkeypatch, findings, sent):
 
 
 def _finding(quote, category="vollstaendigkeit", severity="hoch"):
-    return {"severity": severity, "category": category, "title": "t",
+    return {"rubric": RUBRIC[severity], "category": category, "title": "t",
             "description": "d", "quote": quote}
 
 
@@ -160,6 +161,36 @@ def test_report_scores_run_statuses_and_matched_indices(tmp_path, monkeypatch):
     assert summary["recall"]["dev"]["all"]["strict"] == 1.0
     assert summary["recall_by_category"]["dev"]["vollstaendigkeit"]["counts"] == {
         "hit": 1, "failed": 1, "not_run": 1}
+
+
+def test_report_derives_severity_from_the_rubric_and_checks_it_against_the_case(
+        tmp_path, monkeypatch):
+    case = _doc(tmp_path) | {"expected_severity": "mittel"}
+    _fake_query(monkeypatch, [_finding("§ 10 Absatz 3 wird gestrichen.")], [])
+    out = tmp_path / "run"
+    sample = run.run_one(LEKTOR, _document(case), TEXT, "claude-x", "tag")
+    assert "severity" not in sample["analysis"]["findings"][0]  # stored as rated
+    # a matrix change reaches the report without a run: the stored rubric is re-derived
+    sample["analysis"]["findings"][0]["rubric"] = RUBRIC["mittel"]
+    sample["risk"] = "hoch"
+    _write_sample(out, "21-537.json", sample)
+
+    rows, results = report.build(LEKTOR, [case], report.load_samples(out), _manifest(case),
+                                 texts=tmp_path, near=100)
+    assert results[0]["run"]["findings"][0]["severity"] == "mittel"
+    assert results[0]["run"]["risk"] == "mittel"
+    assert (rows[0]["severity"], rows[0]["expected_severity"]) == ("mittel", "mittel")
+    summary = report.summarize_run(LEKTOR, rows, results, "beschlussempfehlungen", "tag", 100)
+    assert summary["findings"]["by_rubric"] == {"moderate/likely": 1}
+    assert summary["severity_calibration"] == {"hits": 1, "agree": 1,
+                                               "confusion": {"mittel -> mittel": 1}}
+
+
+def test_a_finding_rated_before_the_rubric_keeps_its_severity():
+    old = {"severity": "hoch", "category": "referenz", "title": "t", "description": "d",
+           "quote": None}
+    assert LEKTOR.findings({"findings": [old]}) == [old]
+    assert LEKTOR.risk({"findings": [old]}) == "hoch"
 
 
 def test_words_per_sentence_keeps_abbreviations_inside_the_sentence():
@@ -707,12 +738,12 @@ def test_selection_reports_how_a_hit_is_fed_and_the_blocks_sizes():
     assert summary["chars"] == 140
 
 
-def _fake_review(monkeypatch, befunde, verworfen, sent):
+def _fake_review(monkeypatch, findings, rejected, sent):
     async def fake(message, model=None, on_message=None, effort=None, max_turns=1):
         sent.append((message, model, effort))
         result = SimpleNamespace(num_turns=1, session_id="r", total_cost_usd=1.5, usage={})
         return structured.StructuredRun(
-            Review(befunde=befunde, verworfen=verworfen), result, [], None, None)
+            Review(findings=findings, rejected=rejected), result, [], None, None)
     monkeypatch.setattr(reviewer, "run_query", fake)
 
 
@@ -729,21 +760,21 @@ def test_review_drops_rejected_findings_and_keeps_the_lektor_quote_at_the_new_se
     case = _doc(tmp_path)
     record = _source(tmp_path, monkeypatch, case)
     sent = []
-    _fake_review(monkeypatch, [ReviewedFinding(quellen=["F2"], severity="mittel",
+    _fake_review(monkeypatch, [ReviewedFinding(source_ids=["F2"], rubric=RUBRIC["mittel"],
                                                category="vollstaendigkeit", title="neu",
                                                description="d", quote="umgeschrieben",
-                                               begruendung="leichter",
-                                               tragweite="Alle Anbieter.", fundstueck=True)],
-                 [Verworfen(id="F1", begruendung="widerlegt")], sent)
+                                               reasoning="leichter",
+                                               affected="Alle Anbieter.", highlight=True)],
+                 [Rejected(id="F1", reasoning="widerlegt")], sent)
     trace = tmp_path / "traces" / "21-537.jsonl"
 
     derived = review.review_one(record, "src", "claude-r", "high", trace)
 
-    items = reviewer.candidates(record["analysis"]["findings"])
+    items = reviewer.candidates(LEKTOR.findings(record["analysis"]))
     assert sent == [(reviewer.build_message("Entwurf eines Gesetzes", "21/537", TEXT,
                                             findings=items), "claude-r", "high")]
     assert derived["analysis"]["findings"] == [
-        record["analysis"]["findings"][1] | {"severity": "mittel"}]
+        record["analysis"]["findings"][1] | {"rubric": RUBRIC["mittel"], "severity": "mittel"}]
     assert derived["risk"] == "mittel" and derived["model"] == "claude-x"
     assert [(o["id"], o["outcome"], o["to"]) for o in derived["review"]["outcomes"]] == [
         ("F1", "invalid", None), ("F2", "severity_changed", "mittel")]
@@ -756,9 +787,15 @@ def test_review_drops_rejected_findings_and_keeps_the_lektor_quote_at_the_new_se
     comparison = review.compare([case], before, after, {"21/537": derived})
     assert comparison["verdicts"] == {"hit -> hit": 1}
     assert comparison["matched"] == {"down": 1}
-    assert comparison["fundstueck"] == {"hit": {"flagged": 1}, "touched": {},
+    assert comparison["highlight"] == {"hit": {"flagged": 1}, "touched": {},
                                         "all": {"rejected": 1, "flagged": 1}}
-    assert derived["review"]["outcomes"][1]["tragweite"] == "Alle Anbieter."
+    assert derived["review"]["outcomes"][1]["affected"] == "Alle Anbieter."
+    assert derived["review"]["findings"][0]["severity"] == "mittel"
+    assert comparison["rubric"] == {"moderate/likely": 1}
+    # the Lektor rated F2 hoch (major/certain), the reviewer moderate/likely
+    assert derived["review"]["outcomes"][1]["from_rubric"] == RUBRIC["hoch"]
+    assert comparison["rubric_agreement"] == {"rated": 1, "same": 0, "impact": 0,
+                                              "likelihood": 0}
     assert comparison["findings"] == {"invalid": 1, "down": 1}
     assert comparison["cost_usd"] == 1.5
 
@@ -771,11 +808,11 @@ def test_review_reads_the_beschlussempfehlung_and_a_rejected_hit_becomes_a_miss(
            "sha256": hashlib.sha256(b"Beschlussempfehlung").hexdigest()}
     record = _source(tmp_path, monkeypatch, case, committee=[(pin, "Beschlussempfehlung")])
     sent = []
-    _fake_review(monkeypatch, [ReviewedFinding(quellen=["F1"], severity="hoch",
+    _fake_review(monkeypatch, [ReviewedFinding(source_ids=["F1"], rubric=RUBRIC["hoch"],
                                                category="datum", title="t", description="d",
-                                               quote=None, begruendung="b", tragweite=None,
-                                               fundstueck=False)],
-                 [Verworfen(id="F2", begruendung="behoben")], sent)
+                                               quote=None, reasoning="b", affected=None,
+                                               highlight=False)],
+                 [Rejected(id="F2", reasoning="behoben")], sent)
 
     derived = review.review_one(record, "src", "claude-r", "high")
 
@@ -786,7 +823,7 @@ def test_review_reads_the_beschlussempfehlung_and_a_rejected_hit_becomes_a_miss(
                             texts=tmp_path, near=100)
     comparison = review.compare([case], before, after, {"21/537": derived})
     assert comparison["verdicts"] == {"hit -> miss": 1}
-    assert comparison["cases"][0]["matched"][0]["begruendung"] == "behoben"
+    assert comparison["cases"][0]["matched"][0]["reasoning"] == "behoben"
 
 
 def test_review_refuses_inputs_without_a_pinned_file():

@@ -62,7 +62,7 @@ calls' message streams in ``traces/``. A sample names its ``pipeline`` and lists
 its ``calls``; ``cost_usd``, ``usage``, ``num_turns`` and ``seconds`` (model time)
 sum over them. A batched sample adds ``batched``: the settings, each batch (chars,
 existing §§ fed and dropped, findings, cost, error), the combination (withdrawn
-ids with reasons, cut ones marked; the ranking with severity before and after;
+ids with reasons, cut ones marked; the ranking with rubric and severity before and after;
 unranked ids; the cap; cost) and the manifest's path. After the calls the run is
 scored (``report.py``).
 
@@ -190,8 +190,9 @@ def batched_record(manifest: dict, settings: dict | None, path: str | None) -> d
         "combination": {"withdrawn": [{"id": w["id"], "reason": w["reason"]}
                                       | ({"cut": True} if w.get("cut") else {})
                                       for w in combination.get("withdrawn", [])],
-                        "ranking": [{k: r[k] for k in ("id", "rank", "severity_before",
-                                                       "severity", "kept")}
+                        "ranking": [{k: r[k] for k in ("id", "rank", "rubric_before", "rubric",
+                                                       "severity_before", "severity", "kept")
+                                     if k in r}
                                     for r in combination.get("ranking", [])],
                         "unranked": combination.get("unranked", []),
                         "max_findings": combination.get("max_findings"),

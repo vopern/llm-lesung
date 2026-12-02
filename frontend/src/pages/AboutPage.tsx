@@ -147,27 +147,30 @@ export function AboutPage() {
         {de ? (
           <>
             Der vollständige Text jedes Gesetzentwurfs wird, zusammen mit seinen
-            Beschlussempfehlungen, von Claude auf acht Fehlerkategorien geprüft.
-            Jeder Befund erhält eine Schwere (hoch, mittel oder niedrig); der
-            Schweregrad eines Entwurfs ist die höchste Schwere seiner handwerklichen
-            Befunde — er beschreibt den schwersten Befund, keine Bewertung des
-            Entwurfs als Ganzes. Sehr umfangreiche Entwürfe (über eine Million
-            Zeichen) werden derzeit nicht analysiert. Befunde zu Verfassungsrisiko und
-            Kompetenz werden ausgewiesen, fließen aber nicht in die Einstufung ein:
-            sie beruhen auf einer rechtlichen Wertung, die eine KI nicht
-            zuverlässig genug trifft, um ein Urteil über einen Entwurf zu tragen.
+            Beschlussempfehlungen, von Claude auf acht Fehlerkategorien gelesen.
+            Das Sprachmodell schätzt jeden Befund auf zwei Fragen ein: Wie schwer
+            wöge der Fehler, wenn er wirkt? Und wirkt er überhaupt, oder
+            korrigieren ihn Behörden und Gerichte? Aus beiden folgt die Schwere
+            (hoch, mittel oder niedrig). Der Schweregrad eines Entwurfs ist die
+            höchste Schwere seiner handwerklichen Befunde — er beschreibt den
+            schwersten Befund, keine Bewertung des Entwurfs als Ganzes. Sehr
+            umfangreiche Entwürfe (über vier Millionen Zeichen) werden derzeit
+            nicht analysiert. Befunde zu Verfassungsrisiko und
+            Kompetenz werden ausgewiesen, fließen aber nicht in die Einstufung ein.
           </>
         ) : (
           <>
             The full text of each draft bill, together with its recommendations for
-            decision, is analyzed by Claude for eight error categories. Each finding
-            gets a severity (hoch, mittel or niedrig); a bill&apos;s severity is the
-            highest severity among its craft findings — it describes the worst
-            finding, not a rating of the bill as a whole. Very long bills (over one
-            million characters) are currently not analyzed.
+            decision, is read by Claude for eight error categories. The language
+            model rates each finding on two questions: how much would the error
+            matter if it takes effect? And does it take effect at all, or do
+            authorities and courts correct it? The severity (hoch, mittel or
+            niedrig) follows from both. A bill&apos;s severity is the highest
+            severity among its craft findings — it describes the worst finding, not
+            a rating of the bill as a whole. Very long bills (over four million
+            characters) are currently not analyzed.
             Constitutional and competence findings are reported but stay out of the
-            rating: they rest on a legal judgment an AI does not make reliably
-            enough to carry a verdict on a bill.
+            rating.
           </>
         )}
       </p>

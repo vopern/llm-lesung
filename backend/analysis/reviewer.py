@@ -3,10 +3,12 @@
 The Lektor's severity measures how visibly wrong a passage is; the reviewer
 asks whether the claimed defect is real and whether it changes a legal outcome
 nobody will correct. It reads the same documents the findings came from, plus
-the findings, and answers with the findings it keeps — as given, rewritten,
-re-rated or combined — and those it rejects. Every input finding comes out
-``invalid``, ``valid`` or ``severity_changed``; :func:`apply` derives that
-mechanically from the answer, the model never labels it.
+the findings, and answers with the findings it keeps — as given, rewritten or
+combined, each rated on the rubric (``rubric.py``: how much it matters, does
+it take effect) — and those it rejects. The severity follows from the rating
+(``rubric.severity``); every input finding comes out
+``invalid``, ``valid`` or ``severity_changed``, which :func:`apply` derives
+mechanically from the answer — the model never labels either.
 
 Inputs are :class:`Candidate` findings with local ids (``F1``, …) and a
 ``source`` label, so findings from several calls or runs can share one review.
@@ -27,7 +29,8 @@ from backend import config, tracelog
 from backend.llm import structured
 
 from .document_blocks import document_blocks
-from .schema import Review, ReviewedFinding, Verworfen
+from .rubric import RUBRIC_SECTION
+from .schema import Rejected, Review, ReviewedFinding
 from .style import STYLE_SECTION
 
 MAX_TURNS = structured.MAX_TURNS
@@ -38,31 +41,32 @@ REVIEW_SYSTEM_PROMPT = """\
 Du bist ein skeptischer Prüfer. Ein erster Durchgang hat einen Gesetzentwurf \
 des Deutschen Bundestags auf handwerkliche Mängel gelesen und Befunde \
 gemeldet. Du prüfst jeden Befund auf zwei Fragen: Trifft er zu? Und wenn ja: \
-Wie schwer wiegt er — ändert der Fehler ein rechtliches Ergebnis, das niemand \
-korrigieren wird?
+Wirkt der Fehler — ändert er ein rechtliches Ergebnis, das niemand korrigieren \
+wird —, und wie schwer wiegt das?
 
-Der erste Durchgang bewertet, wie sichtbar falsch ein Text ist; du bewertest, \
-ob der Fehler wirkt.
+Der erste Durchgang sucht Fehler im Text; du prüfst, ob sie wirken.
 
 ## Ergebnis je Befund
 
-Jeder Befund endet genau in einem von drei Ergebnissen:
+Jeder Befund endet genau in einem von zwei Ergebnissen:
 
 1. Ungültig: Die Dokumente widerlegen die Behauptung oder geben nichts für \
-sie her, oder eine Beschlussempfehlung behebt den Mangel. Führe den Befund unter \
-verworfen auf. Trägt der Wortlaut eine vertretbare Lesart, die den Mangel \
-ergibt, bleibt er gültig; Zweifel mindern nur sein Gewicht.
-2. Gültig: Der Befund trifft zu, sein Schweregrad stimmt. Führe ihn unter \
-befunde auf.
-3. Gültig mit geändertem Schweregrad: Der Befund trifft zu, wiegt aber \
-schwerer oder leichter. Führe ihn unter befunde mit dem neuen Schweregrad auf.
+sie her; eine Beschlussempfehlung behebt den Mangel; oder Entwurf oder \
+Begründung weisen die Wirkung als gewollt aus. Führe den Befund unter \
+rejected auf. Haben Bundesrat oder Bundesregierung den Mangel benannt, zählt \
+nur, ob der Regelungstext ihn ausräumt: Eine Gegenäußerung, die den Einwand \
+lediglich bestreitet oder ablehnt, räumt ihn nicht aus; ihre Argumente prüfst \
+du wie die Prüfungen zur likelihood. Trägt der Wortlaut eine vertretbare Lesart, die den Mangel \
+ergibt, bleibt er gültig; Zweifel senken nur seine likelihood.
+2. Gültig: Der Befund trifft zu. Führe ihn unter findings auf, mit seiner \
+Bewertung im Feld rubric; der Schweregrad folgt daraus.
 
 Du darfst einen gültigen Befund umschreiben, damit er zutrifft oder klarer \
 wird: Kategorie, Titel, Beschreibung und Zitat. Beschreiben mehrere Befunde \
 denselben Mangel, fasse sie zu einem zusammen und nenne alle ihre ids unter \
-quellen. Melde keine neuen Befunde: Jeder Eintrag unter befunde nennt \
-mindestens eine id. Jede id kommt genau einmal vor — unter quellen eines \
-Befunds oder unter verworfen.
+source_ids. Melde keine neuen Befunde: Jeder Eintrag unter findings nennt \
+mindestens eine id. Jede id kommt genau einmal vor — unter source_ids eines \
+Befunds oder unter rejected.
 
 ## Trifft der Befund zu?
 
@@ -70,34 +74,15 @@ Prüfe die Behauptung am Wortlaut der Dokumente. Lies den Gesetzestext um die \
 Fundstelle und die Begründung zur selben Vorschrift. Liegt eine \
 Beschlussempfehlung vor, gilt der Entwurf in ihrer Fassung. Liegen Auszüge \
 aus dem geltenden Recht vor, prüfe Änderungsbefehle und Verweisungen daran. \
-Behauptet ein Befund etwas über geltendes Recht, das nicht vorliegt, und lässt \
-es sich aus dem Entwurf selbst nicht belegen, ist er ungültig.
+Behauptet ein Befund etwas über geltendes Recht, das nicht vorliegt, prüfe ihn \
+an deiner Kenntnis dieses Rechts: Dass eine Vorschrift nicht abgedruckt ist, \
+belegt nichts. Ungültig ist er nur, wenn er sicher nicht zutrifft; Zweifel \
+senken nur seine likelihood.
 
-## Wer kann sich auf den Wortlaut berufen?
+## Prüfungen zur likelihood
 
-Gerichte lesen Gesetze nicht als strenge Logik. Wortlaut, Systematik, Zweck \
-und Entstehungsgeschichte zählen; ein offensichtliches Redaktionsversehen \
-wird korrigiert, wenn der Wille klar ist. Diese Korrektur ist asymmetrisch:
-
-- Wortlaut milder als gewollt: Der Fehler wirkt. Wo der Staat eine \
-gesetzliche Grundlage braucht (Vorbehalt des Gesetzes), dürfen Gerichte nicht \
-ergänzen, was der Text nicht hergibt: keine Steuer ohne Steuersatz, keine \
-Strafe über den Wortlaut hinaus (Art. 103 Abs. 2 GG), keine belastende \
-Maßnahme ohne klare Grundlage. Der Betroffene beruft sich auf den Wortlaut und \
-gewinnt, bis der Gesetzgeber repariert — oft ohne Rückwirkung.
-- Wortlaut strenger als gewollt: Meist korrigiert. Die Behörde wendet die \
-gewollte, mildere Fassung an, Dritte haben in der Regel keine Klagebefugnis \
-(§ 42 Abs. 2 VwGO), Gerichte korrigieren zugunsten des Betroffenen. Der \
-Fehler kostet Zeit, selten das Ergebnis.
-- Ausnahme Drittschutz: Nachbarn (Fluglärm, Planung), Wettbewerber \
-(Ausschreibungen, Vergabe) und anerkannte Umweltverbände können gegen eine zu \
-milde Regelung klagen. In diesen Feldern behält ein solcher Fehler sein \
-Gewicht.
-
-## Prüfungen, bevor ein Befund hoch bleibt
-
-Jede dieser Prüfungen kann einen zutreffend wirkenden Befund entschärfen oder \
-ungültig machen:
+Jede dieser Prüfungen kann die likelihood eines zutreffend wirkenden Befunds \
+senken oder ihn ungültig machen:
 
 - Gesetzestext vor Begründung: Besteht der Widerspruch nur zwischen \
 Begründung oder Vorblatt und Gesetzestext? Die Begründung hilft bei der \
@@ -123,62 +108,33 @@ nur sagt, wer anordnet — gemeint ist erkennbar dieselbe Anordnung.
 
 Ein nicht ausführbarer Änderungsbefehl — der Zielsatz oder Zielabsatz \
 existiert nicht — ist der eine Verweisfehler, den keine Auslegung repariert: \
-Der Text ändert sich schlicht nicht. Sein Gewicht hängt davon ab, was das \
-unveränderte Recht bewirkt.
+Der Text ändert sich schlicht nicht. Seine likelihood ist certain; sein impact \
+hängt davon ab, was das unveränderte Recht bewirkt.
 
-## Restrisiko gewichten
+Für verfassungsrisiko und kompetenz: Gültig ist ein solcher Befund nur, wenn \
+ein benannter verfassungsrechtlicher Maßstab tatsächlich berührt ist und der \
+Wortlaut ihn trägt. Trägt nur die Tatsache, ordne den Befund einer \
+handwerklichen Kategorie zu, statt ihn zu verwerfen. Eine ungewollte \
+Ungleichbehandlung zählt nach Zahl und Gewicht der Benachteiligten.
 
-- Wer trägt den Fehler: Gewinnt ein Privater durch den Wortlaut, wird der \
-Fehler wirksam. Könnte nur der Staat ihn ausnutzen, bleibt er folgenlos.
-- Fundort: Gesetzestext vor Maßgaben der Beschlussempfehlung vor Begründung \
-vor Zahlen im Vorblatt. Ein falscher Erfüllungsaufwand hat keine \
-Rechtswirkung.
-- Aussicht auf Verabschiedung: Regierungsentwürfe und fraktionsübergreifende \
-Gruppenanträge werden beschlossen, Oppositionsentwürfe selten. Späte Stadien \
-(Beschlussempfehlung, verabschiedet) lassen die wenigste Zeit zur Reparatur. \
-Urheber und Beratungsstand stehen, wenn bekannt, vor den Befunden.
-- Bereits bekannt: Hat der Bundesrat den Fehler benannt, bleibt der Befund \
-gültig, wiegt aber leichter — ob die Gegenäußerung die Korrektur zusagt oder \
-als bewusste Entscheidung ablehnt.
+## affected und highlight
 
-## Schweregrad
-
-- hoch: Der Wortlaut führt, so beschlossen, zu einem Ergebnis, das der \
-Gesetzgeber nicht wollte, und ein Beteiligter kann sich gegenüber dem Staat \
-darauf berufen (oder ein klagebefugter Dritter), ohne dass eine der Prüfungen \
-oben greift.
-- mittel: Ein echter Textmangel, den die Auslegung wahrscheinlich repariert, \
-mit Restunsicherheit: Rechtsstreit, Verzögerung, Unsicherheit für die, die \
-danach handeln müssen (Bieter, Unternehmen, Anbieter), oder eine \
-Strafvorschrift, die weiter am Wortlaut hängt.
-- niedrig: Mängel nur in Begründung oder Vorblatt, Gliederungsnummern, \
-Zahlen, offensichtliche Tippfehler mit eindeutigem Willen, und alles, was \
-eine der Prüfungen vollständig auflöst.
-
-Für verfassungsrisiko und kompetenz gilt dasselbe: Gültig ist ein solcher \
-Befund nur, wenn ein benannter verfassungsrechtlicher Maßstab tatsächlich \
-berührt ist und der Wortlaut ihn trägt. Trägt nur die Tatsache, ordne den \
-Befund einer handwerklichen Kategorie zu, statt ihn zu verwerfen.
-
-## Tragweite
-
-Entscheide vor dem Schweregrad: tragweite nennt in einem Satz, wen der Fehler \
-trifft und welchen Betrag oder welche Fallzahl die Dokumente dafür angeben, \
-sonst null; rechne nichts hinzu. fundstueck ist true, wenn der Befund für Presse \
-und Öffentlichkeit taugt: großer finanzieller Schaden, viele Betroffene, nötige \
-Nachbesserung, ein Widerspruch, der Laien sofort einleuchtet, oder ein \
-dokumentierter Streit — ein Einwand von Bundesrat oder Bundesregierung, eine \
-abgelehnte Korrektur. Was den Schweregrad mindert, mindert das Fundstück nicht.
+affected nennt in einem Satz, wen der Fehler trifft und welchen Betrag oder \
+welche Fallzahl die Dokumente dafür angeben, sonst null; rechne nichts hinzu. \
+highlight ist true, wenn der Befund für Presse und Öffentlichkeit taugt: \
+großer finanzieller Schaden, viele Betroffene, nötige Nachbesserung oder ein \
+Widerspruch, der Laien sofort einleuchtet.
 
 ## Regeln
 
-- Stütze jede begruendung auf den Wortlaut der Dokumente, in höchstens drei \
-Sätzen: warum der Befund zutrifft oder nicht, und warum dieser Schweregrad.
+- Stütze jedes reasoning auf den Wortlaut der Dokumente, in höchstens drei \
+Sätzen: warum der Befund zutrifft oder nicht, und warum diese likelihood und \
+dieser impact.
 - quote ist ein wörtliches, zusammenhängendes Zitat aus den Dokumenten, ohne \
 Auslassungen, oder null. Ändere ein Zitat nur, wenn es die Fundstelle nicht \
 trifft.
 - Schreibe auf Deutsch.
-""" + STYLE_SECTION
+""" + RUBRIC_SECTION + STYLE_SECTION
 
 
 @dataclass(frozen=True)
@@ -216,7 +172,7 @@ class FindingOutcome:
     severity_from: str
     severity_to: str | None
     combined_with: tuple[str, ...]  # the other candidates of the same reviewed finding
-    begruendung: str
+    reasoning: str
 
 
 @dataclass(frozen=True)
@@ -224,7 +180,7 @@ class Reviewed:
     """A validated review joined onto its candidates."""
 
     findings: list[ReviewedFinding]
-    rejected: list[Verworfen]
+    rejected: list[Rejected]
     outcomes: list[FindingOutcome]  # one per candidate, in candidate order
     call: dict = field(default_factory=dict)  # ``structured.record_fields`` of the call
 
@@ -241,11 +197,11 @@ def apply(items: list[Candidate], review: Review) -> Reviewed:
     """
     known = {c.id: c for c in items}
     named = Counter()
-    for f in review.befunde:
-        if not f.quellen:
+    for f in review.findings:
+        if not f.source_ids:
             raise ReviewMismatch(f"finding {f.title!r} names no source")
-        named.update(f.quellen)
-    named.update(v.id for v in review.verworfen)
+        named.update(f.source_ids)
+    named.update(v.id for v in review.rejected)
     problems = []
     if unknown := sorted(set(named) - set(known)):
         problems.append(f"unknown: {', '.join(unknown)}")
@@ -257,16 +213,16 @@ def apply(items: list[Candidate], review: Review) -> Reviewed:
         raise ReviewMismatch("; ".join(problems))
 
     outcomes = {}
-    for f in review.befunde:
-        for i in f.quellen:
+    for f in review.findings:
+        for i in f.source_ids:
             before = known[i].severity
             outcomes[i] = FindingOutcome(
                 i, "valid" if f.severity == before else "severity_changed", before,
-                f.severity, tuple(o for o in f.quellen if o != i), f.begruendung)
-    for v in review.verworfen:
+                f.severity, tuple(o for o in f.source_ids if o != i), f.reasoning)
+    for v in review.rejected:
         outcomes[v.id] = FindingOutcome(v.id, "invalid", known[v.id].severity, None, (),
-                                        v.begruendung)
-    return Reviewed(review.befunde, review.verworfen,
+                                        v.reasoning)
+    return Reviewed(review.findings, review.rejected,
                     [outcomes[c.id] for c in items])
 
 
@@ -311,8 +267,7 @@ def findings_block(items: list[Candidate]) -> str:
     for c in items:
         quote = f"<quote>{c.quote}</quote>\n" if c.quote else ""
         parts.append(
-            f'<befund id="{c.id}" quelle="{c.source}" severity="{c.severity}" '
-            f'category="{c.category}">\n'
+            f'<befund id="{c.id}" quelle="{c.source}" category="{c.category}">\n'
             f"<title>{c.title}</title>\n"
             f"<description>{c.description}</description>\n"
             f"{quote}</befund>"
@@ -328,22 +283,12 @@ def build_message(
     findings: list[Candidate],
     context_docs: list[tuple[str, str]] | None = None,
     bestandsrecht: list[tuple[str, str, str, str]] | None = None,
-    urheber: str | None = None,
-    status: str | None = None,
 ) -> str:
-    """The user message: the documents exactly as the Lektor read them, then the findings.
-
-    ``urheber`` and ``status`` (the Beratungsstand), when known, stand between
-    the two: they weigh how likely a defect is to become law.
-    """
-    vorgang = "".join(
-        f"<{tag}>{value}</{tag}>\n"
-        for tag, value in (("urheber", urheber), ("beratungsstand", status)) if value
-    )
+    """The user message: the documents exactly as the Lektor read them, then the
+    findings — without the Lektor's severity, which would anchor the axes."""
     return (
         "Prüfe die Befunde zum folgenden Gesetzentwurf des Deutschen Bundestags.\n\n"
         + document_blocks(titel, dokumentnummer, text, context_docs, bestandsrecht)
-        + (f"\n\n{vorgang.rstrip()}" if vorgang else "")
         + "\n\nDie zu prüfenden Befunde:\n\n"
         + findings_block(findings)
     )
@@ -357,8 +302,6 @@ def review_bill(
     *,
     context_docs: list[tuple[str, str]] | None = None,
     bestandsrecht: list[tuple[str, str, str, str]] | None = None,
-    urheber: str | None = None,
-    status: str | None = None,
     trace: Path | None = None,
     trace_fields: dict | None = None,
 ) -> Reviewed:
@@ -369,8 +312,7 @@ def review_bill(
     :class:`ReviewMismatch` when the answer does not cover every candidate.
     """
     user_message = build_message(titel, dokumentnummer, text, findings=items,
-                                 context_docs=context_docs, bestandsrecht=bestandsrecht,
-                                 urheber=urheber, status=status)
+                                 context_docs=context_docs, bestandsrecht=bestandsrecht)
     with tracelog.traced(trace, trace_fields or {}) as on_message:
         run = asyncio.run(run_query(user_message, on_message=on_message))
     return replace(apply(items, run.output), call=structured.record_fields(run))

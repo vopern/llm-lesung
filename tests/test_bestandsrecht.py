@@ -177,6 +177,24 @@ def test_a_range_resolves_to_every_unit_and_each_law_is_fetched_once(tmp_path):
     assert calls == ["wehrpflg"]
 
 
+def test_a_reference_below_the_section_resolves_to_the_section(tmp_path):
+    res = resolve([_ref("Wehrpflichtgesetz", "§ 3 Absatz 1 Satz 2", "WPflG"),
+                   _ref("Wehrpflichtgesetz", "§ 45 Abs. 2 Nr. 1", "WPflG")],
+                  index.parse(TEILLISTE), law_source(tmp_path))
+    assert res.ids == ["wehrpflg/__3", "wehrpflg/__45"] and not res.unresolved
+
+
+def test_an_abbreviation_confirms_a_law_only_in_its_own_case(tmp_path, monkeypatch):
+    monkeypatch.setitem(gii_fixtures.LAWS, "bbg_2009", gii_fixtures.law_xml(
+        "BBG", "Bundesbeamtengesetz", "2009, 160", [("§ 23", "Beamte", "<P>b</P>")]))
+    monkeypatch.setitem(gii_fixtures.LAWS, "bbahng", gii_fixtures.law_xml(
+        "BBahnG", "Bundesbahngesetz", "1951, 955", [("§ 23", "Bahn", "<P>a</P>")]))
+    entries = [index.Entry("bbg_2009", "BBG", "Bundesbeamtengesetz"),
+               index.Entry("bbahng", "BBahnG", "Bundesbahngesetz")]
+    res = resolve([_ref("Bundesbahngesetz", "§ 23", "BbG")], entries, law_source(tmp_path))
+    assert res.ids == ["bbahng/__23"]
+
+
 GII_SELECTION = bestandsrecht_model.Selection(gesetze=[
     bestandsrecht_model.SelectedLaw(
         gesetz="Wehrpflichtgesetz", abk="WPflG",

@@ -10,6 +10,7 @@ from claude_agent_sdk import ClaudeAgentOptions
 from backend import config
 from backend.llm import structured
 
+from .rubric import RUBRIC_SECTION
 from .schema import BillAnalysis
 from .style import STYLE_SECTION
 
@@ -45,8 +46,7 @@ Du bist ein erfahrener juristischer Lektor für Gesetzentwürfe des Deutschen \
 Bundestags. Prüfe den Entwurf auf handwerkliche Fehler und klar \
 benennbare verfassungs- und kompetenzrechtliche Defekte. Der Regelungstext \
 (Artikel, Änderungsbefehle, neu gefasste Vorschriften) hat Vorrang: Prüfe ihn \
-zuerst und am gründlichsten. Fehler nur in Begründung, Vorblatt oder \
-Erfüllungsaufwand sind nachrangig und in der Regel niedrig.
+zuerst und am gründlichsten.
 
 Prüfe systematisch und in dieser Reihenfolge auf:
 1. Fehlerhafte oder ins Leere gehende Verweise auf Paragrafen, Absätze, \
@@ -123,17 +123,12 @@ Kategorie 1 bis 6, auch wenn er zugleich verfassungsrechtlich bedenklich ist; 7 
 und 8 sind für Defekte, die sich nur verfassungs- oder kompetenzrechtlich \
 beschreiben lassen. Betrifft eine Ungleichbehandlung das Verhältnis von Bund zu \
 Ländern oder Kommunen, gilt kompetenz. Melde denselben Mangel nur einmal.
-- Ordne jedem Finding genau einen Schweregrad (severity) zu: hoch (klarer, \
-gravierender Fehler mit praktischen Folgen), mittel (belegbares Problem mit \
-begrenzter Tragweite), niedrig (kleinerer oder unsicherer Befund). Bei \
-verfassungsrisiko und kompetenz richtet sich der Schweregrad nach der \
-Eindeutigkeit des ausgelösten Prüfmaßstabs, nicht nach der politischen \
-Tragweite.
+- Bewerte jedes Finding im Feld rubric nach dem Abschnitt Bewertung.
 - Findest du nichts, gib eine leere Findings-Liste zurück und sage das im \
 summary.
 - Schreibe auf Deutsch; das summary fasst die Gesamteinschätzung in 1 bis 3 \
 Sätzen zusammen.
-""" + STYLE_SECTION
+""" + RUBRIC_SECTION + STYLE_SECTION
 
 
 def output_schema() -> dict:

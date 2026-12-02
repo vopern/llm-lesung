@@ -21,7 +21,9 @@ Offline and free. Verdicts are the mechanical passage verdicts of
 Two files in the run directory, per case set:
 
 ``summary-<cases>.json``  run metadata, sample status, cost, passage recall per
-                          split × context and per expected category.
+                          split × context and per expected category, findings
+                          per severity and rubric, and the severity of hits
+                          against ``expected_severity``.
 ``results-<cases>.json``  per document: the expectations and the analysis
                           with every finding and each case's verdict, naming
                           the findings that matched by index.
@@ -51,6 +53,7 @@ from eval.testset.score import (POSITIVE, REPAIRED, _pct, locate, repaired_summa
                                  summarize)
 
 from . import config, html, tasks
+from .tasks import SEVERITY_ORDER as SEVERITIES
 from .tasks import Task
 
 # Every case set name of every task, for ``--cases``.
@@ -141,6 +144,8 @@ def build(task: Task, cases: list[dict], samples: dict[str, dict], manifest: dic
                                              "effort", "max_turns", "risk",
                                              "cost_usd", "num_turns", "seconds",
                                              "tool_calls", "rescued_by", "bestandsrecht")}}
+        if status == "ok":
+            run["risk"] = task.risk(record["analysis"])  # under the current rubric
         if status != "ok":
             if status == "failed":
                 run["error"] = f"{record['error_type']}: {record['error']}"
@@ -163,8 +168,12 @@ def build(task: Task, cases: list[dict], samples: dict[str, dict], manifest: dic
                 anchored = anchor_file(c, manifest)
                 if anchored not in squashed:
                     squashed[anchored] = squash((texts / anchored).read_text(encoding="utf-8"))
-                verdicts.append(score_case(c, findings, squashed[anchored], near,
-                                           task.quiet_negatives))
+                row = score_case(c, findings, squashed[anchored], near, task.quiet_negatives)
+                if row["verdict"] == "hit" and c.get("expected_severity"):
+                    row["expected_severity"] = c["expected_severity"]
+                    row["severity"] = max((findings[m["index"]]["severity"]
+                                           for m in row["matched"]), key=SEVERITIES.index)
+                verdicts.append(row)
         run["verdicts"] = verdicts
         rows += verdicts
         entry["run"] = run
@@ -199,6 +208,17 @@ def by_category(rows: list[dict]) -> dict[str, dict]:
                           "strict": round(c["hit"] / s, 3) if (s := c["hit"] + c["near"] + c["miss"]) else None}
                     for cat, c in sorted(cats.items())}
             for split, cats in sorted(out.items())}
+
+
+def calibration(rows: list[dict]) -> dict:
+    """The severity of each hit (its highest matched finding) against the case's
+    ``expected_severity``: how many agree, and ``expected -> found`` counts. A
+    passage hit may match the wrong finding, so this is a signal, not a score."""
+    rated = [r for r in rows if r.get("expected_severity")]
+    return {"hits": len(rated),
+            "agree": sum(r["severity"] == r["expected_severity"] for r in rated),
+            "confusion": dict(sorted(Counter(f"{r['expected_severity']} -> {r['severity']}"
+                                             for r in rated).items()))}
 
 
 def summarize_run(task: Task, rows: list[dict], results: list[dict], case_set: str,
@@ -237,7 +257,11 @@ def summarize_run(task: Task, rows: list[dict], results: list[dict], case_set: s
         "findings": {"total": len(findings),
                      "unlocated": sum(not f["located"] for f in findings if f["quote"]),
                      "by_category": dict(Counter(f["category"] for f in findings)),
-                     "by_severity": dict(Counter(f["severity"] for f in findings))},
+                     "by_severity": dict(Counter(f["severity"] for f in findings)),
+                     # impact/likelihood, whatever axes the rubric has.
+                     "by_rubric": dict(Counter("/".join(f["rubric"].values())
+                                               for f in findings if f.get("rubric")))},
+        "severity_calibration": calibration(rows),
         # Readability of the prose a reader sees: summaries and finding descriptions.
         "words_per_sentence": words_per_sentence(
             [r["summary"] for r in runs if r.get("summary")]
@@ -290,6 +314,9 @@ def _print(summary: dict, out: Path, name: str) -> None:
     print(f"runs {summary['runs']}  rescued {summary['rescued']}  cost ${summary['cost_usd']:.2f}  "
           f"findings {summary['findings']['total']} "
           f"({summary['findings']['unlocated']} unlocated)")
+    if (cal := summary["severity_calibration"])["hits"]:
+        print(f"severity of hits vs expected: {cal['agree']}/{cal['hits']} agree  "
+              f"{cal['confusion']}")
     if repaired := summary["measures"] == "precision":
         if any("beschlussempfehlung" not in i for i in summary["input_set"].split(", ")):
             print(f"WARNING: precision report over samples that read {summary['input_set']}")

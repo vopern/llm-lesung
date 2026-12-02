@@ -1,12 +1,12 @@
 """One call over all batch findings of a bill: withdraw duplicate, refuted and
-unfounded ones, rank the rest by impact with severities aligned across batches,
-write the bill's summary.
+unfounded ones, rank the rest by impact and rate them on the rubric aligned
+across batches, write the bill's summary.
 
 The call sees the findings and a list of the batches, never document text. The
 findings are listed by where their quote stands, and a quote overlapping another
 finding's is marked, so duplicates from different batches stand together. Its
 answer is applied mechanically: withdrawn findings are dropped, the rest keep
-their text, take the severity the ranking gives them and stand in its order;
+their text, take the rubric the ranking gives them and stand in its order;
 findings the answer neither withdraws nor ranks follow, unchanged; only the first
 ``keep_count`` are kept (``max_findings``, or ``min_share`` of the findings if that
 is more), the others are withdrawn as ``nachrangig``. An unknown
@@ -31,7 +31,8 @@ from backend.tracelog import TraceSet
 
 from ..output import CallRecord, CostWatch
 from ..quotes import MIN_QUOTE_CHARS
-from ..schema import BillAnalysis, Finding, Severity
+from ..rubric import RUBRIC_SECTION, Rubric, severity
+from ..schema import BillAnalysis, Finding
 from ..style import STYLE_SECTION
 
 SYSTEM_PROMPT = """\
@@ -51,14 +52,11 @@ Ordne dann alle übrigen Befunde nach Tragweite, den gewichtigsten zuerst (ranki
 stehen Mängel, die ändern, was das Gesetz bewirkt oder ob es Bestand hat: falsche Beträge, \
 Fristen oder Verweise im Regelungstext, Regelungslücken, Verfassungsrisiken. Hinten stehen \
 Fehler, die nur Begründung oder Vorblatt betreffen.
-Jeder Teil wurde für sich bewertet. Gib gleich gewichtigen Mängeln denselben Schweregrad, \
-unabhängig davon, aus welchem Teil sie stammen. Der Maßstab ist absolut und hängt nicht vom \
-Rang ab; ein Entwurf muss keinen Befund mit „hoch“ haben. hoch: klarer, gravierender Fehler \
-mit praktischen Folgen; mittel: belegbares Problem mit begrenzter Tragweite; niedrig: \
-kleinerer oder unsicherer Befund; bei verfassungsrisiko und kompetenz nach der Eindeutigkeit \
-des Prüfmaßstabs.
+Jeder Teil wurde für sich bewertet. Bewerte jeden gereihten Befund neu im Feld rubric, nach \
+dem Abschnitt Bewertung: gleich gewichtige Mängel gleich, unabhängig davon, aus welchem Teil \
+sie stammen. Der Maßstab ist absolut und hängt nicht vom Rang ab.
 Fasse dann die Gesamteinschätzung des Entwurfs in 1 bis 3 Sätzen zusammen (summary).
-""" + STYLE_SECTION
+""" + RUBRIC_SECTION + STYLE_SECTION
 
 
 class Withdrawal(BaseModel):
@@ -72,7 +70,7 @@ class Ranked(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str  # "F3"
-    severity: Severity
+    rubric: Rubric
 
 
 class Combination(BaseModel):
@@ -118,7 +116,7 @@ class BatchFinding:
     def record(self) -> dict:
         loc = self.location
         return self.finding.model_dump() | {
-            "batch": self.batch,
+            "severity": self.finding.severity, "batch": self.batch,
             "location": None if loc is None else {"doc": loc[0], "entry": loc[1], "page": loc[2]}}
 
     @classmethod
@@ -192,7 +190,8 @@ def message(titel: str, dokumentnummer: str, batches: Sequence[BatchInfo],
     for i in listing_order(findings):
         bf = findings[i]
         f = bf.finding
-        head = [ids[i], f.category, f.severity, f.title, f"Teil {bf.batch}"]
+        head = [ids[i], f.category, f"{f.rubric.impact}/{f.rubric.likelihood}", f.title,
+                f"Teil {bf.batch}"]
         if bf.location is not None:
             head.append(f"{bf.location[1]}, S. {bf.location[2]}")
         lines.append(" · ".join(head))
@@ -220,16 +219,16 @@ class Applied:
     ranked first, then the unranked in the order given; ``kept`` the first
     ``max_findings`` of it."""
 
-    order: list[tuple[str, BatchFinding]]  # (id, finding with its new severity)
+    order: list[tuple[str, BatchFinding]]  # (id, finding with its new rubric)
     kept: list[tuple[str, BatchFinding]]
     cut: list[tuple[str, BatchFinding]]
     unranked: list[str]
-    severity_before: dict[str, str]
+    rubric_before: dict[str, Rubric]
 
 
 def apply(findings: Sequence[BatchFinding], combination: Combination,
           max_findings: int | None = None) -> Applied:
-    """Drop the withdrawn findings, set the ranked ones' severity and order, append
+    """Drop the withdrawn findings, set the ranked ones' rubric and order, append
     the unranked unchanged and keep the first ``max_findings``. Raises
     ``CombiningError`` for an unknown id or one named twice."""
     ids = finding_ids(findings)
@@ -244,13 +243,13 @@ def apply(findings: Sequence[BatchFinding], combination: Combination,
     order = []
     for r in combination.ranking:
         bf = by_id[r.id.strip()]
-        finding = bf.finding.model_copy(update={"severity": r.severity})
+        finding = bf.finding.model_copy(update={"rubric": r.rubric})
         order.append((r.id.strip(), BatchFinding(finding, bf.batch, bf.location)))
     unranked = [i for i in ids if i not in named]
     order += [(i, by_id[i]) for i in unranked]
     n = len(order) if max_findings is None else max_findings
     return Applied(order, order[:n], order[n:], unranked,
-                   {i: bf.finding.severity for i, bf in by_id.items()})
+                   {i: bf.finding.rubric for i, bf in by_id.items()})
 
 
 @dataclass(frozen=True)
@@ -269,7 +268,7 @@ class Combined:
         """The combination as the manifest logs it; ``findings`` are its input.
         ``withdrawn`` holds the call's withdrawals, then the findings cut below
         ``max_findings`` (``cut``: true); ``ranking`` every finding not withdrawn
-        by the call, in order, with its severity before and after."""
+        by the call, in order, with its rubric and severity before and after."""
         by_id = dict(zip(finding_ids(findings), findings))
         applied = self.applied
         total = len(applied.order)
@@ -286,7 +285,9 @@ class Combined:
                     "batch": by_id[i].batch, "title": by_id[i].finding.title, "cut": True}
                    for i, n in cut.items()],
                 "ranking": [{"id": i, "rank": n, "batch": bf.batch, "title": bf.finding.title,
-                             "severity_before": applied.severity_before[i],
+                             "rubric_before": applied.rubric_before[i].model_dump(),
+                             "rubric": bf.finding.rubric.model_dump(),
+                             "severity_before": severity(applied.rubric_before[i]),
                              "severity": bf.finding.severity, "kept": i not in cut}
                             for n, (i, bf) in enumerate(applied.order, 1)],
                 "unranked": applied.unranked,

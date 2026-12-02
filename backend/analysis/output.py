@@ -1,6 +1,6 @@
 """What a pipeline hands back: the analysis, its calls and its traces; the bill's severity."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -74,7 +74,12 @@ class AnalysisOutput:
 
 
 def derive_risk(findings: list[Finding]) -> Severity:
-    """Derive a bill's overall risk from its risk-bearing findings.
+    """Derive a bill's overall risk from its risk-bearing findings (``risk_of``)."""
+    return risk_of((f.category, f.severity) for f in findings)
+
+
+def risk_of(findings: Iterable[tuple[str, str]]) -> Severity:
+    """A bill's overall risk from its findings' ``(category, severity)`` pairs.
 
     Only findings whose category is in ``RISK_BEARING_CATEGORIES`` count;
     ``verfassungsrisiko`` and ``kompetenz`` are reported but never raise the
@@ -84,9 +89,8 @@ def derive_risk(findings: list[Finding]) -> Severity:
     ``mittel``, else ``niedrig`` — including the no-findings case and the case
     of purely constitutional findings.
     """
-    severities = {
-        f.severity for f in findings if f.category in RISK_BEARING_CATEGORIES
-    }
+    severities = {severity for category, severity in findings
+                  if category in RISK_BEARING_CATEGORIES}
     if "hoch" in severities:
         return "hoch"
     if "mittel" in severities:

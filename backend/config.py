@@ -26,7 +26,7 @@ ANALYSIS_EFFORT = os.environ.get("ANALYSIS_EFFORT", "high")
 
 # Versioned prompt tag stored with every analysis so results stay interpretable
 # as the prompt evolves.
-PROMPT_VERSION = "v8"
+PROMPT_VERSION = "v9"
 
 # Model of the rescue call that transcribes a response the schema rejected
 # (backend/llm/structured.py). It copies text, and its result is checked
@@ -55,7 +55,7 @@ REVIEW_MODEL = os.environ.get("REVIEW_MODEL", "claude-opus-5-5")
 REVIEW_EFFORT = os.environ.get("REVIEW_EFFORT", "high")
 
 # Versioned tag of the reviewer prompt, written into every review.
-REVIEW_PROMPT_VERSION = "v3"
+REVIEW_PROMPT_VERSION = "v7"
 
 # --- Bestandsrecht selection ------------------------------------------------
 # The cheap call that lists the existing §§ a draft amends or cites
@@ -121,7 +121,7 @@ BATCH_CONCURRENCY = int(os.environ.get("BATCH_CONCURRENCY", DEFAULT_BATCH_CONCUR
 
 # Versioned tag of the batch preparation rules and the combining prompt, written
 # into every manifest and batch trace. A bump re-analyzes nothing; --force does.
-BATCHED_VERSION = "b9"
+BATCHED_VERSION = "b10"
 
 # Findings the combining call keeps per bill: the first of its ranking.
 COMBINING_MAX_FINDINGS = int(os.environ.get("COMBINING_MAX_FINDINGS",

@@ -278,7 +278,7 @@ def _withdrawn(manifest: dict | None) -> dict[str, str]:
 
 
 def _ranking(manifest: dict | None) -> dict[str, dict]:
-    """Finding id -> its ranking entry (rank, severity before and after, kept)."""
+    """Finding id -> its ranking entry (rank, rubric and severity before and after, kept)."""
     combination = (manifest or {}).get("combination") or {}
     return {r["id"]: r for r in combination.get("ranking", [])}
 
@@ -299,7 +299,8 @@ def compare(cases: list[dict], before: list[dict], after: list[dict],
         matched = [{"id": f["id"], "title": f["title"], "batch": f["batch"],
                     "withdrawn": f["id"] in withdrawn, "reason": withdrawn.get(f["id"]),
                     "rank": ranking.get(f["id"], {}).get("rank"), "of": kept,
-                    "severity": [f.get("severity"), ranking.get(f["id"], {}).get("severity")]}
+                    "severity": [f.get("severity"), ranking.get(f["id"], {}).get("severity")],
+                    "rubric": [f.get("rubric"), ranking.get(f["id"], {}).get("rubric")]}
                    for m in row.get("matched", []) if m["index"] < len(found)
                    for f in [found[m["index"]]]]
         rows.append({"id": row["id"], "doc": doc, "kind": row["kind"],
@@ -326,7 +327,8 @@ def compare(cases: list[dict], before: list[dict], after: list[dict],
 
 def _union(record: dict, manifest: dict, task: Task) -> dict:
     """The sample with its batch findings in place of the combined ones."""
-    findings = [{k: f.get(k) for k in Finding.model_fields} for f in _findings(manifest)]
+    findings = [{k: f.get(k) for k in (*Finding.model_fields, "severity")}
+                for f in _findings(manifest)]
     analysis = record["analysis"] | {"findings": findings}
     return record | {"analysis": analysis, "risk": task.risk(analysis)}
 

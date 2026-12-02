@@ -32,6 +32,7 @@ from backend.analysis.schema import BillAnalysis, Finding
 from backend.bill_inputs import BillInputs
 from backend.llm import structured
 from backend.tracelog import TraceSet
+from tests.rubrics import RUBRIC
 
 from . import batched_fixtures as fx
 
@@ -51,7 +52,7 @@ def _inputs(existing=True) -> BillInputs:
 
 
 def _finding(key: str) -> Finding:
-    return Finding(severity="mittel", category="referenz", title=f"Befund {key}",
+    return Finding(rubric=RUBRIC["mittel"], category="referenz", title=f"Befund {key}",
                    description=f"Beschreibung {key}.", quote=QUOTES[key])
 
 
@@ -143,7 +144,7 @@ def test_concurrency_keeps_the_batch_order(fake):
 def test_each_finding_is_located_for_the_combining_call(fake):
     f = fake()
     outcome = _analyse().record["batches"][0]["outcome"]
-    assert "F1 · referenz · mittel · Befund art1 · Teil art1 · E/art1/nr1, S. 2" in f.combining_message
+    assert "F1 · referenz · moderate/likely · Befund art1 · Teil art1 · E/art1/nr1, S. 2" in f.combining_message
     assert outcome["findings"][0]["location"] == {"doc": "E", "entry": "E/art1/nr1", "page": 2}
 
 
@@ -179,7 +180,7 @@ def test_the_combining_message_lists_batches_and_findings_never_document_text(fa
 
 def test_the_combining_message_lists_findings_by_location_and_marks_overlapping_quotes():
     def bf(title, batch, location, quote):
-        return BatchFinding(Finding(severity="mittel", category="referenz", title=title,
+        return BatchFinding(Finding(rubric=RUBRIC["mittel"], category="referenz", title=title,
                                     description=".", quote=quote), batch, location)
     findings = [bf("Begründung", "art2", ("E", "E/begr/art1", 9), "Frist von zwölf Monaten ab Inkrafttreten"),
                 bf("Ohne Fundstelle", "art1", None, None),
@@ -234,11 +235,11 @@ def test_apply_keeps_order_and_objects():
     assert applied.unranked == ["F2", "F3", "F4", "F5"]
 
 
-def test_ranking_orders_and_sets_severity_the_unranked_follow():
+def test_ranking_orders_and_sets_the_rubric_the_unranked_follow():
     findings = [BatchFinding(_finding(k), k, None) for k in KEYS]
     applied = combining.apply(findings, Combination(
         withdrawn=[Withdrawal(id="F2", reason="doppelt")],
-        ranking=[Ranked(id="F4", severity="hoch"), Ranked(id=" F1", severity="niedrig")],
+        ranking=[Ranked(id="F4", rubric=RUBRIC["hoch"]), Ranked(id=" F1", rubric=RUBRIC["niedrig"])],
         summary=""))
     assert [i for i, _ in applied.kept] == ["F4", "F1", "F3", "F5"]
     assert [bf.finding.severity for _, bf in applied.kept] == ["hoch", "niedrig", "mittel", "mittel"]
@@ -248,7 +249,7 @@ def test_ranking_orders_and_sets_severity_the_unranked_follow():
 
 def test_a_bill_keeps_at_least_min_share_of_its_batch_findings(fake):
     f = fake(combination=Combination(
-        withdrawn=[], ranking=[Ranked(id=f"F{n}", severity="mittel") for n in range(1, 6)],
+        withdrawn=[], ranking=[Ranked(id=f"F{n}", rubric=RUBRIC["mittel"]) for n in range(1, 6)],
         summary="."))
     result = batched_analysis.analyse(_inputs(), settings=replace(SETTINGS, max_findings=2,
                                                                   min_share=0.55))
@@ -266,7 +267,7 @@ def test_keep_count_is_the_cap_or_the_share_whichever_is_more(findings_in, expec
 def test_findings_below_max_findings_are_cut_and_logged(fake):
     f = fake(combination=Combination(
         withdrawn=[Withdrawal(id="F2", reason="doppelt")],
-        ranking=[Ranked(id=i, severity="hoch") for i in ("F5", "F3", "F1", "F4")],
+        ranking=[Ranked(id=i, rubric=RUBRIC["hoch"]) for i in ("F5", "F3", "F1", "F4")],
         summary="."))
     result = batched_analysis.analyse(_inputs(), settings=replace(SETTINGS, max_findings=2,
                                                                   min_share=0))
@@ -277,6 +278,8 @@ def test_findings_below_max_findings_are_cut_and_logged(fake):
     assert [(w["id"], w["reason"], w.get("cut")) for w in combination["withdrawn"]] == [
         ("F2", "doppelt", None), ("F1", "nachrangig: Rang 3 von 4", True),
         ("F4", "nachrangig: Rang 4 von 4", True)]
+    assert combination["ranking"][0]["rubric_before"] == RUBRIC["mittel"]
+    assert combination["ranking"][0]["rubric"] == RUBRIC["hoch"]
     assert [(r["id"], r["rank"], r["severity_before"], r["severity"], r["kept"])
             for r in combination["ranking"]] == [
         ("F5", 1, "mittel", "hoch", True), ("F3", 2, "mittel", "hoch", True),
@@ -290,7 +293,7 @@ def test_findings_below_max_findings_are_cut_and_logged(fake):
 @pytest.mark.parametrize("ranking,withdrawn", [(["F9"], []), (["F1", "F1"], []), (["F1"], ["F1"])])
 def test_unknown_or_repeated_ranked_ids_fail_the_attempt(fake, ranking, withdrawn):
     fake(combination=Combination(withdrawn=[Withdrawal(id=i, reason="x") for i in withdrawn],
-                                 ranking=[Ranked(id=i, severity="hoch") for i in ranking],
+                                 ranking=[Ranked(id=i, rubric=RUBRIC["hoch"]) for i in ranking],
                                  summary="."))
     with pytest.raises(CombiningFailed) as failed:
         _analyse()

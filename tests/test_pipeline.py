@@ -4,10 +4,13 @@ Fully offline: the DIP client, PDF functions and the Claude call are all
 patched, so no network call and no Claude credentials are ever needed.
 """
 
+import json
+
 import pytest
 
 from backend import config, db, pipeline
 from backend.analysis.schema import BillAnalysis, Finding
+from tests.rubrics import RUBRIC
 
 
 # --------------------------------------------------------------------------- #
@@ -37,8 +40,8 @@ def no_beschlussempfehlungen(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def no_vorgang_sweep(monkeypatch):
-    """Keep the Vorgang status sweep offline; bills fetch their own status."""
-    monkeypatch.setattr(pipeline.dip_client, "fetch_beratungsstaende", lambda: {})
+    """Keep the Vorgang sweep offline; bills fetch their own Vorgang."""
+    monkeypatch.setattr(pipeline.dip_client, "fetch_vorgaenge", lambda: {})
 
 
 def _error_records(directory):
@@ -110,7 +113,7 @@ def _analysis(*findings: Finding, summary: str = "Zusammenfassung.") -> BillAnal
 
 def _finding(severity: str = "mittel", category: str = "referenz") -> Finding:
     return Finding(
-        severity=severity,
+        rubric=RUBRIC[severity],
         category=category,
         title="Titel",
         description="Beschreibung.",
@@ -144,7 +147,9 @@ def _patch_dip(monkeypatch, documents):
         pipeline.dip_client, "fetch_gesetzentwuerfe", lambda: documents
     )
     monkeypatch.setattr(
-        pipeline.dip_client, "fetch_beratungsstand", lambda vorgang_id: "Überwiesen"
+        pipeline.dip_client,
+        "fetch_vorgang",
+        lambda vorgang_id: {"status": "Überwiesen", "vorgang_datum": "2026-01-20"},
     )
 
 
@@ -332,7 +337,15 @@ def test_run_derive_risk_hoch_beats_mittel(conn, monkeypatch):
     )
 
     pipeline.run(conn)
-    assert db.get_bill(conn, "1")["risk"] == "hoch"
+    bill = db.get_bill(conn, "1")
+    assert bill["risk"] == "hoch"
+    # each finding is stored with the severity its rubric gives and the rubric as rated
+    rows = conn.execute("SELECT severity, rubric FROM findings ORDER BY id").fetchall()
+    assert [r["severity"] for r in rows] == ["mittel", "hoch", "niedrig"]
+    # the detail shows them most severe first
+    assert [f["severity"] for f in bill["findings"]] == ["hoch", "mittel", "niedrig"]
+    assert [json.loads(r["rubric"]) for r in rows] == [RUBRIC[s] for s in
+                                                       ("mittel", "hoch", "niedrig")]
 
 
 def test_run_skips_dip_entries_that_are_not_bills(conn, monkeypatch):
@@ -812,7 +825,7 @@ def test_run_metadata_failure_is_retried_and_logged(conn, monkeypatch, runs_dir)
     def _boom_status(vorgang_id):
         raise RuntimeError("DIP down")
 
-    monkeypatch.setattr(pipeline.dip_client, "fetch_beratungsstand", _boom_status)
+    monkeypatch.setattr(pipeline.dip_client, "fetch_vorgang", _boom_status)
 
     pipeline.run(conn)
     # Metadata-phase failures leave no row.
@@ -828,15 +841,17 @@ def test_run_takes_status_from_vorgang_sweep(conn, monkeypatch):
     _patch_dip(monkeypatch, [_doc("1"), _doc("2")])
     _patch_pdf(monkeypatch)
     monkeypatch.setattr(
-        pipeline.dip_client, "fetch_beratungsstaende", lambda: {"v1": "Verkündet"}
+        pipeline.dip_client,
+        "fetch_vorgaenge",
+        lambda: {"v1": {"status": "Verkündet", "vorgang_datum": "2026-03-05"}},
     )
     fetched = []
 
-    def _status(vorgang_id):
+    def _vorgang(vorgang_id):
         fetched.append(vorgang_id)
-        return "Überwiesen"
+        return {"status": "Überwiesen", "vorgang_datum": "2026-01-20"}
 
-    monkeypatch.setattr(pipeline.dip_client, "fetch_beratungsstand", _status)
+    monkeypatch.setattr(pipeline.dip_client, "fetch_vorgang", _vorgang)
     _patch_analyze(
         monkeypatch,
         lambda titel, dnr, text, context_docs=None, **_: _analysis(_finding("niedrig")),
@@ -844,7 +859,9 @@ def test_run_takes_status_from_vorgang_sweep(conn, monkeypatch):
 
     pipeline.run(conn)
     assert db.get_bill(conn, "1")["status"] == "Verkündet"
+    assert db.get_bill(conn, "1")["vorgang_datum"] == "2026-03-05"
     assert db.get_bill(conn, "2")["status"] == "Überwiesen"  # not in the sweep
+    assert db.get_bill(conn, "2")["vorgang_datum"] == "2026-01-20"
     assert fetched == ["v2"]
 
 
@@ -855,7 +872,7 @@ def test_run_vorgang_sweep_failure_falls_back_per_bill(conn, monkeypatch, runs_d
     def _boom():
         raise RuntimeError("DIP down")
 
-    monkeypatch.setattr(pipeline.dip_client, "fetch_beratungsstaende", _boom)
+    monkeypatch.setattr(pipeline.dip_client, "fetch_vorgaenge", _boom)
     _patch_analyze(
         monkeypatch,
         lambda titel, dnr, text, context_docs=None, **_: _analysis(_finding("niedrig")),

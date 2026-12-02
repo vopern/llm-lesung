@@ -21,18 +21,25 @@ export type StringKey =
   | "riskHigh"
   | "riskMedium"
   | "riskLow"
+  | "likelihoodCertain"
+  | "likelihoodLikely"
+  | "likelihoodUnlikely"
+  | "impactMajor"
+  | "impactModerate"
+  | "impactMinor"
   | "notAnalyzed"
   | "zeroFindings"
   | "statAnalyzed"
   | "statVerfassung"
   | "statVerfassungSub"
   | "allStatuses"
+  | "endedStatuses"
   | "searchPlaceholder"
   | "colNumber"
   | "colTitle"
   | "colStatus"
   | "colFindings"
-  | "colUpdated"
+  | "colLastStep"
   | "prev"
   | "next"
   | "rangeOf"
@@ -117,18 +124,25 @@ const de: Record<StringKey, string> = {
   riskHigh: "Hoch",
   riskMedium: "Mittel",
   riskLow: "Niedrig",
+  likelihoodCertain: "Wirkung sehr wahrscheinlich",
+  likelihoodLikely: "Wirkung wahrscheinlich",
+  likelihoodUnlikely: "Wirkung unwahrscheinlich",
+  impactMajor: "große Tragweite",
+  impactModerate: "mittlere Tragweite",
+  impactMinor: "geringe Tragweite",
   notAnalyzed: "nicht analysiert",
   zeroFindings: "keine Befunde",
   statAnalyzed: "analysiert",
   statVerfassung: "Verfassungsrisiko",
   statVerfassungSub: "zählt nicht zum Schweregrad",
   allStatuses: "Alle Status",
+  endedStatuses: "Ohne Gesetz beendet",
   searchPlaceholder: "Titel oder Drucksache durchsuchen …",
   colNumber: "Nummer",
   colTitle: "Titel",
   colStatus: "Status",
   colFindings: "Befunde",
-  colUpdated: "Aktualisiert",
+  colLastStep: "Letzter Vorgang",
   prev: "Zurück",
   next: "Weiter",
   rangeOf: "von",
@@ -197,7 +211,7 @@ const de: Record<StringKey, string> = {
     "Datenquelle: Deutscher Bundestag – DIP · Kein offizielles Angebot des Bundestags",
   evalLink: "Evaluierung",
   privacyLink: "Datenschutz",
-  evalTitle: "Evaluierung des Analyseprompts",
+  evalTitle: "Evaluierung der Analyse-Pipeline",
   evalReports: "Berichte",
   evalNoReports: "Noch keine Berichte veröffentlicht.",
 };
@@ -220,18 +234,25 @@ const en: Record<StringKey, string> = {
   riskHigh: "High",
   riskMedium: "Medium",
   riskLow: "Low",
+  likelihoodCertain: "effect very likely",
+  likelihoodLikely: "effect likely",
+  likelihoodUnlikely: "effect unlikely",
+  impactMajor: "major impact",
+  impactModerate: "moderate impact",
+  impactMinor: "minor impact",
   notAnalyzed: "not analyzed",
   zeroFindings: "no findings",
   statAnalyzed: "analyzed",
   statVerfassung: "Constitutional risk",
   statVerfassungSub: "not part of the severity",
   allStatuses: "All statuses",
+  endedStatuses: "Ended without a law",
   searchPlaceholder: "Search title or Drucksache …",
   colNumber: "Number",
   colTitle: "Title",
   colStatus: "Status",
   colFindings: "Findings",
-  colUpdated: "Updated",
+  colLastStep: "Status update",
   prev: "Back",
   next: "Next",
   rangeOf: "of",
@@ -300,7 +321,7 @@ const en: Record<StringKey, string> = {
     "Data source: Deutscher Bundestag – DIP · Not an official Bundestag service",
   evalLink: "Evaluation",
   privacyLink: "Privacy",
-  evalTitle: "Evaluation of the analysis prompt",
+  evalTitle: "Evaluation of the analysis pipeline",
   evalReports: "Reports",
   evalNoReports: "No reports published yet.",
 };

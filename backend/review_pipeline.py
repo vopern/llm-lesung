@@ -12,7 +12,7 @@ Lektor left them.
 Per bill the reviewer reads the documents the stored analysis read — its
 ``analysis_documents``, from the PDF cache or the public PDFs — and, when the
 analysis was fed existing §§, the existing law as the current selection
-settings provide it; plus the bill's Urheber and Beratungsstand. There is no due check:
+settings provide it. There is no due check:
 ``--bill`` and ``--min-severity`` choose the bills, ``--limit`` caps the
 number of Claude calls; a ``--bill`` that is not stored stops the run before
 anything is done.
@@ -20,7 +20,7 @@ anything is done.
 Every run gets a folder ``<UTC start>-review`` under
 ``config.PIPELINE_RUNS_DIR``: ``reviews/21-1234.json`` per bill, ``errors.jsonl``,
 ``traces/`` and, when existing law was fed, ``bestandsrecht/``. Kept findings
-flagged ``fundstueck`` are the highlight candidates; the log names them.
+flagged ``highlight`` are the highlight candidates; the log names them.
 """
 
 import argparse
@@ -171,8 +171,6 @@ def _attempt_bill(bill: dict, run_dir: Path, attempt: int, entries: list | None)
             items,
             context_docs=list(inputs.bempfs),
             bestandsrecht=blocks,
-            urheber=bill.get("urheber"),
-            status=bill.get("status"),
             trace=trace,
             trace_fields=_trace_fields(bill, attempt, fed, len(items), law),
         )
@@ -230,7 +228,8 @@ def review_record(outcome: dict) -> dict:
         "documents": outcome["documents"],
         "bestandsrecht": outcome["bestandsrecht"],
         "notes": outcome["notes"],
-        "findings": [f.model_dump() | {"sources": [source(i) for i in f.quellen]}
+        "findings": [f.model_dump() | {"severity": f.severity,
+                                       "sources": [source(i) for i in f.source_ids]}
                      for f in reviewed.findings],
         "rejected": [v.model_dump() | {"source": source(v.id)} for v in reviewed.rejected],
         "outcomes": [{"id": o.id, "finding_id": stored[o.id].get("id"), "outcome": o.outcome,
@@ -301,9 +300,11 @@ def run(
                      dokumentnummer, title, counts["valid"], counts["severity_changed"],
                      counts["invalid"])
             for f in record["findings"]:
-                if f["fundstueck"]:
-                    log.info("[%s] Fundstück-Kandidat (%s): %s — %s", dokumentnummer,
-                             f["severity"], f["title"], f["tragweite"] or "–")
+                if f["highlight"]:
+                    log.info("[%s] highlight candidate (%s; likelihood %s, impact %s): %s — %s",
+                             dokumentnummer, f["severity"], f["rubric"]["likelihood"],
+                             f["rubric"]["impact"],
+                             f["title"], f["affected"] or "–")
     log.info("Summary: reviewed=%d oversize=%d failed=%d", len(records), oversize, failed)
     if errors.count:
         log.warning("Logged %d failed attempt(s) to %s", errors.count, errors.path)
